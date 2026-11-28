@@ -71,7 +71,7 @@ export default tseslint.config(
   },
   {
     // File names in pages/ and layouts/ are routes; app.vue, error.vue are Nuxt names.
-    files: ['web/app/{pages,layouts}/**/*.vue', 'web/app/{app,error}.vue'],
+    files: ['web/app/{pages,layouts}/**/*.vue', 'web/layers/*/app/pages/**/*.vue', 'web/app/{app,error}.vue'],
     rules: { 'vue/multi-word-component-names': 'off' },
   },
   {

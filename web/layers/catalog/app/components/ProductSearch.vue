@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ATTRIBUTE_FILTER_PREFIX, ProductSearchResult, type AttributeFacet, type ProductSort } from '@ecommerce/shared'
+import { ATTRIBUTE_FILTER_PREFIX, type AttributeFacet, type ProductSort } from '@ecommerce/shared'
 import { SlidersHorizontal, X } from 'lucide-vue-next'
 
 /**
@@ -14,7 +14,6 @@ const props = defineProps<{
 }>()
 
 const route = useRoute()
-const { apiBase } = useRuntimeConfig()
 
 const SORTS: { value: ProductSort | undefined; label: string }[] = [
   { value: undefined, label: 'Phù hợp' },
@@ -40,15 +39,9 @@ const filters = computed(() => {
 })
 const page = computed(() => Number(route.query.trang) || 1)
 
-const { data, error } = await useAsyncData(
+const { data, error } = await useProductSearch(
   () => `products-${props.category ?? ''}-${props.brand ?? ''}-${JSON.stringify(filters.value)}-${page.value}`,
-  async () => {
-    const body = await $fetch('/api/products', {
-      baseURL: apiBase,
-      query: { ...filters.value, category: props.category, brand: props.brand, page: page.value },
-    })
-    return ProductSearchResult.parse(body)
-  },
+  () => ({ ...filters.value, category: props.category, brand: props.brand, page: page.value }),
 )
 
 const activeCount = computed(() => Object.keys(filters.value).filter((name) => name !== 'q' && name !== 'sort').length)

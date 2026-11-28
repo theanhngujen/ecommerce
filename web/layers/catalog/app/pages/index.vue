@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ProductSearchResult, PublicBrandList, type ProductType } from '@ecommerce/shared'
+import type { ProductType } from '@ecommerce/shared'
 import {
   ArrowRight,
   FileCheck2,
@@ -12,18 +12,10 @@ import {
   Watch,
 } from 'lucide-vue-next'
 
-const { apiBase } = useRuntimeConfig()
-
 // One product list call covers both new arrivals and per-type counts (facets). On an API error only that part is
 // missing; the home page still shows.
-const { data: latest } = await useAsyncData('home-latest', async () => {
-  const body = await $fetch('/api/products', { baseURL: apiBase, query: { sort: 'newest' } })
-  return ProductSearchResult.parse(body)
-})
-const { data: brands } = await useAsyncData('home-brands', async () => {
-  const body = await $fetch('/api/brands', { baseURL: apiBase })
-  return PublicBrandList.parse(body).items
-})
+const { data: latest } = await useNewestProducts()
+const { data: brands } = await useBrands('home-brands')
 
 useSeo({ title: 'Trang chủ', description: 'Giày dép, quần áo, đồng hồ, túi xách và nước hoa.' })
 

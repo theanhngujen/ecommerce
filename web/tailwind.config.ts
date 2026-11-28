@@ -3,5 +3,5 @@ import type { Config } from 'tailwindcss'
 
 export default {
   presets: [preset],
-  content: ['./app/**/*.{vue,js,ts,jsx,tsx}', '../web-kit/src/**/*.{vue,ts}'],
+  content: ['./app/**/*.{vue,js,ts,jsx,tsx}', './layers/*/app/**/*.{vue,ts}', '../web-kit/src/**/*.{vue,ts}'],
 } satisfies Config

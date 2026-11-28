@@ -1,16 +1,12 @@
 <script setup lang="ts">
-import { MAX_CART_LINES, MAX_QUANTITY_PER_VARIANT, PublicProduct, type AttributeValue } from '@ecommerce/shared'
+import { MAX_CART_LINES, MAX_QUANTITY_PER_VARIANT, type AttributeValue, type PublicProduct } from '@ecommerce/shared'
 import { CalendarClock, ChevronRight, FileCheck2, ShoppingBag, Truck } from 'lucide-vue-next'
 
 const route = useRoute()
-const { apiBase } = useRuntimeConfig()
 const slug = computed(() => String(route.params.slug))
 
 // Keyed by slug: switching variants only changes `?sku=` without reloading the product.
-const { data, error } = await useAsyncData(`product-${slug.value}`, async () => {
-  const body = await $fetch(`/api/products/${encodeURIComponent(slug.value)}`, { baseURL: apiBase })
-  return PublicProduct.parse(body)
-})
+const { data, error } = await useProduct(slug.value)
 
 if (error.value) throwPageError(error.value, 'sản phẩm')
 

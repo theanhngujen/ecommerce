@@ -1,13 +1,7 @@
 <script setup lang="ts">
-import { PublicBrandList } from '@ecommerce/shared'
 import { ArrowRight } from 'lucide-vue-next'
 
-const { apiBase } = useRuntimeConfig()
-
-const { data, error } = await useAsyncData('brands', async () => {
-  const body = await $fetch('/api/brands', { baseURL: apiBase })
-  return PublicBrandList.parse(body).items
-})
+const { data, error } = await useBrands()
 
 if (error.value) throw createError({ statusCode: 502, message: 'Không tải được danh sách thương hiệu', fatal: true })
 

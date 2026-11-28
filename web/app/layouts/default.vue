@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ATTRIBUTE_FILTER_PREFIX, CategoryTree, GENDER_KEY, LegalInfo, PublishedPageList } from '@ecommerce/shared'
+import { ATTRIBUTE_FILTER_PREFIX, GENDER_KEY, LegalInfo, PublishedPageList } from '@ecommerce/shared'
 import { Search, ShoppingBag, UserRound, X } from 'lucide-vue-next'
 
 const { apiBase } = useRuntimeConfig()
@@ -26,10 +26,7 @@ const { data } = await useAsyncData('site-footer', async () => {
 })
 
 // The menu is fetched apart from the footer so an error in one does not lose the other.
-const { data: menu } = await useAsyncData('site-menu', async () => {
-  const tree = CategoryTree.parse(await $fetch('/api/categories', { baseURL: apiBase }))
-  return tree.items.filter((root) => root.children.length)
-})
+const { data: menu } = await useSiteMenu()
 
 const issuedOn = computed(() => {
   const date = data.value?.legal.businessRegistrationIssuedOn

@@ -1,14 +1,8 @@
 <script setup lang="ts">
-import { PublicBrand } from '@ecommerce/shared'
-
 const route = useRoute()
-const { apiBase } = useRuntimeConfig()
 const slug = computed(() => String(route.params.slug))
 
-const { data, error } = await useAsyncData(`brand-${slug.value}`, async () => {
-  const body = await $fetch(`/api/brands/${encodeURIComponent(slug.value)}`, { baseURL: apiBase })
-  return PublicBrand.parse(body)
-})
+const { data, error } = await useBrand(slug.value)
 
 if (error.value) throwPageError(error.value, 'thương hiệu')
 

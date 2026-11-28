@@ -1,14 +1,8 @@
 <script setup lang="ts">
-import { PublicCategory } from '@ecommerce/shared'
-
 const route = useRoute()
-const { apiBase } = useRuntimeConfig()
 const slug = computed(() => String(route.params.slug))
 
-const { data, error } = await useAsyncData(`category-${slug.value}`, async () => {
-  const body = await $fetch(`/api/categories/${encodeURIComponent(slug.value)}`, { baseURL: apiBase })
-  return PublicCategory.parse(body)
-})
+const { data, error } = await useCategory(slug.value)
 
 if (error.value) throwPageError(error.value, 'danh mục')
 
