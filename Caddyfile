@@ -10,6 +10,11 @@
 		}
 	}
 
+	# Admin SPA (ADR 0019): same origin as /api, so the staff refresh cookie still works.
+	handle /admin* {
+		reverse_proxy admin:80
+	}
+
 	handle {
 		reverse_proxy web:3000
 	}

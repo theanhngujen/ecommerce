@@ -6,13 +6,15 @@ Bản demo: https://atelierde.netlify.app (web) và https://atelier-demo-api.onr
 
 ## Cấu trúc
 
-| Thư mục    | Nội dung                                                                             |
-| ---------- | ------------------------------------------------------------------------------------ |
-| `api/`     | API Express + Prisma (Postgres), job nền pg-boss. Test bằng vitest + Testcontainers. |
-| `web/`     | Nuxt 3 + Tailwind: website khách và trang quản trị (`/admin`).                       |
-| `shared/`  | Schema zod và kiểu dùng chung giữa API và web.                                       |
-| `e2e/`     | Test Playwright chạy trên stack của `pnpm smoke --keep`.                             |
-| `scripts/` | Smoke check, dữ liệu demo, kiểm chatbot, wizard deploy.                              |
+| Thư mục    | Nội dung                                                                              |
+| ---------- | ------------------------------------------------------------------------------------- |
+| `api/`     | API Express + Prisma (Postgres), job nền pg-boss. Test bằng vitest + Testcontainers.  |
+| `web/`     | Nuxt + Tailwind: website khách.                                                       |
+| `admin/`   | Vue 3 + Vite SPA: trang quản trị, phục vụ ở `/admin` cùng origin với API (ADR 0019).  |
+| `web-kit/` | Code dùng chung giữa web và admin: phiên đăng nhập, định dạng, nhãn, preset Tailwind. |
+| `shared/`  | Schema zod và kiểu dùng chung giữa API và web.                                        |
+| `e2e/`     | Test Playwright chạy trên stack của `pnpm smoke --keep`.                              |
+| `scripts/` | Smoke check, dữ liệu demo, kiểm chatbot, wizard deploy.                               |
 
 ## Cần cài
 
@@ -32,7 +34,7 @@ Trong `.env`:
 - Muốn xem được ảnh sản phẩm: bật S3 local theo chú thích `STORAGE_PROVIDER` trong `.env.example` (`COMPOSE_PROFILES=local` và các biến `R2_*`). Dữ liệu demo cần bước này.
 - Thanh toán và chatbot: xem hai mục bên dưới. Để trống thì dùng cổng giả lập và chatbot tắt.
 
-Dựng stack (Postgres, migration, API, web, Caddy) rồi nạp dữ liệu demo:
+Dựng stack (Postgres, migration, API, web, admin, Caddy) rồi nạp dữ liệu demo:
 
 ```bash
 docker compose up -d --build
@@ -40,6 +42,8 @@ node scripts/demo-seed.ts
 ```
 
 Mở http://localhost. Trang quản trị ở http://localhost/admin/login; `demo-seed` in tài khoản chủ shop khi chạy xong. Chủ shop tạo nhân viên kho, bán hàng, kế toán ở mục **Nhân sự & Vai trò**.
+
+Sửa trang quản trị mà không phải build lại image: `pnpm --filter @ecommerce/admin dev` rồi mở http://localhost:5173/admin. Vite chuyển `/api` sang stack local qua Caddy (http://localhost; đổi bằng `ADMIN_API_PROXY`).
 
 Trên Windows, nếu `docker compose up --build` báo `additional privileges requested`, chạy `BUILDX_BAKE_ENTITLEMENTS_FS=0 docker compose up -d --build`, hoặc chạy lệnh từ PowerShell.
 
@@ -62,7 +66,7 @@ Kiểm chất lượng và số token sau khi đổi prompt hay model: `pnpm cha
 | Lệnh                               | Việc                                                                          |
 | ---------------------------------- | ----------------------------------------------------------------------------- |
 | `pnpm lint`, `pnpm typecheck`      | ESLint, TypeScript cho cả workspace                                           |
-| `pnpm test`                        | Test API (cần Docker đang chạy) và test web                                   |
+| `pnpm test`                        | Test API (cần Docker đang chạy), test web, web-kit và admin                   |
 | `pnpm smoke`                       | Dựng stack riêng ở cổng 8081, seed qua API, đọc HTML thật; xong thì xóa stack |
 | `pnpm smoke --keep` rồi `pnpm e2e` | Test trình duyệt trên stack smoke; máy có Edge thì đặt `E2E_CHANNEL=msedge`   |
 

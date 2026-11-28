@@ -1,0 +1,16 @@
+# Serves the admin SPA build (ADR 0019) behind the main Caddy, which proxies /admin* here.
+:80 {
+	root * /srv
+
+	# Staff pages are never cached or indexed (as Nuxt's routeRules did); hashed assets are cached for good.
+	header X-Robots-Tag "noindex, nofollow"
+	@assets path /admin/assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@pages not path /admin/assets/*
+	header @pages Cache-Control "no-store"
+
+	# Any admin path that is not a file is a client route: serve the SPA entry. A bare /admin is the folder, which
+	# file_server redirects to /admin/.
+	try_files {path} /admin/index.html
+	file_server
+}

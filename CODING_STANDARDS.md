@@ -41,9 +41,14 @@ Backend chia theo module nhiều lớp (ADR 0018, spec `docs/specs/kien-truc-mod
 
 ## Web
 
-- Trang khách render SSR, gọi API qua `useAsyncData` với `apiBase`, và parse response bằng schema shared. Trang `/admin/**` là SPA, gọi API qua `useAdminSession().adminFetch`.
-- Component chỉ dùng ở trang quản trị đặt trong `web/app/components/admin/` (Nuxt thêm tiền tố `Admin` theo thư mục, nên file không tự đặt tiền tố). Component trang khách và component dùng chung cho cả hai ở thư mục gốc `components/`.
-- Trang admin hiện link, nút hay số liệu thuộc trang khác thì lọc theo quyền của trang đó, lấy từ `ADMIN_PAGE_PERMISSIONS` (`web/app/utils/adminMenu.ts`: mục menu và trang con), qua `canOpen`, không khai lại quyền tại chỗ.
+- Trang khách (`web/`, Nuxt) render SSR, gọi API qua `useAsyncData` với `apiBase`, và parse response bằng schema shared.
+- Trang quản trị là SPA riêng ở `admin/` (Vue 3 + Vite, ADR 0019), tổ chức theo feature: `admin/src/features/<feature>/` có `routes.ts`, `api.ts`, `pages/`, `components/`, `index.ts`.
+  - Trang và component không gọi API: mọi lệnh gọi `/api/admin/...` và việc parse bằng schema shared nằm trong `api.ts` của feature, qua `adminFetch`.
+  - Một feature chỉ dùng phần mà feature khác export ở `index.ts`, import qua `@/features/<tên>/index.ts`; ESLint chặn import file bên trong feature khác.
+  - Quyền của trang khai ở `meta.permission` trong `routes.ts`; guard trong `admin/src/app/guard.ts` kiểm tra.
+  - Import tường minh (không có auto-import như Nuxt); `RouterLink` thay `NuxtLink`.
+- Code mà cả web lẫn admin dùng (phiên đăng nhập, thông báo lỗi API, định dạng, nhãn, preset Tailwind, các component Support\*) nằm ở `web-kit/`. Web auto-import nó qua `imports.dirs` và `components.dirs` trong `web/nuxt.config.ts`; admin import từ `@ecommerce/web-kit`.
+- Trang admin hiện link, nút hay số liệu thuộc trang khác thì lọc theo quyền của trang đó, lấy từ `ADMIN_PAGE_PERMISSIONS` (`admin/src/shared/menu.ts`: mục menu và trang con), qua `canOpen`, không khai lại quyền tại chỗ.
 - Thay đổi làm đổi HTML khách nhận (layout, chân trang, trang mới) thì thêm hoặc sửa kiểm tra tương ứng trong `scripts/smoke.ts`.
 
 ## Commit

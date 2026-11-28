@@ -391,12 +391,15 @@ const CHECKS: Check[] = [
     ],
   },
   { path: '/xac-minh-email?token=sai', status: 200, contains: ['Link xác minh không hợp lệ hoặc đã hết hạn'] },
+  // The admin is a separate SPA (ADR 0019) on the same origin: every /admin path, bare or deep, gets its entry page.
   {
     path: '/admin/login',
     status: 200,
-    contains: ['<div id="__nuxt">'],
+    contains: ['<div id="app">', '/admin/assets/'],
     headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' },
   },
+  { path: '/admin', status: 200, contains: ['<div id="app">'], headers: { 'x-robots-tag': 'noindex' } },
+  { path: '/admin/orders/100000', status: 200, contains: ['<div id="app">'], headers: { 'cache-control': 'no-store' } },
   // The sitemap holds only published, visible content; absolute URLs per SITE_URL.
   {
     path: '/sitemap.xml',

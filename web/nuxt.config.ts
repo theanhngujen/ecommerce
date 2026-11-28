@@ -50,7 +50,6 @@ export default defineNuxtConfig({
     },
   },
   routeRules: {
-    '/admin/**': { ssr: false, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } },
     '/san-pham/**': SHORT_CACHE,
     '/danh-muc/**': SHORT_CACHE,
   },
