@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ProductStatus } from '@ecommerce/shared'
-import { PRODUCT_STATUS_LABELS } from '../productLabels.ts'
+import { PRODUCT_STATUS_LABELS } from '../productDraft.ts'
 
 defineProps<{ status: ProductStatus }>()
 </script>

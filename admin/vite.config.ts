@@ -1,6 +1,5 @@
 import vue from '@vitejs/plugin-vue'
 import type { Connect } from 'vite'
-import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 
 // Vite serves only `/admin/` under its base; send the bare `/admin` (typed or bookmarked) there, as production does.
@@ -20,7 +19,9 @@ const redirectBareAdmin: Plugin = {
 export default defineConfig({
   base: '/admin/',
   plugins: [vue(), redirectBareAdmin],
-  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  // Root-relative, so files keep one URL (/src/...); an absolute path differs in drive-letter case on Windows and
+  // loads a second copy of modules such as the session.
+  resolve: { alias: { '@': '/src' } },
   server: {
     port: 5173,
     proxy: { '/api': { target: process.env.ADMIN_API_PROXY ?? 'http://localhost', changeOrigin: false } },

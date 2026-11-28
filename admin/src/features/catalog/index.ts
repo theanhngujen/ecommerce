@@ -1,3 +1,4 @@
-// Catalog: products, brands, categories, attributes, commitments. The pages move here in ticket 03.
+// Catalog: products, brands, categories, attributes, commitments, images, Excel import.
+export { catalogRoutes } from './routes.ts'
 export { default as ProductStatusBadge } from './components/ProductStatusBadge.vue'
-export { PRODUCT_STATUS_LABELS } from './productLabels.ts'
+export { PRODUCT_STATUS_LABELS } from './productDraft.ts'

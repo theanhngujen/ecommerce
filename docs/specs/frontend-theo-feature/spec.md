@@ -74,7 +74,7 @@ Có 12 feature. Feature nào không có phần khách hoặc không có phần a
 
 | Feature | Web (layer) | Admin (feature) |
 |---|---|---|
-| `catalog` | `index`, `san-pham/[slug]`, `danh-muc/[slug]`, `thuong-hieu/*`, `tim-kiem`; CategoryMenu, ProductCardGrid, ProductSearch, EvidencedCommitments; productType | `products/*`, `brands`, `categories`, `attribute-schemas`, `commitment-types`, `bulk-images`, `import`; AttributeInput, ProductCommitments, ProductDocuments, ProductImages, ProductStatusBadge, PublicationPanel, SizeChartEditor, VariantMatrix; productDraft |
+| `catalog` | `index`, `san-pham/[slug]`, `danh-muc/[slug]`, `thuong-hieu/*`, `tim-kiem`; CategoryMenu, ProductCardGrid, ProductSearch, EvidencedCommitments | `products/*`, `brands`, `categories`, `attribute-schemas`, `commitment-types`, `bulk-images`, `import`; AttributeInput, ProductCommitments, ProductDocuments, ProductImages, ProductStatusBadge, PublicationPanel, SizeChartEditor, VariantMatrix; productDraft |
 | `checkout` | `gio-hang`, `dat-mua`; CheckoutContactFields; useCart, cart, useShippingForm | `shipping-fees` |
 | `voucher` | VoucherField, VoucherConflictBox; useVoucherCode, voucherReasons | `vouchers/*`; VoucherForm |
 | `order` | `don-hang/[code]`, `tai-khoan/don-hang/[code]`; OrderView, AccountOrders; orderToken | `orders/*`; FulfillmentPanel, ExceptionsPanel, CancelPaidForm |
@@ -87,7 +87,7 @@ Có 12 feature. Feature nào không có phần khách hoặc không có phần a
 | `report` | không có | `reports/*` (cả `reports.vue`); ReportExportButton, useReportPeriod |
 | `chatbot` | ChatWidget; chat | `chatbot/*` |
 
-Đặt ở `web-kit`: tokenSession, apiErrorMessage, dates, catalogFormat, renderMarkdown, orderLabels, supportLabels, commitmentKind, và ba component Support* mà cả hai phía cùng dùng. Các file chỉ admin dùng (preorderLabels, stockLabels, voucherLabels, auditLabels, contentPageKind) ở lại `web/app/utils` tới khi feature admin tương ứng được chuyển (ticket 03–07), rồi vào feature đó.
+Đặt ở `web-kit`: tokenSession, apiErrorMessage, dates, catalogFormat, renderMarkdown, orderLabels, supportLabels, commitmentKind, productType (PRODUCT_TYPE_LABELS, ticket 03), và ba component Support* mà cả hai phía cùng dùng. Các file chỉ admin dùng (preorderLabels, stockLabels, voucherLabels, auditLabels, contentPageKind) ở lại `web/app/utils` tới khi feature admin tương ứng được chuyển (ticket 03–07), rồi vào feature đó.
 
 ### Quy tắc
 
