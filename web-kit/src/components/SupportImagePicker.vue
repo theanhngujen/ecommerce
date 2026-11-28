@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { SUPPORT_IMAGE_MAX_BYTES, SUPPORT_IMAGES_PER_MESSAGE } from '@ecommerce/shared'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 /**
  * Picks up to 5 images (jpeg, png, webp, ≤ 5 MB) for a message, with previews and per-image removal (spec M6b). The

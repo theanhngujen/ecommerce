@@ -1,0 +1,12 @@
+// Code shared by the customer web (Nuxt) and the admin SPA (ADR 0019). No Nuxt APIs here.
+export { createTokenSession, isUnauthorized } from './session/tokenSession.ts'
+export { apiErrorDetails, apiErrorMessage, apiFieldErrors } from './errors/apiErrorMessage.ts'
+export { formatDate, formatDateOnly, formatDateTime } from './format/dates.ts'
+export { formatAttribute, formatVnd, imageSrc, srcset } from './format/catalogFormat.ts'
+export { markdownText, renderMarkdown } from './format/renderMarkdown.ts'
+export * from './labels/orderLabels.ts'
+export * from './labels/supportLabels.ts'
+export * from './labels/commitmentKind.ts'
+export { default as SupportAttachments } from './components/SupportAttachments.vue'
+export { default as SupportImagePicker } from './components/SupportImagePicker.vue'
+export { default as SupportLinesPicker } from './components/SupportLinesPicker.vue'

@@ -1,6 +1,6 @@
 import { AuthTokens } from '@ecommerce/shared'
-
-type FetchOptions = NonNullable<Parameters<typeof $fetch>[1]>
+import { ofetch as $fetch, type FetchOptions } from 'ofetch'
+import { readonly, ref } from 'vue'
 
 const WEB_CLIENT = { 'X-Client': 'web' }
 

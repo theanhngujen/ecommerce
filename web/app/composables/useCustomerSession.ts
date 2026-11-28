@@ -26,7 +26,10 @@ async function signedIn(): Promise<boolean> {
 
 /** Calls APIs open to guests too (e.g. checkout): sends the access token when signed in, nothing otherwise. */
 async function optionalAuthFetch(path: string, options?: Parameters<typeof tokens.authorizedFetch>[1]) {
-  return (await signedIn()) ? tokens.authorizedFetch(path, options) : $fetch(path, options)
+  // The cast only narrows ofetch options (web-kit) to Nuxt's typed $fetch options; the shape is the same.
+  return (await signedIn())
+    ? tokens.authorizedFetch(path, options)
+    : $fetch(path, options as Parameters<typeof $fetch>[1])
 }
 
 async function loadProfile(): Promise<CustomerProfile> {

@@ -65,13 +65,18 @@ export default tseslint.config(
     rules: { 'no-undef': 'off' },
   },
   {
+    // web-kit imports everything explicitly (it also serves the admin SPA), so no-undef stays on; it runs in browsers.
+    files: ['web-kit/src/**/*.{ts,vue}'],
+    languageOptions: { globals: { ...globals.browser } },
+  },
+  {
     // File names in pages/ and layouts/ are routes; app.vue, error.vue are Nuxt names.
     files: ['web/app/{pages,layouts}/**/*.vue', 'web/app/{app,error}.vue'],
     rules: { 'vue/multi-word-component-names': 'off' },
   },
   {
     // Every input needs a screen-reader-readable label: a wrapping label, label for/id, or aria-label.
-    files: ['web/**/*.vue'],
+    files: ['{web,web-kit}/**/*.vue'],
     plugins: { 'vuejs-accessibility': pluginVueA11y },
     rules: {
       'vuejs-accessibility/form-control-has-label': 'error',

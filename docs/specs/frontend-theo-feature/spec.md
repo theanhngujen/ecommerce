@@ -1,6 +1,6 @@
 # Spec: Frontend theo feature, admin là SPA riêng
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Quyết định ghi ở ADR 0019, chủ dự án chọn ngày 2026-11-28. Đây là refactor lớn: không đổi URL, không đổi hợp đồng HTTP, không đổi API, không có migration.
 
@@ -24,7 +24,7 @@ web-kit/                         # @ecommerce/web-kit: code dùng chung cho web 
 │   ├── session/tokenSession.ts  # createTokenSession (ofetch + vue ref, không phụ thuộc Nuxt)
 │   ├── errors/apiErrorMessage.ts
 │   ├── format/                  # dates, catalogFormat, renderMarkdown
-│   ├── labels/                  # order, preorder, stock, support, voucher, audit, contentPageKind, commitmentKind
+│   ├── labels/                  # orderLabels, supportLabels, commitmentKind
 │   ├── components/              # SupportAttachments, SupportImagePicker, SupportLinesPicker
 │   └── index.ts
 └── tailwind-preset.ts           # màu, font, container: web và admin cùng dùng
@@ -84,7 +84,7 @@ Có 12 feature. Feature nào không có phần khách hoặc không có phần a
 | `report` | không có | `reports/*` (cả `reports.vue`); ReportExportButton, useReportPeriod |
 | `chatbot` | ChatWidget; chat | `chatbot/*` |
 
-Đặt ở `web-kit`: tokenSession, apiErrorMessage, dates, catalogFormat, renderMarkdown, các file `*Labels`, contentPageKind, commitmentKind, và ba component Support* mà cả hai phía cùng dùng. Nếu lúc chuyển thấy một file chỉ một phía dùng, file đó về feature của phía ấy.
+Đặt ở `web-kit`: tokenSession, apiErrorMessage, dates, catalogFormat, renderMarkdown, orderLabels, supportLabels, commitmentKind, và ba component Support* mà cả hai phía cùng dùng. Các file chỉ admin dùng (preorderLabels, stockLabels, voucherLabels, auditLabels, contentPageKind) ở lại `web/app/utils` tới khi feature admin tương ứng được chuyển (ticket 03–07), rồi vào feature đó.
 
 ### Quy tắc
 
