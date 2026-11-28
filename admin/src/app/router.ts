@@ -1,10 +1,13 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { accountRoutes } from '@/features/account/index.ts'
 import { catalogRoutes } from '@/features/catalog/index.ts'
+import { chatbotRoutes } from '@/features/chatbot/index.ts'
 import { checkoutRoutes } from '@/features/checkout/index.ts'
+import { contentRoutes } from '@/features/content/index.ts'
 import { orderRoutes } from '@/features/order/index.ts'
 import { paymentRoutes } from '@/features/payment/index.ts'
 import { preorderRoutes } from '@/features/preorder/index.ts'
+import { reportRoutes } from '@/features/report/index.ts'
 import { stockRoutes } from '@/features/stock/index.ts'
 import { supportRoutes } from '@/features/support/index.ts'
 import { voucherRoutes } from '@/features/voucher/index.ts'
@@ -23,6 +26,9 @@ const routes: RouteRecordRaw[] = [
   ...voucherRoutes,
   ...checkoutRoutes,
   ...supportRoutes,
+  ...contentRoutes,
+  ...reportRoutes,
+  ...chatbotRoutes,
   { path: '/admin/:pathMatch(.*)*', component: () => import('./NotFoundPage.vue') },
 ]
 
