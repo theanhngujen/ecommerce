@@ -65,8 +65,8 @@ export default tseslint.config(
     rules: { 'no-undef': 'off' },
   },
   {
-    // web-kit imports everything explicitly (it also serves the admin SPA), so no-undef stays on; it runs in browsers.
-    files: ['web-kit/src/**/*.{ts,vue}'],
+    // web-kit and the admin SPA import everything explicitly, so no-undef stays on; they run in browsers.
+    files: ['web-kit/src/**/*.{ts,vue}', 'admin/src/**/*.{ts,vue}'],
     languageOptions: { globals: { ...globals.browser } },
   },
   {
@@ -76,13 +76,60 @@ export default tseslint.config(
   },
   {
     // Every input needs a screen-reader-readable label: a wrapping label, label for/id, or aria-label.
-    files: ['{web,web-kit}/**/*.vue'],
+    files: ['{web,web-kit,admin}/**/*.vue'],
     plugins: { 'vuejs-accessibility': pluginVueA11y },
     rules: {
       'vuejs-accessibility/form-control-has-label': 'error',
       'vuejs-accessibility/label-has-for': [
         'error',
         { required: { some: ['nesting', 'id'] }, controlComponents: ['AttributeInput'] },
+      ],
+    },
+  },
+  {
+    // ADR 0019: an admin feature reaches another only through that feature's index.ts. Cross-feature imports use the
+    // @/features/<name>/ alias; relative imports never leave the feature (files sit at most one folder deep in it).
+    files: ['admin/src/**/*.{ts,vue}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '^@/features/[^/]+/(?!index\\.ts$).+', message: 'Import another feature only from its index.ts.' },
+            { regex: '^(\\.\\./)+features/', message: 'Import another feature through @/features/<name>/index.ts.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['admin/src/features/*/*.{ts,vue}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '^@/features/[^/]+/(?!index\\.ts$).+', message: 'Import another feature only from its index.ts.' },
+            { regex: '^\\.\\./', message: 'Stay inside the feature; reach others through @/features/<name>/index.ts.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['admin/src/features/*/*/*.{ts,vue}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '^@/features/[^/]+/(?!index\\.ts$).+', message: 'Import another feature only from its index.ts.' },
+            {
+              regex: '^\\.\\./\\.\\./',
+              message: 'Stay inside the feature; reach others through @/features/<name>/index.ts.',
+            },
+          ],
+        },
       ],
     },
   },

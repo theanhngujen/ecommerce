@@ -50,11 +50,14 @@ admin/                           # @ecommerce/admin: Vue 3 + Vite + vue-router, 
 │   ├── main.ts
 │   ├── App.vue
 │   ├── app/
-│   │   ├── router.ts            # gộp routes của mọi feature; guard thay middleware admin-auth
+│   │   ├── router.ts            # gộp routes của mọi feature; đường dẫn giữ tiền tố /admin
+│   │   ├── guard.ts             # thay middleware admin-auth
 │   │   ├── AdminLayout.vue
-│   │   ├── menu.ts              # ADMIN_PAGE_PERMISSIONS (chuyển từ web/app/utils/adminMenu.ts)
-│   │   └── HomePage.vue         # trang tổng quan /admin
-│   ├── shared/                  # useAdminSession, adminFetch, component UI dùng chung trong admin
+│   │   ├── NotFoundPage.vue
+│   │   └── home/                # trang tổng quan /admin: HomePage.vue + homeApi.ts
+│   ├── shared/                  # useAdminSession (adminFetch), permissions, menu.ts (ADMIN_PAGE_PERMISSIONS),
+│   │                            # component UI dùng chung trong admin
+│   ├── assets/                  # main.css (tokens của web-kit + Tailwind), admin.css
 │   └── features/<feature>/
 │       ├── routes.ts            # RouteRecordRaw[]; meta.permission thay definePageMeta
 │       ├── api.ts               # gọi /api/admin/..., parse bằng schema shared

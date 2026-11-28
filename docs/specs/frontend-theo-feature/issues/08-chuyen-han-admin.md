@@ -8,6 +8,7 @@
 **Status:** needs-triage
 
 - [ ] Docker: `admin/Dockerfile` (build tĩnh, phục vụ bằng `caddy file_server`, SPA fallback về `index.html`). `docker-compose.yml` thêm service `admin`; `Caddyfile` thêm `handle /admin*`.
+- [ ] `/admin` không có dấu `/` cuối phải mở được SPA trên cả Caddy lẫn Netlify (ticket 02: Vite chỉ phục vụ `/admin/`; router tự bỏ dấu `/` cuối).
 - [ ] Netlify: build command build cả admin, chép `admin/dist` vào `web/dist/admin`; redirect `/admin/*` → `/admin/index.html` 200 (sau `/api/*`); `[[headers]]` cho `/admin/*` (no-store, noindex), riêng `/admin/assets/*` thì cache lâu.
 - [ ] Xóa `web/app/pages/admin`, `components/admin`, `layouts/admin.vue`, `middleware/admin-auth.ts`, `assets/admin.css`, `utils/adminMenu.ts`, `useAdminSession`, `page-meta.d.ts` (nếu chỉ admin dùng), `routeRules['/admin/**']`.
 - [ ] CI: job unit test chạy thêm test admin; job smoke/E2E dựng thêm admin.

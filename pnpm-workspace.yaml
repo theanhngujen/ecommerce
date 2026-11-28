@@ -3,6 +3,7 @@ packages:
   - web
   - shared
   - web-kit
+  - admin
   - e2e
 
 onlyBuiltDependencies:

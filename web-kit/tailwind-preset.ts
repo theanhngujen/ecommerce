@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss'
 
 // Theme shared by the customer web and the admin SPA (ADR 0019). Each app sets its own `content`.
-export default {
+const preset: Partial<Config> = {
   darkMode: ['class'],
   theme: {
     container: {
@@ -74,4 +74,6 @@ export default {
       },
     },
   },
-} satisfies Omit<Config, 'content'>
+}
+
+export default preset
