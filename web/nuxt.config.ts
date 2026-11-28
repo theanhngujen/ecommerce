@@ -29,7 +29,7 @@ export default defineNuxtConfig({
     configPath: 'tailwind.config.ts',
   },
   imports: {
-    dirs: [webKit('session'), webKit('errors'), webKit('format'), webKit('labels')],
+    dirs: [webKit('session'), webKit('errors'), webKit('format'), webKit('labels'), webKit('support')],
   },
   components: {
     dirs: [
