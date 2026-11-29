@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { AccountOrderPage } from '@ecommerce/shared'
+import type { AccountOrderPage } from '@ecommerce/shared'
 
 /** The "Đơn hàng của tôi" section of the account page: purchase history, newest first, paginated. */
-const session = useCustomerSession()
+const orders = useOrderApi()
 const page = ref(1)
 const result = ref<AccountOrderPage | null>(null)
 const error = ref<string | null>(null)
@@ -11,9 +11,7 @@ const loading = ref(false)
 async function load() {
   loading.value = true
   try {
-    result.value = AccountOrderPage.parse(
-      await session.accountFetch('/api/account/orders', { query: { page: page.value } }),
-    )
+    result.value = await orders.account.list(page.value)
     error.value = null
   } catch (err) {
     error.value = apiErrorMessage(err)

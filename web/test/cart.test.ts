@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acceptQuotedPrices, addToCart, cartChanges, readCart, setQuantity } from '../app/utils/cart.ts'
+import { acceptQuotedPrices, addToCart, cartChanges, readCart, setQuantity } from '../layers/checkout/app/utils/cart.ts'
 
 const A = '0b8f6f8e-3c1a-4d5e-9f00-0000000000aa'
 const B = '0b8f6f8e-3c1a-4d5e-9f00-0000000000bb'

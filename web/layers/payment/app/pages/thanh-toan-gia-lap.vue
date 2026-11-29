@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const payments = usePaymentApi()
 // The payment simulator page (the API runs without VNPAY keys): the payment link carries order code, amount, expiry
 // and return page in the query. No real money passes through here.
 const route = useRoute()
@@ -39,9 +40,10 @@ async function simulatePaid() {
   try {
     // Exists only when the server uses the simulator; recorded through the same function as the webhook, source
     // `simulator`.
-    await $fetch('/api/payments/simulator/paid', {
-      method: 'POST',
-      body: { orderCode: Number(orderCode.value), amount: paidAmount.value, gatewayReference: gatewayReference.value },
+    await payments.simulatePaid({
+      orderCode: Number(orderCode.value),
+      amount: paidAmount.value,
+      gatewayReference: gatewayReference.value,
     })
     done.value = true
     if (returnPath.value) await navigateTo(returnPath.value)
@@ -57,7 +59,7 @@ async function simulateExpired() {
   error.value = null
   try {
     // The same function as the expiry job, without waiting 15 minutes.
-    await $fetch('/api/payments/simulator/expired', { method: 'POST', body: { orderCode: Number(orderCode.value) } })
+    await payments.simulateExpired(Number(orderCode.value))
     expired.value = true
     if (returnPath.value) await navigateTo(returnPath.value)
   } catch (err) {

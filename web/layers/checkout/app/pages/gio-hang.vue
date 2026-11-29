@@ -2,6 +2,8 @@
 import { CheckoutQuote, MAX_QUANTITY_PER_VARIANT, type CheckoutQuoteRequest } from '@ecommerce/shared'
 import { Trash2, Truck } from 'lucide-vue-next'
 
+const api = useCheckoutApi()
+
 // The cart is only in localStorage, so this page quotes after mount, not during SSR.
 const cart = useCart()
 const quote = ref<CheckoutQuote | null>(null)
@@ -18,7 +20,7 @@ async function refreshQuote() {
   const call = ++latest
   try {
     const body: CheckoutQuoteRequest = { lines }
-    const result = CheckoutQuote.parse(await $fetch('/api/checkout/quote', { method: 'POST', body }))
+    const result = await api.quote(body)
     if (call !== latest) return
     quote.value = result
     error.value = null

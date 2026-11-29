@@ -2,7 +2,6 @@
 import {
   CheckoutConflictDetails,
   CheckoutQuote,
-  CheckoutResult,
   PRIVACY_POLICY_SLUG,
   RESERVATION_MINUTES,
   type CheckoutLineChange,
@@ -11,13 +10,15 @@ import {
 } from '@ecommerce/shared'
 import { Truck } from 'lucide-vue-next'
 
+const api = useCheckoutApi()
+
 // The cart in localStorage and shipping info are personal data: SSR renders only the frame, everything loads after
 // mount.
 const cart = useCart()
 const quote = ref<CheckoutQuote | null>(null)
 const quoteError = ref<string | null>(null)
 
-const { form, invoice, invoiceOpen, acceptPrivacyPolicy, session, signedIn, wards, contactPayload, revealErrors } =
+const { form, invoice, invoiceOpen, acceptPrivacyPolicy, signedIn, wards, contactPayload, revealErrors } =
   useShippingForm()
 
 const { voucherCode, voucherConflict, applyVoucher, removeVoucher } = useVoucherCode(
@@ -42,7 +43,7 @@ async function refreshQuote() {
       // Email and phone for per-customer voucher uses; incomplete values are ignored by the server.
       ...(voucherCode.value && { voucherCode: voucherCode.value, email, phone }),
     }
-    const result = CheckoutQuote.parse(await $fetch('/api/checkout/quote', { method: 'POST', body }))
+    const result = await api.quote(body)
     if (call !== latest) return
     quote.value = result
     quoteError.value = null
@@ -114,7 +115,7 @@ async function submit() {
       ...contactPayload(),
       ...(!signedIn.value && { acceptPrivacyPolicy: acceptPrivacyPolicy.value }),
     }
-    const result = CheckoutResult.parse(await session.optionalAuthFetch('/api/checkout', { method: 'POST', body }))
+    const result = await api.place(body)
     cart.clear()
     rememberOrderToken(result.code, result.token)
     window.location.assign(result.checkoutUrl)

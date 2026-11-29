@@ -1,4 +1,4 @@
-import { LastShippingAddress, type InvoiceInfo, type ShippingAddress } from '@ecommerce/shared'
+import { type InvoiceInfo, type ShippingAddress } from '@ecommerce/shared'
 import type { Ward } from '@ecommerce/shared/wards'
 
 export type ShippingFormFields = Required<{ [K in keyof ShippingAddress]: string }> & { note: string }
@@ -26,6 +26,7 @@ export function useShippingForm() {
 
   // Signed-in customers consented at sign-up, so the consent box shows only for guests.
   const session = useCustomerSession()
+  const api = useCheckoutApi()
   const signedIn = ref<boolean | null>(null)
   onMounted(async () => {
     signedIn.value = await session.signedIn()
@@ -35,7 +36,7 @@ export function useShippingForm() {
   /** Signed-in customers: prefill the previous address, only if they have not typed anything yet. */
   async function fillLastAddress() {
     try {
-      const { address } = LastShippingAddress.parse(await session.accountFetch('/api/account/shipping-address'))
+      const address = await api.lastShippingAddress()
       const f = form.value
       const untouched = [f.recipientName, f.phone, f.email, f.provinceCode, f.streetAddress].every((v) => v === '')
       if (!address || !untouched) return

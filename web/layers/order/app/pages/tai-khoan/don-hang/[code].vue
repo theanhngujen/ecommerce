@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { PayRemainderResult, PublicOrder, canRequestCancel, isDelivered } from '@ecommerce/shared'
+import { PublicOrder, canRequestCancel, isDelivered } from '@ecommerce/shared'
+
+const orders = useOrderApi()
 
 // Account order: the customer session exists only in the browser, so the order loads after mount; server HTML has none
 // of it.
@@ -13,7 +15,7 @@ const error = ref<string | null>(null)
 async function load() {
   if (!(await session.signedIn())) return void (await navigateTo('/dang-nhap'))
   try {
-    order.value = PublicOrder.parse(await session.accountFetch(`/api/account/orders/${encodeURIComponent(code.value)}`))
+    order.value = await orders.account.get(code.value)
     error.value = null
   } catch (err) {
     error.value = apiErrorMessage(err)
@@ -28,7 +30,7 @@ async function cancel() {
   cancelling.value = true
   cancelError.value = null
   try {
-    await session.accountFetch(`/api/account/orders/${encodeURIComponent(code.value)}/cancel`, { method: 'POST' })
+    await orders.account.cancel(code.value)
   } catch (err) {
     cancelError.value = apiErrorMessage(err)
   } finally {
@@ -43,11 +45,7 @@ async function payRemainder() {
   payingRemainder.value = true
   cancelError.value = null
   try {
-    const result = PayRemainderResult.parse(
-      await session.accountFetch(`/api/account/orders/${encodeURIComponent(code.value)}/pay-remainder`, {
-        method: 'POST',
-      }),
-    )
+    const result = await orders.account.payRemainder(code.value)
     if (result.token) rememberOrderToken(Number(code.value), result.token)
     window.location.assign(result.checkoutUrl)
   } catch (err) {

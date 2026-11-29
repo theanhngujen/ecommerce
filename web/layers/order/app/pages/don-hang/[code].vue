@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { PayRemainderResult, PublicOrder, canRequestCancel, isDelivered } from '@ecommerce/shared'
+import { PublicOrder, canRequestCancel, isDelivered } from '@ecommerce/shared'
+
+const orders = useOrderApi()
+const payments = usePaymentApi()
 
 // Orders are personal data opened by token: loaded only in the browser, server HTML has nothing of the order.
 // Two entries: the email link (`?token=…`), or the result page when the gateway sends the customer back (`?ket-qua=1`,
@@ -31,8 +34,7 @@ async function load() {
   checking.value = true
   try {
     // The result page asks the gateway before returning the order, in case the gateway's notice is late.
-    const query = isResult.value ? { token, refresh: '1' } : { token }
-    order.value = PublicOrder.parse(await $fetch(`/api/orders/${encodeURIComponent(code.value)}`, { query }))
+    order.value = await orders.byToken.get(code.value, token, isResult.value)
     error.value = null
   } catch (err) {
     error.value = apiErrorMessage(err)
@@ -50,7 +52,7 @@ async function forwardGatewayResult() {
   )
   if (!isResult.value || !('vnp_SecureHash' in signed)) return
   try {
-    await $fetch('/api/payments/vnpay/return', { method: 'POST', body: signed })
+    await payments.forwardVnpayReturn(signed)
   } catch {
     // IPN, gateway queries and the expiry job are the fallbacks.
   }
@@ -71,9 +73,7 @@ async function cancel() {
   cancelling.value = true
   cancelError.value = null
   try {
-    order.value = PublicOrder.parse(
-      await $fetch(`/api/orders/${encodeURIComponent(code.value)}/cancel`, { method: 'POST', query: { token } }),
-    )
+    order.value = await orders.byToken.cancel(code.value, token)
   } catch (err) {
     cancelError.value = apiErrorMessage(err)
     // The order may have just been paid: reload so the customer sees the new status.
@@ -102,9 +102,7 @@ async function payRemainder() {
   payingRemainder.value = true
   cancelError.value = null
   try {
-    const result = PayRemainderResult.parse(
-      await $fetch(`/api/orders/${encodeURIComponent(code.value)}/pay-remainder`, { method: 'POST', query: { token } }),
-    )
+    const result = await orders.byToken.payRemainder(code.value, token)
     rememberOrderToken(Number(code.value), token)
     window.location.assign(result.checkoutUrl)
   } catch (err) {

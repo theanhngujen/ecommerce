@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-  CheckoutResult,
   MAX_QUANTITY_PER_VARIANT,
   PRIVACY_POLICY_SLUG,
   PreorderConflictDetails,
@@ -12,6 +11,8 @@ import {
 } from '@ecommerce/shared'
 import { Truck } from 'lucide-vue-next'
 
+const api = usePreorderApi()
+
 // Pre-order of one variant, outside the cart (ADR 0012). Shipping info is personal data: SSR renders only the frame,
 // the quote and form load after mount.
 const route = useRoute()
@@ -21,7 +22,7 @@ const quote = ref<PreorderQuote | null>(null)
 const quoteError = ref<string | null>(null)
 const acceptPreorderPolicy = ref(false)
 
-const { form, invoice, invoiceOpen, acceptPrivacyPolicy, session, signedIn, wards, contactPayload, revealErrors } =
+const { form, invoice, invoiceOpen, acceptPrivacyPolicy, signedIn, wards, contactPayload, revealErrors } =
   useShippingForm()
 
 /** Changes the server reported at order time (409); the quote was reloaded with the new values. */
@@ -44,7 +45,7 @@ async function refreshQuote() {
       // Email and phone for per-customer voucher uses; incomplete values are ignored by the server.
       ...(voucherCode.value && { voucherCode: voucherCode.value, email, phone }),
     }
-    const result = PreorderQuote.parse(await $fetch('/api/preorders/quote', { method: 'POST', body }))
+    const result = await api.quote(body)
     if (call !== latest) return
     quote.value = result
     quoteError.value = null
@@ -112,7 +113,7 @@ async function submit() {
       ...(!signedIn.value && { acceptPrivacyPolicy: acceptPrivacyPolicy.value }),
       acceptPreorderPolicy: acceptPreorderPolicy.value,
     }
-    const result = CheckoutResult.parse(await session.optionalAuthFetch('/api/preorders', { method: 'POST', body }))
+    const result = await api.place(body)
     rememberOrderToken(result.code, result.token)
     window.location.assign(result.checkoutUrl)
   } catch (err) {

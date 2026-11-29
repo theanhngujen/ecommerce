@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { PROVINCES } from '@ecommerce/shared'
 import type { Ward } from '@ecommerce/shared/wards'
-import type { InvoiceFields, ShippingFormFields } from '~/composables/useShippingForm'
+import type { InvoiceFields, ShippingFormFields } from '../composables/useShippingForm'
 
 /** Shipping, note and company invoice fields of the checkout and pre-order pages (`useShippingForm`). */
 const form = defineModel<ShippingFormFields>('form', { required: true })
