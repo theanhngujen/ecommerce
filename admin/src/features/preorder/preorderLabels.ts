@@ -1,0 +1,14 @@
+import type { AttributeValues, PreorderSupplyStatus } from '@ecommerce/shared'
+
+export const PREORDER_SUPPLY_LABELS: Record<PreorderSupplyStatus, string> = {
+  not_ordered: 'Chưa đặt nhập',
+  ordered: 'Đã đặt nhập',
+  in_transit: 'Đang về',
+  issue: 'Gặp sự cố',
+}
+
+/** Variant attributes as one short line, e.g. `Đen · 40`. */
+export const variantLabel = (attributes: AttributeValues) =>
+  Object.values(attributes)
+    .map((v) => (Array.isArray(v) ? v.join(', ') : String(v)))
+    .join(' · ')

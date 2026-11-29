@@ -6,10 +6,12 @@ WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY web/package.json web/
 COPY shared/package.json shared/
+COPY web-kit/package.json web-kit/
 RUN pnpm install --frozen-lockfile --filter @ecommerce/web... --ignore-scripts
 
 COPY tsconfig.base.json ./
 COPY shared shared
+COPY web-kit web-kit
 COPY web web
 WORKDIR /repo/web
 RUN pnpm build

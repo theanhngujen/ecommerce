@@ -1,6 +1,6 @@
 import type { PublicProduct, VariantAvailability } from '@ecommerce/shared'
 import { describe, expect, it } from 'vitest'
-import { productJsonLd } from '../app/utils/seo.ts'
+import { productJsonLd } from '../layers/shared/app/utils/seo.ts'
 
 const offer = { campaignId: 'c1', depositPercent: 30, deliveryFrom: '2026-12-10', deliveryTo: '2026-12-20' }
 

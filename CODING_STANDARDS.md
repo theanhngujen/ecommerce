@@ -41,9 +41,17 @@ Backend chia theo module nhiều lớp (ADR 0018, spec `docs/specs/kien-truc-mod
 
 ## Web
 
-- Trang khách render SSR, gọi API qua `useAsyncData` với `apiBase`, và parse response bằng schema shared. Trang `/admin/**` là SPA, gọi API qua `useAdminSession().adminFetch`.
-- Component chỉ dùng ở trang quản trị đặt trong `web/app/components/admin/` (Nuxt thêm tiền tố `Admin` theo thư mục, nên file không tự đặt tiền tố). Component trang khách và component dùng chung cho cả hai ở thư mục gốc `components/`.
-- Trang admin hiện link, nút hay số liệu thuộc trang khác thì lọc theo quyền của trang đó, lấy từ `ADMIN_PAGE_PERMISSIONS` (`web/app/utils/adminMenu.ts`: mục menu và trang con), qua `canOpen`, không khai lại quyền tại chỗ.
+- Trang khách (`web/`, Nuxt) tổ chức theo feature bằng Nuxt Layers (ADR 0019): mỗi feature là `web/layers/<feature>/`, có `nuxt.config.ts` rỗng và `app/` gồm `pages/`, `components/`, `composables/`, `utils/`. `web/app/` chỉ còn khung: `app.vue`, `error.vue`, `layouts/`, `assets/`.
+  - Trang và component không gọi `$fetch`, `useAsyncData`, `accountFetch` hay `optionalAuthFetch`. Lệnh gọi và việc parse bằng schema shared nằm trong `utils/<feature>Api.ts`: hàm thuần nhận vào hàm fetch, test được không cần Nuxt. Trang gọi composable của layer (`use<Feature>Api()`, `useProduct(slug)`…).
+  - Dữ liệu render SSR: composable bọc `useAsyncData` với `apiBase`, giữ key ổn định. Lệnh chạy trên trình duyệt (đặt đơn, hủy, chatbot) gắn fetch công khai hoặc fetch của `useCustomerSession()`.
+  - Nuxt auto-import mọi layer chung một không gian tên, nên tên export phải là duy nhất. Layer chỉ dùng component và composable của layer khác, không dùng hàm trong `utils/` của layer khác. Import trong layer dùng đường dẫn tương đối, không dùng `~/` (trỏ về `web/app`).
+- Trang quản trị là SPA riêng ở `admin/` (Vue 3 + Vite, ADR 0019), tổ chức theo feature: `admin/src/features/<feature>/` có `routes.ts`, `api.ts`, `pages/`, `components/`, `index.ts`.
+  - Trang và component không gọi API: mọi lệnh gọi `/api/admin/...` và việc parse bằng schema shared nằm trong `api.ts` của feature, qua `adminFetch`.
+  - Một feature chỉ dùng phần mà feature khác export ở `index.ts`, import qua `@/features/<tên>/index.ts`; ESLint chặn import file bên trong feature khác.
+  - Quyền của trang khai ở `meta.permission` trong `routes.ts`; guard trong `admin/src/app/guard.ts` kiểm tra.
+  - Import tường minh (không có auto-import như Nuxt); `RouterLink` thay `NuxtLink`.
+- Code mà cả web lẫn admin dùng (phiên đăng nhập, thông báo lỗi API, định dạng, nhãn, preset Tailwind, các component Support\*) nằm ở `web-kit/`. Web auto-import nó qua `imports.dirs` và `components.dirs` trong `web/nuxt.config.ts`; admin import từ `@ecommerce/web-kit`.
+- Trang admin hiện link, nút hay số liệu thuộc trang khác thì lọc theo quyền của trang đó, lấy từ `ADMIN_PAGE_PERMISSIONS` (`admin/src/shared/menu.ts`: mục menu và trang con), qua `canOpen`, không khai lại quyền tại chỗ.
 - Thay đổi làm đổi HTML khách nhận (layout, chân trang, trang mới) thì thêm hoặc sửa kiểm tra tương ứng trong `scripts/smoke.ts`.
 
 ## Commit

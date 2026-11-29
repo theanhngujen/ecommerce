@@ -74,6 +74,10 @@ services:
     depends_on:
       - api
 
+  # Admin SPA (ADR 0019): static build served by its own Caddy; the main Caddy proxies /admin* here.
+  admin:
+    build: { context: ., dockerfile: admin/Dockerfile }
+
   caddy:
     image: caddy:2-alpine
     environment:
@@ -87,6 +91,7 @@ services:
     depends_on:
       - api
       - web
+      - admin
 
   # Local only (COMPOSE_PROFILES=local): SeaweedFS as S3-compatible storage instead of R2, to view images and documents.
   # Browser and API both call http://s3.localhost:9000: browsers resolve *.localhost to the machine itself, and inside

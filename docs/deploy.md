@@ -4,6 +4,7 @@ Bản demo chạy ở bốn nơi (ADR 0011). Mỗi lần push lên nhánh deploy
 
 ```
 trình duyệt ──► Netlify: web Nuxt (SSR) ── /api/* proxy ──► Render: API (api/Dockerfile) ──► Neon: Postgres (direct)
+                 └─ /admin/*: SPA tĩnh (admin/dist)
                                                                      └──────────────────► Cloudflare R2: ảnh, chứng từ
 cron-job.org ──► https://<api>.onrender.com/healthz mỗi 10 phút, để API không ngủ
 ```
@@ -26,6 +27,8 @@ Các biến cố định nằm trong `render.yaml`:
 - `TRUST_PROXY=5`, `MAIL_PROVIDER=log`, `STORAGE_PROVIDER=r2`, `VNPAY_ENV=sandbox`, `PAYMENT_SIMULATOR=allow`.
 
 Proxy `/api/*` khai trong `web/netlify.toml`. Nếu Render cấp URL khác `atelier-demo-api.onrender.com`, sửa dòng `to` trong file đó.
+
+Trang quản trị là SPA riêng (`admin/`, ADR 0019). Lệnh build trong `web/netlify.toml` build cả web lẫn admin, rồi chép `admin/dist` vào `web/dist/admin`. Các redirect `/admin*` trong file đó đưa mọi đường dẫn admin về `admin/index.html`, trừ file trong `/admin/assets/`. Admin cùng origin với `/api` nên refresh cookie của nhân viên vẫn chạy, không cần CORS. Không cần biến môi trường nào thêm.
 
 ## Chủ shop và dữ liệu mẫu
 

@@ -6,7 +6,7 @@ import {
   readConversationId,
   unavailableText,
   viewingProductSlug,
-} from '../app/utils/chat.ts'
+} from '../layers/chatbot/app/utils/chat.ts'
 
 describe('khung chat', () => {
   it('chỉ nhớ mã cuộc trò chuyện dạng uuid; giá trị lạ hay trống coi như chưa có', () => {

@@ -30,7 +30,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       # Pure-logic web tests (no Docker), run here to keep it simple.
-      - run: pnpm --filter @ecommerce/web test
+      - run: pnpm --filter @ecommerce/web --filter @ecommerce/web-kit --filter @ecommerce/admin test
 
   typecheck:
     runs-on: ubuntu-latest

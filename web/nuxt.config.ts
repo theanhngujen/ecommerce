@@ -1,6 +1,11 @@
+import { fileURLToPath } from 'node:url'
+
 // Short Nuxt server cache for heavily read customer pages; publishes or archives show within this many seconds.
 // The cache key includes the query (`?sku=`, filters); error pages are not cached.
 const SHORT_CACHE = { swr: 60 }
+
+// Shared code lives in the web-kit package (ADR 0019); Nuxt auto-imports it like local utils and components.
+const webKit = (dir: string) => fileURLToPath(new URL(`../web-kit/src/${dir}`, import.meta.url))
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-10-01',
@@ -23,13 +28,12 @@ export default defineNuxtConfig({
     cssPath: '~/assets/css/tailwind.css',
     configPath: 'tailwind.config.ts',
   },
+  imports: {
+    dirs: [webKit('session'), webKit('errors'), webKit('format'), webKit('labels'), webKit('support')],
+  },
+  // Feature components live in layers/*/app/components, which Nuxt scans by itself; web/app holds only the shell.
   components: {
-    dirs: [
-      {
-        path: '~/components',
-        extensions: ['.vue'],
-      },
-    ],
+    dirs: [{ path: webKit('components'), extensions: ['.vue'] }],
   },
   runtimeConfig: {
     // API address the Nuxt server calls during SSR (inside the Docker network).
@@ -41,7 +45,6 @@ export default defineNuxtConfig({
     },
   },
   routeRules: {
-    '/admin/**': { ssr: false, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } },
     '/san-pham/**': SHORT_CACHE,
     '/danh-muc/**': SHORT_CACHE,
   },
