@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { CUSTOMER_PASSWORD_MIN_LENGTH, type CustomerProfile } from '@ecommerce/shared'
 
+const account = useAccountApi()
+
 // The customer session exists only in the browser, so this page loads data after mount, not during SSR.
 const session = useCustomerSession()
 const supportClient = accountSupportClient(session.accountFetch)
@@ -20,7 +22,7 @@ async function resendVerification() {
   sending.value = true
   notice.value = null
   try {
-    await session.accountFetch('/api/account/email-verification', { method: 'POST' })
+    await account.resendVerification()
     notice.value = 'Đã gửi lại thư xác minh, hãy kiểm tra hộp thư của bạn.'
   } catch (err) {
     notice.value = apiErrorMessage(err)

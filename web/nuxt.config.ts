@@ -31,14 +31,9 @@ export default defineNuxtConfig({
   imports: {
     dirs: [webKit('session'), webKit('errors'), webKit('format'), webKit('labels'), webKit('support')],
   },
+  // Feature components live in layers/*/app/components, which Nuxt scans by itself; web/app holds only the shell.
   components: {
-    dirs: [
-      { path: webKit('components'), extensions: ['.vue'] },
-      {
-        path: '~/components',
-        extensions: ['.vue'],
-      },
-    ],
+    dirs: [{ path: webKit('components'), extensions: ['.vue'] }],
   },
   runtimeConfig: {
     // API address the Nuxt server calls during SSR (inside the Docker network).

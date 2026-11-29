@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { CUSTOMER_PASSWORD_MIN_LENGTH, type ResetPasswordRequest } from '@ecommerce/shared'
 
+const account = useAccountApi()
+
 // The token is used only when the form is submitted, never on render, so opening the link (even by a mail scanner)
 // does not consume it.
 const route = useRoute()
@@ -15,7 +17,7 @@ async function submit() {
   error.value = null
   try {
     const body: ResetPasswordRequest = { token, password: password.value }
-    await $fetch('/api/auth/reset-password', { method: 'POST', body })
+    await account.resetPassword(body)
     done.value = true
   } catch (err) {
     error.value = apiErrorMessage(err)

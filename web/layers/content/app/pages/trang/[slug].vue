@@ -1,14 +1,8 @@
 <script setup lang="ts">
-import { PublishedPage } from '@ecommerce/shared'
-
 const route = useRoute()
-const { apiBase } = useRuntimeConfig()
 const slug = computed(() => String(route.params.slug))
 
-const { data, error } = await useAsyncData(`page-${slug.value}`, async () => {
-  const body = await $fetch(`/api/pages/${encodeURIComponent(slug.value)}`, { baseURL: apiBase })
-  return PublishedPage.parse(body)
-})
+const { data, error } = await useContentPage(slug.value)
 
 if (error.value) throwPageError(error.value, 'trang')
 

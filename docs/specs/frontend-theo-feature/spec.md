@@ -1,6 +1,6 @@
 # Spec: Frontend theo feature, admin là SPA riêng
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Quyết định ghi ở ADR 0019, chủ dự án chọn ngày 2026-11-28. Đây là refactor lớn: không đổi URL, không đổi hợp đồng HTTP, không đổi API, không có migration.
 

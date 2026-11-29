@@ -41,7 +41,10 @@ Backend chia theo module nhiều lớp (ADR 0018, spec `docs/specs/kien-truc-mod
 
 ## Web
 
-- Trang khách (`web/`, Nuxt) render SSR, gọi API qua `useAsyncData` với `apiBase`, và parse response bằng schema shared.
+- Trang khách (`web/`, Nuxt) tổ chức theo feature bằng Nuxt Layers (ADR 0019): mỗi feature là `web/layers/<feature>/`, có `nuxt.config.ts` rỗng và `app/` gồm `pages/`, `components/`, `composables/`, `utils/`. `web/app/` chỉ còn khung: `app.vue`, `error.vue`, `layouts/`, `assets/`.
+  - Trang và component không gọi `$fetch`, `useAsyncData`, `accountFetch` hay `optionalAuthFetch`. Lệnh gọi và việc parse bằng schema shared nằm trong `utils/<feature>Api.ts`: hàm thuần nhận vào hàm fetch, test được không cần Nuxt. Trang gọi composable của layer (`use<Feature>Api()`, `useProduct(slug)`…).
+  - Dữ liệu render SSR: composable bọc `useAsyncData` với `apiBase`, giữ key ổn định. Lệnh chạy trên trình duyệt (đặt đơn, hủy, chatbot) gắn fetch công khai hoặc fetch của `useCustomerSession()`.
+  - Nuxt auto-import mọi layer chung một không gian tên, nên tên export phải là duy nhất. Layer chỉ dùng component và composable của layer khác, không dùng hàm trong `utils/` của layer khác. Import trong layer dùng đường dẫn tương đối, không dùng `~/` (trỏ về `web/app`).
 - Trang quản trị là SPA riêng ở `admin/` (Vue 3 + Vite, ADR 0019), tổ chức theo feature: `admin/src/features/<feature>/` có `routes.ts`, `api.ts`, `pages/`, `components/`, `index.ts`.
   - Trang và component không gọi API: mọi lệnh gọi `/api/admin/...` và việc parse bằng schema shared nằm trong `api.ts` của feature, qua `adminFetch`.
   - Một feature chỉ dùng phần mà feature khác export ở `index.ts`, import qua `@/features/<tên>/index.ts`; ESLint chặn import file bên trong feature khác.

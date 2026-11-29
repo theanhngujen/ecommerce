@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import {
   CHAT_MESSAGE_MAX_LENGTH,
-  ChatConversationView,
   ChatHandoffResponse,
   ChatStatus,
-  ChatTurnResponse,
   PRIVACY_POLICY_SLUG,
   type ChatTurnOutcome,
   type ChatUnavailableReason,
 } from '@ecommerce/shared'
 import { MessageCircle, RotateCcw, Send, UserRound, X } from 'lucide-vue-next'
+
+const chat = useChatApi()
 
 // Chatbot widget (spec M8 "Web"). Runs only in the browser (the layout wraps it in <ClientOnly> and lazy-loads it), so
 // customer page HTML is unchanged and widget errors cannot break the page.
@@ -46,16 +46,11 @@ async function submitHandoff() {
   handoffSending.value = true
   handoffError.value = null
   try {
-    handoffDone.value = ChatHandoffResponse.parse(
-      await session.optionalAuthFetch('/api/chat/handoff', {
-        method: 'POST',
-        body: {
-          conversationId: conversationId.value ?? undefined,
-          message: handoffForm.message,
-          ...(signedIn.value ? {} : { name: handoffForm.name, email: handoffForm.email }),
-        },
-      }),
-    )
+    handoffDone.value = await chat.handoff({
+      conversationId: conversationId.value ?? undefined,
+      message: handoffForm.message,
+      ...(signedIn.value ? {} : { name: handoffForm.name, email: handoffForm.email }),
+    })
     handoffOpen.value = false
   } catch (err) {
     handoffError.value = apiErrorMessage(err)
@@ -100,14 +95,14 @@ async function load() {
   if (loaded) return
   loaded = true
   try {
-    status.value = ChatStatus.parse(await $fetch('/api/chat/status'))
+    status.value = await chat.status()
   } catch {
     unavailable.value = 'failed'
   }
   const saved = readConversationId(readStorage())
   if (!saved) return
   try {
-    const view = ChatConversationView.parse(await $fetch(`/api/chat/conversations/${saved}`))
+    const view = await chat.conversation(saved)
     if (view.active) {
       conversationId.value = view.id
       entries.value = toEntries(view.messages)
@@ -152,16 +147,11 @@ async function send() {
   draft.value = ''
   await scrollToEnd()
   try {
-    const turn = ChatTurnResponse.parse(
-      await $fetch('/api/chat/messages', {
-        method: 'POST',
-        body: {
-          content,
-          conversationId: conversationId.value ?? undefined,
-          viewingProductSlug: viewingProductSlug(route.path),
-        },
-      }),
-    )
+    const turn = await chat.send({
+      content,
+      conversationId: conversationId.value ?? undefined,
+      viewingProductSlug: viewingProductSlug(route.path),
+    })
     if (turn.conversationId && turn.conversationId !== conversationId.value) {
       // A new conversation (first time, or the old one silent over 24 h): messages on screen belong to the previous
       // one.

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { ForgotPasswordRequest } from '@ecommerce/shared'
 
+const account = useAccountApi()
+
 const email = ref('')
 const error = ref<string | null>(null)
 const sent = ref(false)
@@ -11,7 +13,7 @@ async function submit() {
   error.value = null
   try {
     const body: ForgotPasswordRequest = { email: email.value }
-    await $fetch('/api/auth/forgot-password', { method: 'POST', body })
+    await account.forgotPassword(body)
     sent.value = true
   } catch (err) {
     error.value = apiErrorMessage(err)

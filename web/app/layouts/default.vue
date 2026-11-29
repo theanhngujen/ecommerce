@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { ATTRIBUTE_FILTER_PREFIX, GENDER_KEY, LegalInfo, PublishedPageList } from '@ecommerce/shared'
+import { ATTRIBUTE_FILTER_PREFIX, GENDER_KEY } from '@ecommerce/shared'
 import { Search, ShoppingBag, UserRound, X } from 'lucide-vue-next'
 
-const { apiBase } = useRuntimeConfig()
 const route = useRoute()
 const cart = useCart()
 
@@ -17,13 +16,7 @@ function search(event: Event) {
 }
 
 // The footer is on every customer page; on an API error only the footer is missing, the page still shows.
-const { data } = await useAsyncData('site-footer', async () => {
-  const [legal, pages] = await Promise.all([
-    $fetch('/api/legal-info', { baseURL: apiBase }),
-    $fetch('/api/pages', { baseURL: apiBase }),
-  ])
-  return { legal: LegalInfo.parse(legal), pages: PublishedPageList.parse(pages).items }
-})
+const { data } = await useSiteFooter()
 
 // The menu is fetched apart from the footer so an error in one does not lose the other.
 const { data: menu } = await useSiteMenu()

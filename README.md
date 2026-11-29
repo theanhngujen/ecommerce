@@ -9,7 +9,7 @@ Bản demo: https://atelierde.netlify.app (web) và https://atelier-demo-api.onr
 | Thư mục    | Nội dung                                                                              |
 | ---------- | ------------------------------------------------------------------------------------- |
 | `api/`     | API Express + Prisma (Postgres), job nền pg-boss. Test bằng vitest + Testcontainers.  |
-| `web/`     | Nuxt + Tailwind: website khách.                                                       |
+| `web/`     | Nuxt + Tailwind: website khách, mỗi feature một layer trong `web/layers/` (ADR 0019). |
 | `admin/`   | Vue 3 + Vite SPA: trang quản trị, phục vụ ở `/admin` cùng origin với API (ADR 0019).  |
 | `web-kit/` | Code dùng chung giữa web và admin: phiên đăng nhập, định dạng, nhãn, preset Tailwind. |
 | `shared/`  | Schema zod và kiểu dùng chung giữa API và web.                                        |
