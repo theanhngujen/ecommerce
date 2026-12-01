@@ -11,8 +11,6 @@ coverage/
 !.env.example
 test-results/
 playwright-report/
-# Netlify build output (nitro netlify preset)
-.netlify/
 # Wrangler local state (Cloudflare Workers dev/deploy)
 .wrangler/
 

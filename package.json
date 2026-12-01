@@ -12,7 +12,8 @@
     "demo-seed": "node scripts/demo-seed.ts",
     "generate-regions": "node scripts/generate-regions.ts",
     "prepare": "husky",
-    "chatbot-check": "node --env-file=.env scripts/chatbot-check.ts"
+    "chatbot-check": "node --env-file=.env scripts/chatbot-check.ts",
+    "deploy:web": "node scripts/build-web-cloudflare.ts && pnpm --filter @ecommerce/web exec wrangler deploy"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

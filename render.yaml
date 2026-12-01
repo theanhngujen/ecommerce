@@ -1,4 +1,4 @@
-# Render Blueprint for the demo API (ADR 0011, docs/deploy.md). The web runs on Netlify (web/netlify.toml), the DB on
+# Render Blueprint for the demo API (ADR 0011, docs/deploy.md). The web runs on Cloudflare Workers (web/wrangler.jsonc, ADR 0021), the DB on
 # Neon, images on Cloudflare R2. `sync: false` vars are filled in the Render dashboard when creating the Blueprint; no
 # keys here.
 services:
@@ -20,11 +20,12 @@ services:
       # Neon: the direct connection string (no -pooler), since pg-boss uses LISTEN/NOTIFY.
       - key: DATABASE_URL
         sync: false
-      # Web URL on Netlify, e.g. https://<site>.netlify.app: links in emails, the page VNPAY returns customers to.
+      # Web URL on Cloudflare Workers, e.g. https://<worker>.<subdomain>.workers.dev: links in emails, the page VNPAY
+      # returns customers to.
       - key: SITE_URL
         sync: false
-      # Via Netlify: "<client>, <Netlify internal 100.64.x>, <Netlify 47.130.x>, <Cloudflare>, <10.x>": 5 hops, measured
-      # with the audit log (ADR 0011).
+      # Measured via Netlify as 5 hops (ADR 0011). The Worker writes only the client IP into X-Forwarded-For, so the
+      # chain is shorter and Express takes that leftmost address: any value at least the real hop count works (ADR 0021).
       - key: TRUST_PROXY
         value: '5'
       # Brevo over HTTP: Render Free blocks outbound SMTP, and Resend needs an own domain (ADR 0020).

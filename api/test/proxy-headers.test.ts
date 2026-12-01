@@ -3,7 +3,7 @@ import { trustProxyFromEnv } from '../src/app.ts'
 import { shop } from './support/shop.ts'
 import { createTestApp } from './support/test-app.ts'
 
-// The deploy puts the API behind two proxies (Netlify → Render's load balancer) and a CDN (ADR 0011).
+// The deploy puts the API behind proxies (the web proxy → Render's load balancer) and a CDN (ADR 0011, 0021).
 
 describe('API sau CDN', () => {
   it('response API mặc định không cho cache, kể cả route công khai', async () => {
@@ -17,7 +17,7 @@ describe('API sau CDN', () => {
 })
 
 describe('IP khách sau proxy', () => {
-  // Customer → Netlify (writes the client IP into X-Forwarded-For) → load balancer (appends Netlify's IP) → API.
+  // Customer → web proxy (writes the client IP into X-Forwarded-For) → load balancer (appends the proxy's IP) → API.
   const XFF = '203.0.113.7, 198.51.100.9'
 
   it('TRUST_PROXY=2: IP khách là địa chỉ đầu tiên trong chuỗi hai tầng proxy', async () => {

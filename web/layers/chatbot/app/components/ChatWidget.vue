@@ -205,8 +205,8 @@ watch(
 <template>
   <div class="chat-widget">
     <!--
-      The Netlify demo has a "Powered by Netlify" badge (fixed iframe at the bottom right, 64px tall, z-index
-      2147483645) covering that corner. The button sits above it; the open chat is a dialog, so it covers the badge.
+      The button sits above the bottom-right corner (kept clear since the Netlify demo put a badge there); the open
+      chat is a dialog.
     -->
     <button
       v-if="!open"

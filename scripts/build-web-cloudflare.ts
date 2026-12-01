@@ -1,6 +1,6 @@
 // Builds the customer web (Nuxt) for Cloudflare Workers and puts the admin SPA (ADR 0019) under /admin in the same
-// static assets, mirroring web/netlify.toml: /admin/* rewrites to the SPA entry, staff pages are no-store and noindex.
-// Run from the repo root: node scripts/build-web-cloudflare.ts, then deploy with wrangler from web/ (web/wrangler.jsonc).
+// static assets; staff pages are no-store and noindex.
+// Run from the repo root: node scripts/build-web-cloudflare.ts, or `pnpm deploy:web` to build and deploy (ADR 0021).
 import { execSync } from 'node:child_process'
 import { appendFileSync, cpSync, mkdirSync } from 'node:fs'
 

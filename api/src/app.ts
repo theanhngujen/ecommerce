@@ -33,7 +33,7 @@ export type AppDeps = {
   vnpayHashSecret?: string
   /**
    * Express `trust proxy`, so `req.ip` is the client IP (rate limits, audit, `vnp_IpAddr`). Defaults to trusting
-   * private-network proxies (Caddy on a VPS); the Netlify → Render deploy sets a hop count (ADR 0011).
+   * private-network proxies (Caddy on a VPS); the Cloudflare Worker → Render deploy sets a hop count (ADR 0011, 0021).
    */
   trustProxy?: string | number
   /** Chatbot model (ADR 0017); absent when no key is set, so the chatbot does not answer. */
@@ -87,7 +87,7 @@ export function createApp(deps: AppDeps) {
 
   const secret = new TextEncoder().encode(deps.jwtSecret)
   const api = express.Router()
-  // No caching by default: a CDN in front of the API (Netlify proxy, ADR 0011) may cache ETag responses, even personal
+  // No caching by default: a CDN in front of the API (the web proxy, ADR 0011) may cache ETag responses, even personal
   // data. Routes that want caching set the header themselves.
   api.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store')

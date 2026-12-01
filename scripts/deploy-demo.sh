@@ -231,11 +231,11 @@ finish() {
 
 run_wizard() {
 
-# Deploys the demo: web on Netlify, API on Render, DB on Neon, images on Cloudflare R2 (ADR 0011, docs/deploy.md).
+# Deploys the demo: web on Cloudflare Workers, API on Render, DB on Neon, images on Cloudflare R2 (ADR 0011, 0021,
+# docs/deploy.md).
 # Run from the repo root: bash scripts/deploy-demo.sh. Values go to .env.deploy (gitignored); on reruns Enter keeps them.
 # Dashboard item names may change over time: if a name is not found, look for a similar item.
 ENV_FILE=".env.deploy"
-DEFAULT_API_URL="https://atelier-demo-api.onrender.com"
 
 TOTAL_STAGES=12
 if [[ $# -gt 0 ]]; then
@@ -243,16 +243,16 @@ if [[ $# -gt 0 ]]; then
   _FROM="$1"
 fi
 
-banner "Triển khai bản demo: Netlify + Render + Neon + R2"
+banner "Triển khai bản demo: Cloudflare Workers + Render + Neon + R2"
 
 # ── 1 ─────────────────────────────────────────────────────────────────────
 stage "Kiểm tra công cụ và nhánh deploy"
 for tool in git node pnpm curl; do
   if command -v "$tool" >/dev/null 2>&1; then step "$tool: có"; else warn "Thiếu $tool: cài rồi chạy lại wizard."; exit 1; fi
 done
-[[ -f render.yaml && -f web/netlify.toml ]] || { warn "Chạy từ gốc repo (cần render.yaml và web/netlify.toml)."; exit 1; }
-say "Netlify và Render deploy từ nhánh main của GitHub."
-say "render.yaml và web/netlify.toml phải đã có trên main (merge PR #2 trước)."
+[[ -f render.yaml && -f web/wrangler.jsonc ]] || { warn "Chạy từ gốc repo (cần render.yaml và web/wrangler.jsonc)."; exit 1; }
+say "Render deploy API từ nhánh main của GitHub (render.yaml phải đã có trên main)."
+say "Web deploy từ máy này lên Cloudflare Workers bằng pnpm deploy:web."
 if git ls-remote --exit-code origin main >/dev/null 2>&1 && git show origin/main:render.yaml >/dev/null 2>&1; then
   step "origin/main đã có render.yaml."
 else
@@ -316,15 +316,17 @@ write_env R2_ACCESS_KEY_ID "$R2_ACCESS_KEY_ID"
 write_env R2_SECRET_ACCESS_KEY "$R2_SECRET_ACCESS_KEY"
 
 # ── 6 ─────────────────────────────────────────────────────────────────────
-stage "Netlify: tạo site cho web"
-say "Tạo site trước để có URL *.netlify.app; API (bước sau) cần URL này."
-open_url "https://app.netlify.com/start"
-step "Import an existing project → GitHub → chọn repo 'ecommerce' → Branch to deploy: main."
-step "Monorepo: chọn package 'web' (Package directory = web). Base directory để TRỐNG."
-note "Lệnh build và proxy /api lấy từ web/netlify.toml; không cần sửa các ô build."
-step "Deploy. Lần đầu web chưa gọi được API, không sao."
-step "Chép URL site dạng https://<tên>.netlify.app (Site configuration → Change site name nếu muốn đổi tên)."
-ask SITE_URL "Dán URL site Netlify:"
+stage "Cloudflare Workers: deploy web"
+say "Deploy web trước để có URL *.workers.dev; API (bước sau) cần URL này."
+step "Đăng nhập Cloudflare cho wrangler (trình duyệt mở ra, bấm Allow)."
+pnpm --filter @ecommerce/web exec wrangler login
+open_url "https://dash.cloudflare.com/?to=/:account/workers-and-pages"
+step "Nếu tài khoản chưa có subdomain workers.dev: Workers & Pages → Subdomain → đặt tên (ví dụ atelierdemo)."
+pause
+step "Build web + admin rồi deploy (lần đầu web chưa gọi được API, không sao)."
+pnpm deploy:web
+step "Chép URL in ra ở cuối, dạng https://atelier-demo-web.<subdomain>.workers.dev."
+ask SITE_URL "Dán URL web trên workers.dev:"
 write_env SITE_URL "${SITE_URL%/}"
 SITE_URL="${SITE_URL%/}"
 
@@ -354,21 +356,19 @@ write_env API_URL "$API_URL"
 if curl -fsS --max-time 90 "$API_URL/healthz" >/dev/null 2>&1; then step "API trả lời /healthz."; else warn "Chưa gọi được $API_URL/healthz: xem log trên Render rồi chạy lại wizard."; fi
 
 # ── 8 ─────────────────────────────────────────────────────────────────────
-stage "Netlify: nối web với API"
-if [[ "$API_URL" != "$DEFAULT_API_URL" ]]; then
-  warn "URL Render khác $DEFAULT_API_URL: phải sửa proxy trong web/netlify.toml."
-  if confirm "Sửa web/netlify.toml thành $API_URL ngay?"; then
-    tmp=$(mktemp); sed "s#$DEFAULT_API_URL#$API_URL#" web/netlify.toml > "$tmp" && cat "$tmp" > web/netlify.toml && rm -f "$tmp"
-    step "Đã sửa. Commit và push lên main (qua PR) để Netlify dùng proxy mới."
-  fi
-fi
-open_url "https://app.netlify.com/"
-step "Mở site → Site configuration → Environment variables → Add:"
+stage "Cloudflare Workers: nối web với API"
+say "web/wrangler.jsonc giữ NUXT_API_BASE (API) và NUXT_PUBLIC_SITE_URL (URL web) trong mục vars."
+step "Đặt hai giá trị đó thành:"
 say "    NUXT_API_BASE        = $API_URL"
 say "    NUXT_PUBLIC_SITE_URL = $SITE_URL"
-step "Deploys → Trigger deploy → Deploy site (để nhận biến mới)."
-pause
-if curl -fsS --max-time 60 "$SITE_URL/api/brands" >/dev/null 2>&1; then step "Proxy /api qua Netlify chạy."; else warn "$SITE_URL/api/brands chưa trả lời: chờ deploy xong rồi thử lại."; fi
+if confirm "Ghi hai giá trị này vào web/wrangler.jsonc và deploy lại ngay?"; then
+  tmp=$(mktemp)
+  sed -E "s#(\"NUXT_API_BASE\": )\"[^\"]*\"#\\1\"$API_URL\"#; s#(\"NUXT_PUBLIC_SITE_URL\": )\"[^\"]*\"#\\1\"$SITE_URL\"#" \
+    web/wrangler.jsonc > "$tmp" && cat "$tmp" > web/wrangler.jsonc && rm -f "$tmp"
+  pnpm deploy:web
+  step "Đã deploy. Nếu file đổi, commit nó qua PR để lần deploy sau giữ giá trị mới."
+fi
+if curl -fsS --max-time 60 "$SITE_URL/api/brands" >/dev/null 2>&1; then step "Proxy /api qua Worker chạy."; else warn "$SITE_URL/api/brands chưa trả lời: chờ API thức rồi thử lại."; fi
 
 # ── 9 ─────────────────────────────────────────────────────────────────────
 stage "Tạo chủ shop trên database Neon"
@@ -391,7 +391,7 @@ fi
 
 # ── 11 ────────────────────────────────────────────────────────────────────
 stage "cron-job.org: giữ API thức"
-say "Render Free ngủ sau 15 phút không có truy cập; Netlify chỉ chờ API 26 giây nên lần vào đầu sẽ lỗi."
+say "Render Free ngủ sau 15 phút không có truy cập; lần vào đầu sau khi ngủ chờ khoảng một phút."
 open_url "https://console.cron-job.org/jobs/create"
 step "Đăng ký/đăng nhập → Create cronjob."
 step "URL: $API_URL/healthz"
@@ -413,7 +413,7 @@ done
 cache=$(curl -sI --max-time 60 "$SITE_URL/api/brands" | grep -i '^cache-control' | tr -d '\r' || true)
 step "Header: ${cache:-không có Cache-Control (cần kiểm)}"
 say "Mở $SITE_URL, đặt thử một đơn và trả bằng thẻ NCB test (docs/vnpay.md)."
-say "Gửi kết quả cho agent để ghi vào ADR 0011."
+say "Gửi kết quả cho agent để ghi vào ADR 0011 (API) và ADR 0021 (web)."
 
 finish
 }

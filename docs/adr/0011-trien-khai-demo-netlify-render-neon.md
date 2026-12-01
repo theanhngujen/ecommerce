@@ -1,5 +1,7 @@
 # Bản demo chạy trên Netlify, Render, Neon và R2 thay cho VPS
 
+> Từ 2026-12-02 phần web chuyển sang Cloudflare Workers (ADR 0021). Phần API, DB và ảnh dưới đây vẫn đúng.
+
 Người dùng muốn đưa dự án lên mạng qua Netlify để học và demo, chưa có tên miền (2026-11-12). Netlify chỉ chạy web tĩnh và hàm serverless, nên các phần được chia như sau:
 
 - **Web Nuxt** chạy trên Netlify.
