@@ -48,9 +48,58 @@ export class ResendMailer implements Mailer {
   }
 }
 
-/** Picks the mailer from `MAIL_PROVIDER`: `resend` (needs `RESEND_API_KEY`, `MAIL_FROM`) or `log` for local. */
+/** Splits `MAIL_FROM` (`Name <a@b.c>` or `a@b.c`) into Brevo's sender object. */
+export function parseSender(from: string): { email: string; name?: string } {
+  const match = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(from)
+  const name = match?.[1]
+  const email = (match?.[2] ?? from).trim()
+  return name ? { email, name } : { email }
+}
+
+/**
+ * Sends via the Brevo API (https://developers.brevo.com/reference/sendtransacemail). Works without an own domain:
+ * Brevo only needs the sender address verified. HTTP, since Render Free blocks outbound SMTP (ADR 0020).
+ */
+export class BrevoMailer implements Mailer {
+  private readonly sender: { email: string; name?: string }
+
+  constructor(
+    private readonly apiKey: string,
+    from: string,
+    private readonly fetchFn: typeof globalThis.fetch = globalThis.fetch,
+  ) {
+    this.sender = parseSender(from)
+  }
+
+  async send(mail: Mail) {
+    const res = await this.fetchFn('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'api-key': this.apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        sender: this.sender,
+        to: [{ email: mail.to }],
+        subject: mail.subject,
+        textContent: mail.text,
+        ...(mail.html ? { htmlContent: mail.html } : {}),
+      }),
+      signal: AbortSignal.timeout(15_000),
+    })
+    // Throw so the email job is retried.
+    if (!res.ok) throw new Error(`Brevo trả ${res.status}: ${await res.text()}`)
+  }
+}
+
+/**
+ * Picks the mailer from `MAIL_PROVIDER`: `brevo` (needs `BREVO_API_KEY`, `MAIL_FROM`), `resend` (needs
+ * `RESEND_API_KEY`, `MAIL_FROM`) or `log` for local.
+ */
 export function mailerFromEnv(env: NodeJS.ProcessEnv, logger: Logger): Mailer {
   switch (env.MAIL_PROVIDER) {
+    case 'brevo': {
+      const { BREVO_API_KEY: apiKey, MAIL_FROM: from } = env
+      if (!apiKey || !from) throw new Error('MAIL_PROVIDER=brevo cần BREVO_API_KEY và MAIL_FROM')
+      return new BrevoMailer(apiKey, from)
+    }
     case 'resend': {
       const { RESEND_API_KEY: apiKey, MAIL_FROM: from } = env
       if (!apiKey || !from) throw new Error('MAIL_PROVIDER=resend cần RESEND_API_KEY và MAIL_FROM')
@@ -59,6 +108,6 @@ export function mailerFromEnv(env: NodeJS.ProcessEnv, logger: Logger): Mailer {
     case 'log':
       return new LogMailer(logger)
     default:
-      throw new Error('Thiếu MAIL_PROVIDER hợp lệ (resend hoặc log)')
+      throw new Error('Thiếu MAIL_PROVIDER hợp lệ (brevo, resend hoặc log)')
   }
 }

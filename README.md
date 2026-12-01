@@ -47,7 +47,7 @@ Sửa trang quản trị mà không phải build lại image: `pnpm --filter @ec
 
 Trên Windows, nếu `docker compose up --build` báo `additional privileges requested`, chạy `BUILDX_BAKE_ENTITLEMENTS_FS=0 docker compose up -d --build`, hoặc chạy lệnh từ PowerShell.
 
-Email không gửi thật ở local (`MAIL_PROVIDER=log`): nội dung email nằm trong `docker compose logs api`.
+Email không gửi thật ở local (`MAIL_PROVIDER=log`): nội dung email nằm trong `docker compose logs api`. Muốn gửi thật thì đặt `MAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `MAIL_FROM` trong `.env` (ADR 0020).
 
 ## Thanh toán
 

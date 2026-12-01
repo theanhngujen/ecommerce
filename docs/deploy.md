@@ -20,11 +20,12 @@ cron-job.org ──► https://<api>.onrender.com/healthz mỗi 10 phút, để 
 | Render  | `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`   | Endpoint S3 và API token của Cloudflare R2                                    |
 | Render  | `R2_PUBLIC_BUCKET`, `R2_PRIVATE_BUCKET`, `MEDIA_PUBLIC_URL` | Tên hai bucket; URL công khai `https://pub-….r2.dev` của bucket public        |
 | Render  | `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`                       | Khóa sandbox VNPAY                                                            |
+| Render  | `BREVO_API_KEY`, `MAIL_FROM`                                | API key Brevo; người gửi đã xác minh trong Brevo, dạng `Atelier <email>`      |
 
 Các biến cố định nằm trong `render.yaml`:
 
 - `JWT_SECRET`: Render tự sinh.
-- `TRUST_PROXY=5`, `MAIL_PROVIDER=log`, `STORAGE_PROVIDER=r2`, `VNPAY_ENV=sandbox`, `PAYMENT_SIMULATOR=allow`.
+- `TRUST_PROXY=5`, `MAIL_PROVIDER=brevo`, `STORAGE_PROVIDER=r2`, `VNPAY_ENV=sandbox`, `PAYMENT_SIMULATOR=allow`.
 
 Proxy `/api/*` khai trong `web/netlify.toml`. Nếu Render cấp URL khác `atelier-demo-api.onrender.com`, sửa dòng `to` trong file đó.
 
@@ -50,12 +51,12 @@ Mật khẩu demo ghi trong `scripts/demo-seed.ts` chỉ dùng cho máy local. R
 
 ## Vận hành
 
-- **Xem log:** dashboard Render (API), Netlify → Functions (SSR). Email nằm trong log Render, vì `MAIL_PROVIDER=log`.
+- **Xem log:** dashboard Render (API), Netlify → Functions (SSR). Email gửi thật qua Brevo (ADR 0020). Thư lỗi thì log Render có dòng `Brevo trả …`; trang Transactional → Logs của Brevo cho biết thư đã tới đâu.
 - **Deploy lại:** push lên nhánh deploy, hoặc bấm "Manual deploy" ở mỗi dashboard. Migration chạy mỗi lần API khởi động; nó không làm gì nếu không có migration mới.
 
 ## Giới hạn
 
 - Render Free ngủ sau 15 phút nếu ping ngừng, mất khoảng 1 phút để bật lại. Trong lúc đó Netlify trả lỗi sau 26 giây, và job hủy đơn cũng như email bị dừng.
 - Render có thể khởi động lại service bất kỳ lúc nào.
-- Neon có 100 CU-giờ mỗi tháng. Netlify Free có 300 credit.
+- Neon có 100 CU-giờ mỗi tháng. Netlify Free có 300 credit. Brevo Free gửi được 300 thư mỗi ngày.
 - Không dùng bản này để bán thật: thanh toán là sandbox. Bán thật thì theo kế hoạch VPS hoặc lên gói trả phí.

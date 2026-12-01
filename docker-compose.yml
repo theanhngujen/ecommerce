@@ -38,8 +38,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:-local-dev-jwt-secret-khong-dung-cho-production}
       # Base URL for links sent by email.
       SITE_URL: ${SITE_URL:-http://localhost:${HTTP_PORT:-80}}
-      # Local only logs emails; staging/production set MAIL_PROVIDER=resend with RESEND_API_KEY, MAIL_FROM.
+      # Local only logs emails; to really send set MAIL_PROVIDER=brevo with BREVO_API_KEY, MAIL_FROM (ADR 0020).
       MAIL_PROVIDER: ${MAIL_PROVIDER:-log}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
       # Local keeps files in memory; staging/production set STORAGE_PROVIDER=r2 with the R2_* vars and MEDIA_PUBLIC_URL.
