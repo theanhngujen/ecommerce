@@ -4,6 +4,10 @@ import { fileURLToPath } from 'node:url'
 // The cache key includes the query (`?sku=`, filters); error pages are not cached.
 const SHORT_CACHE = { swr: 60 }
 
+// Built for Cloudflare Workers with NITRO_PRESET=cloudflare_module: the Worker also answers /api and /admin
+// (web/cloudflare/), which Caddy or netlify.toml answer elsewhere.
+const onCloudflare = process.env.NITRO_PRESET?.startsWith('cloudflare') ?? false
+
 // Shared code lives in the web-kit package (ADR 0019); Nuxt auto-imports it like local utils and components.
 const webKit = (dir: string) => fileURLToPath(new URL(`../web-kit/src/${dir}`, import.meta.url))
 
@@ -47,5 +51,13 @@ export default defineNuxtConfig({
   routeRules: {
     '/san-pham/**': SHORT_CACHE,
     '/danh-muc/**': SHORT_CACHE,
+  },
+  nitro: {
+    handlers: onCloudflare
+      ? [
+          { route: '/api/**', handler: '~~/cloudflare/api-proxy.ts' },
+          { route: '/admin/**', handler: '~~/cloudflare/admin-fallback.ts' },
+        ]
+      : [],
   },
 })

@@ -1,0 +1,17 @@
+// Demo web on Cloudflare Workers (ADR 0021). Build first with `node scripts/build-web-cloudflare.ts`
+// from the repo root, then `pnpm --filter @ecommerce/web exec wrangler deploy`; `pnpm deploy:web` does both.
+{
+  "name": "atelier-demo-web",
+  "main": ".output/server/index.mjs",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": ".output/public", "binding": "ASSETS" },
+  // Logs with CPU time per request: Workers Free allows about 10 ms CPU, the main risk for Nuxt SSR.
+  "observability": { "enabled": true },
+  "vars": {
+    // Same as NUXT_API_BASE on Netlify: SSR calls the API directly.
+    "NUXT_API_BASE": "https://atelier-demo-api.onrender.com",
+    // Canonical, Open Graph and sitemap URLs.
+    "NUXT_PUBLIC_SITE_URL": "https://atelier-demo-web.atelierdemo.workers.dev",
+  },
+}

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { PRIVACY_POLICY_SLUG } from '../shared/src/content.ts'
 
-// Deploy (ADR 0011): DEMO_SEED_BASE_URL=https://<site>.netlify.app, with OWNER_EMAIL/OWNER_PASSWORD of the owner
+// Deploy (ADR 0011, 0021): DEMO_SEED_BASE_URL=https://<web on workers.dev>, with OWNER_EMAIL/OWNER_PASSWORD of the owner
 // created beforehand with `seed:owner` on that DB.
 const BASE = process.env.DEMO_SEED_BASE_URL ?? `http://localhost:${process.env.HTTP_PORT ?? '80'}`
 const LOCAL = new URL(BASE).hostname === 'localhost'

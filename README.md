@@ -2,7 +2,7 @@
 
 Website bán giày dép, quần áo, đồng hồ, túi xách và nước hoa nhập khẩu, kèm trang quản trị cho nhân viên. Có bán hàng sẵn và đặt trước có cọc, thanh toán VNPAY (sandbox), mã giảm giá, hủy và hoàn tiền, đổi trả và bảo hành, báo cáo, và chatbot tư vấn dùng model miễn phí.
 
-Bản demo: https://atelierde.netlify.app (web) và https://atelier-demo-api.onrender.com (API). Dữ liệu demo là hư cấu; thanh toán chạy sandbox, không có tiền thật.
+Bản demo: https://atelier-demo-web.atelierdemo.workers.dev (web) và https://atelier-demo-api.onrender.com (API). Dữ liệu demo là hư cấu; thanh toán chạy sandbox, không có tiền thật.
 
 ## Cấu trúc
 
@@ -74,12 +74,12 @@ CI (`.github/workflows/ci.yml`) chạy lint, typecheck, test API, smoke và E2E 
 
 ## Bản demo
 
-Web trên Netlify, API trên Render, Postgres trên Neon, ảnh trên Cloudflare R2. Cách cấu hình, deploy và xem log ở [docs/deploy.md](docs/deploy.md) và [ADR 0011](docs/adr/0011-trien-khai-demo-netlify-render-neon.md).
+Web trên Cloudflare Workers, API trên Render, Postgres trên Neon, ảnh trên Cloudflare R2. Cách cấu hình, deploy và xem log ở [docs/deploy.md](docs/deploy.md), [ADR 0011](docs/adr/0011-trien-khai-demo-netlify-render-neon.md) và [ADR 0021](docs/adr/0021-web-demo-tren-cloudflare-workers.md). Deploy web: `pnpm deploy:web`.
 
 Giới hạn của bản demo dùng gói miễn phí:
 
 - Render không phải lúc nào cũng tự deploy sau khi merge; khi đó bấm **Manual Deploy** trong dashboard Render. Service ngủ sau 15 phút không có request, lần gọi đầu mất khoảng một phút.
-- Netlify tạm dừng deploy production khi hết credit build của chu kỳ; site đang chạy vẫn hoạt động.
+- Workers Free cho 10 ms CPU mỗi request, SSR dùng nhiều hơn; Cloudflare hiện vẫn cho chạy. Nếu khách gặp lỗi 1102 thì lên Workers Paid.
 - Hoàn tiền tự động qua VNPAY không gọi được API sandbox từ Render (Singapore). Khoản hoàn nằm ở trạng thái "cổng đang xử lý"; kế toán đánh dấu thất bại rồi hoàn bằng chuyển khoản.
 
 ## Tài liệu
