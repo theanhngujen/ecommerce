@@ -27,8 +27,14 @@ services:
       # with the audit log (ADR 0011).
       - key: TRUST_PROXY
         value: '5'
+      # Brevo over HTTP: Render Free blocks outbound SMTP, and Resend needs an own domain (ADR 0020).
       - key: MAIL_PROVIDER
-        value: log
+        value: brevo
+      - key: BREVO_API_KEY
+        sync: false
+      # "Name <email>", the sender address verified in Brevo.
+      - key: MAIL_FROM
+        sync: false
       - key: STORAGE_PROVIDER
         value: r2
       - key: R2_ENDPOINT
