@@ -11,7 +11,7 @@
   "vars": {
     // Same as NUXT_API_BASE on Netlify: SSR calls the API directly.
     "NUXT_API_BASE": "https://atelier-demo-api.onrender.com",
-    // Replaced with the workers.dev URL after the first deploy.
-    "NUXT_PUBLIC_SITE_URL": "https://atelier-demo-web.workers.dev",
+    // Canonical, Open Graph and sitemap URLs.
+    "NUXT_PUBLIC_SITE_URL": "https://atelier-demo-web.atelierdemo.workers.dev",
   },
 }
