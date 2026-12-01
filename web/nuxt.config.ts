@@ -4,6 +4,10 @@ import { fileURLToPath } from 'node:url'
 // The cache key includes the query (`?sku=`, filters); error pages are not cached.
 const SHORT_CACHE = { swr: 60 }
 
+// Built for Cloudflare Workers with NITRO_PRESET=cloudflare_module; CF_API_ORIGIN is the API the Worker proxies to.
+const onCloudflare = process.env.NITRO_PRESET?.startsWith('cloudflare') ?? false
+const CF_API_ORIGIN = process.env.CF_API_ORIGIN ?? 'https://atelier-demo-api.onrender.com'
+
 // Shared code lives in the web-kit package (ADR 0019); Nuxt auto-imports it like local utils and components.
 const webKit = (dir: string) => fileURLToPath(new URL(`../web-kit/src/${dir}`, import.meta.url))
 
@@ -47,5 +51,11 @@ export default defineNuxtConfig({
   routeRules: {
     '/san-pham/**': SHORT_CACHE,
     '/danh-muc/**': SHORT_CACHE,
+    // Cloudflare Workers (spike): the Worker proxies /api to Render, keeping web and API same-origin like Caddy and
+    // Netlify do. Elsewhere Caddy or netlify.toml answer /api before Nuxt.
+    ...(onCloudflare ? { '/api/**': { proxy: `${CF_API_ORIGIN}/api/**` } } : {}),
+  },
+  nitro: {
+    handlers: onCloudflare ? [{ route: '/admin/**', handler: '~~/cloudflare/admin-fallback.ts' }] : [],
   },
 })

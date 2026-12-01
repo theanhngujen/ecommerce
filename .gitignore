@@ -13,6 +13,8 @@ test-results/
 playwright-report/
 # Netlify build output (nitro netlify preset)
 .netlify/
+# Wrangler local state (Cloudflare Workers dev/deploy)
+.wrangler/
 
 # `npx skills` install dir; Claude Code reads .claude/skills, which holds the committed copies.
 .agents/
