@@ -1,6 +1,6 @@
 # Web demo chạy trên Cloudflare Workers thay cho Netlify
 
-Thay phần web của ADR 0011. Từ 2026-12-02, web Nuxt, admin SPA (ADR 0019) và proxy `/api` chạy trên một Cloudflare Worker gói Free, tên `atelier-demo-web`, ở địa chỉ `https://atelier-demo-web.atelierdemo.workers.dev`. Các phần khác giữ nguyên: API ở Render, Postgres ở Neon, ảnh ở R2.
+Thay phần web của ADR 0011. Từ 2026-12-02, web Nuxt, admin SPA (ADR 0019) và proxy `/api` chạy trên một Cloudflare Worker gói Free, tên `shop`, ở địa chỉ `https://shop.ateliere.workers.dev`. Các phần khác giữ nguyên: API ở Render, Postgres ở Neon, ảnh ở R2.
 
 Lý do bỏ Netlify:
 

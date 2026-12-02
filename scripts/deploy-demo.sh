@@ -321,11 +321,11 @@ say "Deploy web trước để có URL *.workers.dev; API (bước sau) cần UR
 step "Đăng nhập Cloudflare cho wrangler (trình duyệt mở ra, bấm Allow)."
 pnpm --filter @ecommerce/web exec wrangler login
 open_url "https://dash.cloudflare.com/?to=/:account/workers-and-pages"
-step "Nếu tài khoản chưa có subdomain workers.dev: Workers & Pages → Subdomain → đặt tên (ví dụ atelierdemo)."
+step "Nếu tài khoản chưa có subdomain workers.dev: Workers & Pages → Subdomain → đặt tên (ví dụ ateliere)."
 pause
 step "Build web + admin rồi deploy (lần đầu web chưa gọi được API, không sao)."
 pnpm deploy:web
-step "Chép URL in ra ở cuối, dạng https://atelier-demo-web.<subdomain>.workers.dev."
+step "Chép URL in ra ở cuối, dạng https://shop.<subdomain>.workers.dev."
 ask SITE_URL "Dán URL web trên workers.dev:"
 write_env SITE_URL "${SITE_URL%/}"
 SITE_URL="${SITE_URL%/}"
