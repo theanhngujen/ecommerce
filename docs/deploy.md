@@ -13,7 +13,7 @@ trình duyệt ──► Cloudflare Worker: web Nuxt (SSR) ── /api/* proxy �
 cron-job.org ──► https://<api>.onrender.com/healthz mỗi 10 phút, để API không ngủ
 ```
 
-Bản đang chạy: web ở `https://atelier-demo-web.atelierdemo.workers.dev`, API ở `https://atelier-demo-api.onrender.com`.
+Bản đang chạy: web ở `https://shop.ateliere.workers.dev`, API ở `https://atelier-demo-api.onrender.com`.
 
 ## Biến môi trường
 
@@ -50,7 +50,7 @@ Những gì Worker làm:
 
 Lần đầu, tài khoản Cloudflare phải có subdomain `workers.dev`: Workers & Pages → Subdomain.
 
-**Tự deploy khi merge (tùy chọn):** vào Worker `atelier-demo-web` → Settings → Builds → nối repo GitHub, nhánh `main`. Điền:
+**Tự deploy khi merge (tùy chọn):** vào Worker `shop` → Settings → Builds → nối repo GitHub, nhánh `main`. Điền:
 
 - Build command: `node scripts/build-web-cloudflare.ts`
 - Deploy command: `pnpm --filter @ecommerce/web exec wrangler deploy`

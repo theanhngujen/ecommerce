@@ -2,7 +2,7 @@
 
 Website bán giày dép, quần áo, đồng hồ, túi xách và nước hoa nhập khẩu, kèm trang quản trị cho nhân viên. Có bán hàng sẵn và đặt trước có cọc, thanh toán VNPAY (sandbox), mã giảm giá, hủy và hoàn tiền, đổi trả và bảo hành, báo cáo, và chatbot tư vấn dùng model miễn phí.
 
-Bản demo: https://atelier-demo-web.atelierdemo.workers.dev (web) và https://atelier-demo-api.onrender.com (API). Dữ liệu demo là hư cấu; thanh toán chạy sandbox, không có tiền thật.
+Bản demo: https://shop.ateliere.workers.dev (web) và https://atelier-demo-api.onrender.com (API). Dữ liệu demo là hư cấu; thanh toán chạy sandbox, không có tiền thật.
 
 ## Cấu trúc
 
