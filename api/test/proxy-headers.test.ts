@@ -38,6 +38,28 @@ describe('IP khách sau proxy', () => {
     expect(payments.created[0]!.clientIp).toBe('198.51.100.9')
   })
 
+  describe('có PROXY_SECRET (ADR 0021)', () => {
+    const SECRET = 'test-proxy-secret'
+
+    it('tin X-Forwarded-For khi request mang đúng khóa của proxy web', async () => {
+      const { checkout, payments } = await shop({ trustProxy: 5, proxySecret: SECRET })
+
+      await checkout().set('X-Forwarded-For', '203.0.113.7').set('X-Proxy-Secret', SECRET)
+
+      expect(payments.created[0]!.clientIp).toBe('203.0.113.7')
+    })
+
+    it('gọi thẳng API không có khóa hay sai khóa: bỏ X-Forwarded-For, không giả được IP', async () => {
+      const { checkout, payments } = await shop({ trustProxy: 5, proxySecret: SECRET })
+
+      await checkout().set('X-Forwarded-For', '203.0.113.7')
+      await checkout().set('X-Forwarded-For', '203.0.113.7').set('X-Proxy-Secret', 'sai-khoa-cung-do-dai')
+
+      expect(payments.created.map((p) => p.clientIp)).not.toContain('203.0.113.7')
+      expect(payments.created).toHaveLength(2)
+    })
+  })
+
   it('đọc TRUST_PROXY: số là số tầng, chuỗi giữ nguyên, trống là mặc định', () => {
     expect(trustProxyFromEnv('2')).toBe(2)
     expect(trustProxyFromEnv(' loopback, uniquelocal ')).toBe('loopback, uniquelocal')

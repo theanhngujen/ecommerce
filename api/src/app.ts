@@ -4,6 +4,7 @@ import type { Logger } from 'pino'
 import { pinoHttp } from 'pino-http'
 import type { LlmClient } from './core/adapters/llm.ts'
 import type { Storage } from './core/adapters/storage.ts'
+import { forwardedForOnlyFromProxy } from './core/middleware/proxy-secret.ts'
 import { requireAuth } from './core/middleware/require-auth.ts'
 import { loadStaff } from './core/middleware/staff-context.ts'
 import type { Db } from './core/db.ts'
@@ -36,6 +37,11 @@ export type AppDeps = {
    * private-network proxies (Caddy on a VPS); the Cloudflare Worker → Render deploy sets a hop count (ADR 0011, 0021).
    */
   trustProxy?: string | number
+  /**
+   * Shared with the web proxy (`PROXY_SECRET`, ADR 0021): when set, `X-Forwarded-For` counts only on requests carrying
+   * it, so callers of the API host cannot forge their IP. Unset (local, behind Caddy) keeps every request as is.
+   */
+  proxySecret?: string
   /** Chatbot model (ADR 0017); absent when no key is set, so the chatbot does not answer. */
   llm?: LlmClient
 }
@@ -58,6 +64,8 @@ export function createApp(deps: AppDeps) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', deps.trustProxy ?? 'loopback, uniquelocal')
+  // First, so every later read of `req.ip` (logs, rate limits, audit) sees the checked header.
+  if (deps.proxySecret) app.use(forwardedForOnlyFromProxy(deps.proxySecret))
 
   app.use(
     pinoHttp({

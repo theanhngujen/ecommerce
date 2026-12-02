@@ -30,6 +30,8 @@ type Options = {
   gateway?: PaymentGateway
   /** `trust proxy` like the deploy's `TRUST_PROXY` (ADR 0011); unset keeps the app default. */
   trustProxy?: string | number
+  /** `PROXY_SECRET` like the deploy (ADR 0021); unset trusts every `X-Forwarded-For` as before. */
+  proxySecret?: string
   /** The chatbot model, usually `ScriptedLlm`; unset means the server has no key. */
   llm?: LlmClient
 }
@@ -82,6 +84,7 @@ export async function createTestApp(options: Options = {}) {
     payments: gateway,
     vnpayHashSecret: VNPAY_HASH_SECRET,
     trustProxy: options.trustProxy,
+    proxySecret: options.proxySecret,
     llm: options.llm,
   })
 
