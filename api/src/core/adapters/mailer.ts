@@ -48,11 +48,16 @@ export class ResendMailer implements Mailer {
   }
 }
 
-/** Splits `MAIL_FROM` (`Name <a@b.c>` or `a@b.c`) into Brevo's sender object. */
+/**
+ * Splits `MAIL_FROM` into Brevo's sender object. Accepts `Name <a@b.c>`, `Name a@b.c` and `a@b.c`, with or without
+ * surrounding quotes, since dashboard values are typed by hand.
+ */
 export function parseSender(from: string): { email: string; name?: string } {
-  const match = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(from)
-  const name = match?.[1]
-  const email = (match?.[2] ?? from).trim()
+  const value = from.trim().replace(/^["']|["']$/g, '')
+  const match = /^(.*?)\s*<?([^\s<>"']+@[^\s<>"']+)>?$/.exec(value)
+  if (!match) return { email: value }
+  const [, rawName = '', email = value] = match
+  const name = rawName.trim().replace(/^["']|["']$/g, '')
   return name ? { email, name } : { email }
 }
 

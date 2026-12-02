@@ -12,6 +12,8 @@ Lý do chọn Brevo:
 
 2026-12-01, script dùng một lần gọi API với key thật, người gửi là một Gmail đã xác minh trong Brevo, gửi về chính địa chỉ đó: Brevo trả `201` kèm `messageId`. Các bước làm tay chỉ có đăng ký tài khoản, bấm link xác minh người gửi và tạo API key; không phải chờ ai duyệt.
 
+Bản thử đó không chứng minh được gì: `MAIL_FROM` khi ấy viết `Atelier email@gmail.com` (không có `< >`), nên script gửi tới một địa chỉ ghép sai. Trên demo, Brevo trả `400 valid sender email required` cho thư xác minh đầu tiên. Từ đó `parseSender` nhận cả dạng có hay không có `< >` và có dấu nháy, vì giá trị trên dashboard là gõ tay. `201` của Brevo chỉ nghĩa là đã nhận yêu cầu; phải thấy thư trong hộp thư mới tính là thử xong.
+
 Lần deploy đầu cho thấy một bẫy: đặt `MAIL_PROVIDER=brevo` trên Render trước khi code này lên `main` thì API không khởi động được ("Thiếu MAIL_PROVIDER hợp lệ"). Phải merge và deploy code trước, rồi mới đổi biến.
 
 ## Considered Options

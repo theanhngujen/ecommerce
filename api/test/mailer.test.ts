@@ -23,6 +23,12 @@ describe('parseSender', () => {
     expect(parseSender(' shop@gmail.com ')).toEqual({ email: 'shop@gmail.com' })
     expect(parseSender('<shop@gmail.com>')).toEqual({ email: 'shop@gmail.com' })
   })
+
+  it('reads hand-typed forms: no angle brackets, quotes', () => {
+    expect(parseSender('Atelier shop@gmail.com')).toEqual({ name: 'Atelier', email: 'shop@gmail.com' })
+    expect(parseSender('"Atelier <shop@gmail.com>"')).toEqual({ name: 'Atelier', email: 'shop@gmail.com' })
+    expect(parseSender('"Atelier Shop" <shop@gmail.com>')).toEqual({ name: 'Atelier Shop', email: 'shop@gmail.com' })
+  })
 })
 
 describe('BrevoMailer', () => {
