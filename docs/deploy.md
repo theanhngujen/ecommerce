@@ -27,6 +27,7 @@ Bản đang chạy: web ở `https://shop.ateliere.workers.dev`, API ở `https:
 | Render | `R2_PUBLIC_BUCKET`, `R2_PRIVATE_BUCKET`, `MEDIA_PUBLIC_URL` | Tên hai bucket; URL công khai `https://pub-….r2.dev` của bucket public        |
 | Render | `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`                       | Khóa sandbox VNPAY                                                            |
 | Render | `BREVO_API_KEY`, `MAIL_FROM`                                | API key Brevo; người gửi đã xác minh trong Brevo, dạng `Atelier <email>`      |
+| Render | `PROXY_SECRET`                                              | Bằng Worker secret `NUXT_PROXY_SECRET`; giá trị trong `.env.deploy`           |
 
 Các biến cố định:
 
@@ -44,7 +45,8 @@ pnpm deploy:web                                    # build web + admin rồi dep
 
 Những gì Worker làm:
 
-- **`/api/*`:** `web/cloudflare/api-proxy.ts` chuyển sang `NUXT_API_BASE` và đặt `X-Forwarded-For` bằng IP thật của khách, lấy từ `CF-Connecting-IP`.
+- **`/api/*`:** `web/cloudflare/api-proxy.ts` chuyển sang `NUXT_API_BASE`, đặt `X-Forwarded-For` bằng IP thật của khách (lấy từ `CF-Connecting-IP`) và gửi kèm khóa `X-Proxy-Secret`. API chỉ tin `X-Forwarded-For` khi khóa khớp, nên ai gọi thẳng `onrender.com` không giả được IP.
+- **Khóa proxy:** Worker secret `NUXT_PROXY_SECRET`, đặt bằng `pnpm --filter @ecommerce/web exec wrangler secret put NUXT_PROXY_SECRET`. Đặt cho Worker và deploy web **trước**, rồi mới đặt `PROXY_SECRET` (cùng giá trị) trên Render.
 - **`/admin/*`:** file tĩnh do Workers assets trả. Đường dẫn của SPA thì `web/cloudflare/admin-fallback.ts` trả trang admin.
 - **Cùng origin:** admin và `/api` dùng chung origin, nên refresh cookie của nhân viên vẫn chạy, không cần CORS.
 

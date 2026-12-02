@@ -43,6 +43,9 @@ export default defineNuxtConfig({
     // API address the Nuxt server calls during SSR (inside the Docker network).
     // Override with NUXT_API_BASE.
     apiBase: 'http://localhost:3001',
+    // Cloudflare Workers: sent with proxied /api requests so the API trusts their X-Forwarded-For (ADR 0021). A Worker
+    // secret (NUXT_PROXY_SECRET), never in wrangler.jsonc; equal to PROXY_SECRET on the API.
+    proxySecret: '',
     public: {
       // Public website base URL, for canonical, Open Graph, sitemap. Override with NUXT_PUBLIC_SITE_URL.
       siteUrl: 'http://localhost',

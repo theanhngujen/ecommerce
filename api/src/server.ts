@@ -37,6 +37,7 @@ const app = createApp({
   // The VNPAY IPN route is only mounted when VNPAY is in use.
   vnpayHashSecret: vnpayKeysFromEnv(process.env)?.hashSecret,
   trustProxy: trustProxyFromEnv(process.env.TRUST_PROXY),
+  proxySecret: process.env.PROXY_SECRET?.trim() || undefined,
   llm: llmFromEnv(process.env),
 })
 

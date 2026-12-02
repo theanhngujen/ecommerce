@@ -28,6 +28,10 @@ services:
       # chain is shorter and Express takes that leftmost address: any value at least the real hop count works (ADR 0021).
       - key: TRUST_PROXY
         value: '5'
+      # Same value as the Worker secret NUXT_PROXY_SECRET: X-Forwarded-For counts only on requests from the Worker, so
+      # callers of this host cannot forge their IP (ADR 0021). Set it only after the Worker sends it.
+      - key: PROXY_SECRET
+        sync: false
       # Brevo over HTTP: Render Free blocks outbound SMTP, and Resend needs an own domain (ADR 0020).
       - key: MAIL_PROVIDER
         value: brevo
