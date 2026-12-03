@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const SHORT_CACHE = { swr: 60 }
 
 // Built for Cloudflare Workers with NITRO_PRESET=cloudflare_module: the Worker also answers /api and /admin
-// (web/cloudflare/), which Caddy or netlify.toml answer elsewhere.
+// (web/cloudflare/), which Caddy answers under Docker Compose.
 const onCloudflare = process.env.NITRO_PRESET?.startsWith('cloudflare') ?? false
 
 // Shared code lives in the web-kit package (ADR 0019); Nuxt auto-imports it like local utils and components.

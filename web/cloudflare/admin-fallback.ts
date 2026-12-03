@@ -1,6 +1,6 @@
 // Cloudflare Workers only (registered in nuxt.config.ts): the admin SPA's client routes (/admin/login, /admin/orders…)
 // get its entry page. Static files under /admin are answered by Workers assets before the Worker runs, so only paths
-// without a file reach here. Plays the role of the /admin/* rewrites in web/netlify.toml.
+// without a file reach here. Plays the role of the try_files fallback in admin/Caddyfile.
 import { createError, defineEventHandler, getRequestURL } from 'h3'
 
 type Assets = { fetch: (input: URL) => Promise<Response> }
