@@ -1,6 +1,6 @@
 # Spec: Backend theo module nhiều lớp
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Nguồn: review repo [TamokiLoi/ecommerce-franchise-training-nodejs](https://github.com/TamokiLoi/ecommerce-franchise-training-nodejs) ngày 2026-11-28; chủ dự án chọn áp dụng nguyên khuôn của repo đó. Quyết định ghi ở ADR 0018. Đây là refactor lớn: không đổi hợp đồng HTTP, không có migration. Spec này thay thế spec `chuyen-route-vao-thu-muc-mien` (đã bỏ cùng nhánh, chưa merge).
 
