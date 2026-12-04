@@ -1,258 +1,258 @@
-# Spec: M6a — Hủy đơn đã nhận tiền, hoàn tiền, giao thất bại
+# Spec: M6a — Cancelling paid orders, refunds, failed delivery
 
 **Status:** resolved
 
-Nguồn: `docs/project-overview.md` (mục 2, 5, 6.1, 9, 10, 11), Out of Scope của spec M3 (`docs/specs/m3-mua-hang/spec.md`), M4 (`docs/specs/m4-dat-truoc/spec.md`) và M5 (`docs/specs/m5-ma-giam-gia/spec.md`), và buổi làm rõ requirement ngày 2026-11-17 (25 câu, người dùng chấp nhận mọi đề xuất). M6 trong lộ trình M0 → M8 được tách làm hai: **M6a** (spec này) lo tiền và hàng khi đơn không đi tới cuối; **M6b** lo đổi trả sau khi giao, bảo hành và yêu cầu hỗ trợ, và chạy trên nền của M6a. Quyết định kiến trúc: `docs/adr/0014-hoan-tien-la-truc-rieng.md` (mới), `docs/adr/0010-vnpay-thay-zalopay.md`, `docs/adr/0013-hang-ve-chia-cho-don-dat-truoc-trong-phieu-nhap.md`.
+Sources: `docs/project-overview.md` (sections 2, 5, 6.1, 9, 10, 11), the Out of Scope of spec M3 (`docs/specs/m3-mua-hang/spec.md`), M4 (`docs/specs/m4-dat-truoc/spec.md`) and M5 (`docs/specs/m5-ma-giam-gia/spec.md`), and the requirements session of 2026-11-17 (25 questions, the user accepted every proposal). M6 in the M0 → M8 roadmap is split in two: **M6a** (this spec) handles money and goods when an order does not reach the end; **M6b** handles returns after delivery, warranty and support requests, and builds on M6a. Architecture decisions: `docs/adr/0014-hoan-tien-la-truc-rieng.md` (new), `docs/adr/0010-vnpay-thay-zalopay.md`, `docs/adr/0013-hang-ve-chia-cho-don-dat-truoc-trong-phieu-nhap.md`.
 
 ## Problem Statement
 
-Sau M5, hệ thống chỉ hủy được đơn chưa thanh toán. Ba tình huống hằng ngày đều phải xử lý ngoài hệ thống, nên doanh nghiệp mất dấu tiền và hàng:
+After M5, the system can only cancel unpaid orders. Three everyday situations must all be handled outside the system, so the business loses track of money and goods:
 
-- Đơn đã trả tiền hoặc đã cọc không hủy được: khách đổi ý, nhà cung cấp không giao được hàng đặt trước, hay khách quá hạn trả phần còn lại.
-- Tiền hoàn cho khách không được ghi ở đâu. Nhìn vào đơn không biết khách đã được hoàn bao nhiêu, hoàn bằng cách nào, đã tới tay khách chưa. Mục cần đối soát chỉ có cách đóng "Đã xử lý ngoài hệ thống".
-- Đơn giao thất bại nằm treo ở "đang xử lý": không giao lại được, và hàng đơn vị vận chuyển trả về không vào lại được tồn.
+- Paid or deposit-paid orders cannot be cancelled: the customer changes their mind, the supplier cannot deliver pre-ordered goods, or the customer misses the remaining balance deadline.
+- Money refunded to customers is recorded nowhere. Looking at an order, nobody knows how much the customer was refunded, how, or whether it reached them. A Needs reconciliation item can only be closed as "Đã xử lý ngoài hệ thống" (handled outside the system).
+- Orders with failed delivery hang in "processing": they cannot be redelivered, and goods the carrier returns cannot go back into stock.
 
 ## Solution
 
-Nhân viên bán hàng **hủy** được cả một đơn đã nhận tiền (đã trả đủ hoặc đã cọc), khi hàng chưa bàn giao vận chuyển hoặc khi hàng giao thất bại đã được nhận hoàn về kho. Lúc hủy, nhân viên chọn lý do và **đề xuất số tiền hoàn**. Mặc định là toàn bộ số đã nhận; nhân viên được giảm xuống (ví dụ **mất cọc** khi khách đổi ý) nhưng phải ghi lý do. Hủy cả đơn thì trả lại lượt mã giảm giá và nhả hàng đang giữ; hàng đặt trước đã về thì chuyển cho đơn chờ kế tiếp.
+Sales staff can **cancel** a whole order that has received money (paid in full or deposit paid), when the goods have not been handed over to the carrier or when goods from a failed delivery have been received back at the warehouse. When cancelling, staff choose a reason and **propose a refund amount**. The default is everything received; staff may lower it (for example a **forfeited deposit** when the customer changes their mind) but must give a reason. Cancelling the whole order gives back the voucher redemption and releases the goods held; pre-order goods that have arrived move to the next waiting order.
 
-**Hoàn tiền** là bản ghi riêng, theo dõi tới khi có kết quả (ADR 0014). Kế toán thực hiện hoàn theo một trong hai cách:
+A **refund** is a separate record, tracked until it has an outcome (ADR 0014). The accountant carries out the refund in one of two ways:
 
-- chuyển khoản thủ công, rồi ghi mã giao dịch ngân hàng;
-- gửi lệnh `refund` của VNPAY cho giao dịch gốc.
+- a manual bank transfer, then recording the bank transaction reference;
+- sending VNPAY's `refund` command for the original transaction.
 
-Khách nhận email khi đơn đã trả bị hủy và khi tiền đã hoàn. Trang đơn của khách hiện từng khoản hoàn. Mục cần đối soát giải quyết được bằng hoàn tiền.
+Customers get an email when a paid order is cancelled and when the money has been refunded. The customer's order page shows each refund. Needs reconciliation items can be resolved with a refund.
 
-Khi đợt đặt trước không nhập được hàng, một thao tác hủy mọi đơn đã cọc đang chờ hàng và tạo hoàn tiền đủ cho từng đơn.
+When a pre-order campaign cannot get its goods, one action cancels every deposit-paid order still waiting for goods and creates a full refund for each.
 
-Với đơn giao thất bại, nhân viên kho có hai lựa chọn:
+For orders with failed delivery, warehouse staff have two choices:
 
-- **giao lại**: mã vận đơn mới;
-- **nhận hàng hoàn về**: từng dòng nhập lại tồn, hoặc ghi hỏng/mất.
+- **redeliver**: a new tracking number;
+- **return to stock**: each line goes back into stock, or is written off as damaged/lost.
 
 ## User Stories
 
-### Khách hàng
+### Customers
 
-1. Là khách hàng, khi đơn đã trả của tôi bị hủy, tôi muốn nhận email nói rõ lý do và số tiền sẽ được hoàn, để biết điều gì sẽ xảy ra.
-2. Là khách hàng, tôi muốn trang đơn hàng (qua link tra cứu hoặc tài khoản) hiện đơn đã hủy, lý do, và từng khoản hoàn kèm trạng thái (đang hoàn, đã hoàn), để không phải gọi hỏi.
-3. Là khách hàng, tôi muốn nhận email khi một khoản hoàn đã xong, để biết kiểm tài khoản.
-4. Là khách đặt trước, khi doanh nghiệp không nhập được hàng, tôi muốn được hủy đơn và hoàn đủ tiền cọc.
-5. Là khách hàng, khi đơn có mã giảm giá bị hủy, tôi muốn dùng lại được mã đó cho đơn sau.
-6. Là khách hàng, khi giao thất bại, tôi muốn được giao lại mà không phải đặt đơn mới.
+1. As a customer, when my paid order is cancelled, I want an email stating the reason and the amount to be refunded, to know what will happen.
+2. As a customer, I want the order page (through the lookup link or my account) to show the cancelled order, the reason, and each refund with its status (refunding, refunded), so I do not have to call.
+3. As a customer, I want an email when a refund is complete, so I know to check my account.
+4. As a pre-order customer, when the business cannot get the goods, I want my order cancelled and my deposit refunded in full.
+5. As a customer, when an order with a voucher is cancelled, I want to be able to use that code again for my next order.
+6. As a customer, when delivery fails, I want it redelivered without placing a new order.
 
-### Nhân viên bán hàng
+### Sales staff
 
-7. Là nhân viên bán hàng, tôi muốn hủy một đơn đã trả đủ hoặc đã cọc khi hàng chưa bàn giao vận chuyển, chọn lý do (khách đổi ý, quá hạn trả phần còn lại, không nhập được hàng, giao thất bại, khác).
-8. Là nhân viên bán hàng, lúc hủy tôi muốn thấy số đã nhận và đề xuất số hoàn, mặc định là toàn bộ; giảm xuống thì bắt buộc ghi lý do, để quyết định mất cọc hay khấu trừ phí được ghi lại.
-9. Là nhân viên bán hàng, tôi muốn lý do "không nhập được hàng" luôn hoàn đủ.
-10. Là nhân viên bán hàng, tôi muốn hủy đơn giao thất bại sau khi kho đã nhận hàng hoàn về.
-11. Là nhân viên bán hàng, khi đợt đặt trước không nhập được hàng, tôi muốn hủy một lần mọi đơn đã cọc chưa có hàng về của đợt, mỗi đơn có hoàn tiền đủ và email cho khách.
-12. Là nhân viên bán hàng, khi tôi hủy một đơn đặt trước đã có hàng về, tôi muốn hàng đó chuyển cho đơn chờ kế tiếp theo thứ tự cọc, để giữ lời hứa với khách cọc sau.
-13. Là nhân viên bán hàng, khi tôi hủy một đơn đặt trước chưa có hàng về, tôi muốn suất của đơn trả lại cho đợt.
+7. As sales staff, I want to cancel a paid or deposit-paid order when the goods have not been handed over, choosing a reason (changed mind, remaining balance overdue, supply failed, delivery failed, other).
+8. As sales staff, when cancelling I want to see the amount received and propose a refund amount, defaulting to everything; lowering it requires a reason, so decisions to forfeit a deposit or deduct fees are recorded.
+9. As sales staff, I want the "supply failed" reason to always refund in full.
+10. As sales staff, I want to cancel an order with failed delivery after the warehouse has received the goods back.
+11. As sales staff, when a pre-order campaign cannot get its goods, I want to cancel in one go every deposit-paid order of the campaign whose goods have not arrived, each with a full refund and an email to the customer.
+12. As sales staff, when I cancel a pre-order whose goods have arrived, I want those goods to go to the next waiting order in deposit order, to keep the promise to later depositors.
+13. As sales staff, when I cancel a pre-order whose goods have not arrived, I want its allocation given back to the campaign.
 
-### Nhân viên kho
+### Warehouse staff
 
-14. Là nhân viên kho, với đơn giao thất bại, tôi muốn ghi một lần giao lại với đơn vị vận chuyển và mã vận đơn mới.
-15. Là nhân viên kho, tôi muốn ghi nhận hàng hoàn về theo từng dòng: bao nhiêu cái nhập lại tồn, bao nhiêu cái hỏng hoặc mất, để tồn khớp với hàng thực có.
-16. Là nhân viên kho, sau khi hàng đã hoàn về, tôi muốn giao lại được nếu khách vẫn muốn nhận, và hệ thống giữ lại hàng cho đơn như lúc mới đặt.
+14. As warehouse staff, for an order with failed delivery, I want to record one redelivery with a carrier and a new tracking number.
+15. As warehouse staff, I want to record returned goods per line: how many go back into stock and how many are damaged or lost, so stock matches the goods actually held.
+16. As warehouse staff, after the goods have come back, I want to be able to redeliver if the customer still wants them, with the system holding goods for the order as when it was placed.
 
-### Kế toán, chủ doanh nghiệp
+### Accountant, business owner
 
-17. Là kế toán, tôi muốn danh sách đơn có bộ lọc "hoàn tiền chưa xong".
-18. Là kế toán, tôi muốn thực hiện một khoản hoàn bằng lệnh hoàn của VNPAY, hoặc ghi lại một lần chuyển khoản thủ công (mã giao dịch ngân hàng, ngày chuyển, ghi chú).
-19. Là kế toán, khi VNPAY trả "đang xử lý", tôi muốn tự đánh dấu đã hoàn hoặc thất bại sau khi kiểm trên cổng merchant.
-20. Là kế toán, khi một khoản hoàn thất bại, tôi muốn tạo lại khoản hoàn đó.
-21. Là kế toán, tôi muốn giải quyết một mục cần đối soát (tiền về sau khi hủy, trả thừa, lệch số tiền) bằng cách hoàn số tiền đó.
-22. Là kế toán, tôi muốn chi tiết đơn hiện đã nhận, đã hoàn, đang hoàn, để không hoàn quá tay.
-23. Là chủ doanh nghiệp, tôi muốn người quyết hủy (bán hàng) và người chuyển tiền (kế toán) là hai quyền khác nhau.
-24. Là chủ doanh nghiệp, tôi muốn mọi thao tác hủy, hoàn, giao lại, nhận hàng hoàn về có trong audit log.
+17. As the accountant, I want the order list to have a "refund not complete" filter.
+18. As the accountant, I want to carry out a refund with VNPAY's refund command, or record a manual bank transfer (bank transaction reference, transfer date, note).
+19. As the accountant, when VNPAY answers "processing", I want to mark the refund succeeded or failed myself after checking the merchant portal.
+20. As the accountant, when a refund fails, I want to recreate it.
+21. As the accountant, I want to resolve a Needs reconciliation item (money arriving after cancellation, overpayment, amount mismatch) by refunding that amount.
+22. As the accountant, I want order detail to show received, refunded and refunding amounts, so I never refund too much.
+23. As the business owner, I want the person who decides to cancel (sales) and the person who sends money (accountant) to hold different permissions.
+24. As the business owner, I want every cancellation, refund, redelivery and return to stock action in the audit log.
 
 ## Implementation Decisions
 
-### Hủy đơn đã nhận tiền
+### Cancelling orders that have received money
 
-- Hủy được khi: đơn `processing`, thanh toán `deposit_paid` hoặc `paid`, và giao hàng là `not_prepared`, `preparing` hoặc `returned` (mới, xem phần giao thất bại). Sai điều kiện thì 409. Không hủy được sau `handed_over` hay `delivered`, và không hủy được ở `failed` khi kho chưa ghi nhận hàng hoàn về.
-- Hủy luôn là cả đơn. `cancel_reason` là `staff` như M3. Đơn thêm `cancel_cause` (enum `changed_mind`, `remainder_overdue`, `supply_failed`, `delivery_failed`, `other`) và `cancel_note`, có khi và chỉ khi đơn bị hủy lúc đã nhận tiền (check DB).
-- Trong một transaction qua `audited()` (action `order.cancel_paid`):
-  1. khóa đơn `FOR UPDATE` (dùng lại `lockForTransition`);
-  2. nhả hàng đang giữ:
-     - hàng sẵn dùng `releaseStock`;
-     - đơn đặt trước có `reserved_quantity > 0` thì phần đó chia lại cho các đơn đặt trước đang chờ cùng biến thể theo thứ tự cọc, cùng quy tắc với `planArrivals`/`applyArrivals` (ADR 0013); phần dư thành hàng sẵn. Đơn chờ nào nhờ vậy về đủ thì thành hàng đã về như khi có phiếu nhập: hạn trả phần còn lại và email "Hàng đã về".
-     - đơn `returned` không còn hàng giữ;
-  3. đặt đơn `cancelled`, `cancelled_at`, `cancel_cause`, `cancel_note`; thêm sự kiện đơn;
-  4. tạo **một** hoàn tiền `pending` với số tiền đề xuất, nếu số đó > 0;
-  5. xếp email "Đơn đã hủy" cho khách.
-- Số đề xuất nằm trong [0, **số có thể hoàn**]:
-  - mặc định bằng số có thể hoàn;
-  - nhỏ hơn thì `cancel_note` bắt buộc (400 nếu thiếu);
-  - `cancel_cause = supply_failed` thì phải bằng số có thể hoàn (400 nếu khác).
-- **Số có thể hoàn** của đơn = tổng `payment_transaction.amount` của đơn − tổng hoàn tiền không ở trạng thái `failed`.
-- Lượt mã giảm giá tự trống vì lượt tính trên đơn chưa `cancelled` (M5). Suất của đợt cũng tự trống vì suất tính trên đơn chưa hủy (M4). Không cần code thêm cho hai việc này, chỉ cần test.
-- Hủy đơn chưa thanh toán (M3/M4) giữ nguyên endpoint, quyền và hành vi.
+- Cancellable when: the order is `processing`, payment is `deposit_paid` or `paid`, and fulfillment is `not_prepared`, `preparing` or `returned` (new, see failed delivery). Otherwise 409. Not cancellable after `handed_over` or `delivered`, nor at `failed` before the warehouse has recorded the goods coming back.
+- Cancellation is always the whole order. `cancel_reason` is `staff` as in M3. Orders gain `cancel_cause` (enum `changed_mind`, `remainder_overdue`, `supply_failed`, `delivery_failed`, `other`) and `cancel_note`, present if and only if the order was cancelled after receiving money (DB check).
+- In one transaction through `audited()` (action `order.cancel_paid`):
+  1. lock the order `FOR UPDATE` (reusing `lockForTransition`);
+  2. release the goods held:
+     - in-stock goods use `releaseStock`;
+     - for a pre-order with `reserved_quantity > 0`, that quantity is redistributed to the waiting pre-orders for the same variant in deposit order, by the same rules as `planArrivals`/`applyArrivals` (ADR 0013); the rest becomes in-stock goods. A waiting order that thereby becomes complete counts as arrived, as with a stock receipt: a remaining balance deadline and the "Hàng đã về" (goods arrived) email.
+     - a `returned` order holds no goods;
+  3. set the order `cancelled`, `cancelled_at`, `cancel_cause`, `cancel_note`; add an order event;
+  4. create **one** `pending` refund for the proposed amount, if that amount > 0;
+  5. queue the "Đơn đã hủy" (order cancelled) email to the customer.
+- The proposed amount lies in [0, **refundable amount**]:
+  - by default it equals the refundable amount;
+  - when lower, `cancel_note` is required (400 if missing);
+  - with `cancel_cause = supply_failed` it must equal the refundable amount (400 otherwise).
+- An order's **refundable amount** = the sum of the order's `payment_transaction.amount` − the sum of refunds not in status `failed`.
+- The voucher redemption frees itself, since redemptions count non-`cancelled` orders (M5). The campaign allocation frees itself too, since allocations count non-cancelled orders (M4). No extra code for these two, only tests.
+- Cancelling unpaid orders (M3/M4) keeps its endpoint, permission and behaviour.
 
-### Hủy hàng loạt khi đợt không nhập được hàng
+### Bulk cancellation when a campaign cannot get its goods
 
-- `POST /api/admin/preorder-campaigns/:id/cancel-unsupplied` (cần cả `order.cancel_paid` và `preorder.manage`, body có `note` bắt buộc). Trong một transaction:
-  1. đóng đợt nếu đợt đang mở;
-  2. hủy mọi đơn của đợt đang `processing` + `deposit_paid` mà chưa có hàng về (`arrived_at` trống), với `cancel_cause = supply_failed` và hoàn tiền đủ;
-  3. phần hàng đã giữ một phần của các đơn này thành hàng sẵn, không chia lại cho đơn nào trong đợt;
-  4. xếp email cho từng khách.
-- Đơn đã có hàng về hoặc đã trả đủ không bị hủy theo thao tác này. Kết quả trả về danh sách mã đơn đã hủy. Audit log ghi một dòng cho thao tác và một dòng cho mỗi đơn.
+- `POST /api/admin/preorder-campaigns/:id/cancel-unsupplied` (needs both `order.cancel_paid` and `preorder.manage`, the body has a required `note`). In one transaction:
+  1. close the campaign if it is open;
+  2. cancel every order of the campaign that is `processing` + `deposit_paid` with no goods arrived (`arrived_at` empty), with `cancel_cause = supply_failed` and a full refund;
+  3. goods partly held for these orders become in-stock goods, not redistributed to any order in the campaign;
+  4. queue an email for each customer.
+- Orders whose goods have arrived or that are paid in full are not cancelled by this action. The result returns the list of cancelled order numbers. The audit log records one entry for the action and one per order.
 
-### Hoàn tiền (ADR 0014)
+### Refunds (ADR 0014)
 
-- Bảng `refund`:
+- Table `refund`:
   - id, `order_id`;
   - `amount` (> 0);
-  - `origin` (`cancellation`, `reconciliation`, `retry`), cùng id mục đối soát hoặc id hoàn tiền thất bại được tạo lại;
-  - `status`: `pending` → `processing` → `succeeded`, hoặc `failed`;
-  - `method`: `vnpay` hoặc `manual`, trống khi còn `pending`;
-  - `payment_transaction_id`: chỉ có với `vnpay`;
-  - với `manual`: `bank_reference`, `transferred_on`;
+  - `origin` (`cancellation`, `reconciliation`, `retry`), with the reconciliation item id or the id of the failed refund being recreated;
+  - `status`: `pending` → `processing` → `succeeded`, or `failed`;
+  - `method`: `vnpay` or `manual`, empty while `pending`;
+  - `payment_transaction_id`: only for `vnpay`;
+  - for `manual`: `bank_reference`, `transferred_on`;
   - `note`;
   - `gateway_payload` (JSONB);
-  - người tạo, người thực hiện, người chốt;
+  - creator, executor, settler;
   - `created_at`, `completed_at`.
-- Check DB: `method` có khi và chỉ khi không `pending`; `payment_transaction_id` có khi và chỉ khi `method = vnpay`; `completed_at` có khi và chỉ khi `succeeded` hoặc `failed`.
-- Tổng hoàn tiền không `failed` của một đơn không vượt tổng đã nhận. Kiểm ở tầng ứng dụng dưới khóa đơn `FOR UPDATE`, giống mọi chỗ ghi tiền khác.
-- **Thực hiện thủ công** (`payment.refund`): `pending` → `succeeded` một bước, kèm `bank_reference`, `transferred_on`, ghi chú tùy chọn. Hệ thống không lưu số tài khoản của khách.
-- **Thực hiện qua VNPAY** (`payment.refund`):
-  - Hệ thống chia số tiền theo các giao dịch VNPAY của đơn, lấy giao dịch mới nhất trước. Mỗi giao dịch chỉ nhận tới phần chưa hoàn của nó.
-  - Nếu phải chia cho nhiều giao dịch, hoàn tiền `pending` được tách thành nhiều bản ghi, mỗi bản ghi một giao dịch, trong cùng transaction trước khi gọi cổng.
-  - Gọi `refund`: loại `02` khi hoàn đủ giao dịch, `03` khi hoàn một phần; `vnp_CreateBy` là id nhân viên, không phải email.
-  - Kết quả:
-    - `00` kèm trạng thái giao dịch `00` → `succeeded`;
-    - `00` kèm `05`/`06`, hoặc mã `94` → `processing`;
-    - mã khác → `failed`, lưu lý do.
-  - Không có job theo dõi. Kế toán đánh dấu `processing` → `succeeded` hoặc `failed` bằng tay, ghi chú bắt buộc.
-  - Giao dịch không phải của VNPAY (ví dụ nguồn `simulator` trên bản deploy) chỉ hoàn thủ công được.
-- **Tạo lại** (`payment.refund`): từ một hoàn tiền `failed`, tạo hoàn tiền `pending` mới với số tiền ≤ số của khoản thất bại và ≤ số có thể hoàn. `origin = retry`.
-- Gửi email "Đã hoàn tiền" khi một hoàn tiền chuyển sang `succeeded`.
-- `PaymentGateway` thêm `refund(...)`, trả `succeeded | processing | rejected` kèm payload.
-  - `InMemoryPaymentGateway` cho test đặt trước kết quả.
-  - `SimulatorPaymentGateway` chọn kết quả theo chữ số cuối của số tiền: `1` → `processing`, `2` → `rejected`, còn lại → `succeeded`.
-  - Adapter VNPAY ký theo thứ tự trường của tài liệu `querydr&refund` (kiểm lại thuật toán hash ở trang đổi thuật toán của VNPAY khi làm ticket).
-  - Endpoint production và hạn hoàn của VNPAY chưa có trong tài liệu sandbox: ticket VNPAY ghi lại khi kiểm.
-- **Trạng thái thanh toán của đơn không đổi** (ADR 0014). Chi tiết đơn ở trang quản trị và trang của khách trả thêm `received`, `refunded` (tổng `succeeded`), `refunding` (tổng `pending` + `processing`) và danh sách hoàn tiền. Khách chỉ thấy số tiền, trạng thái (đang hoàn, đã hoàn) và ngày, không thấy ghi chú nội bộ hay mã ngân hàng.
+- DB checks: `method` is present if and only if not `pending`; `payment_transaction_id` is present if and only if `method = vnpay`; `completed_at` is present if and only if `succeeded` or `failed`.
+- The sum of an order's non-`failed` refunds never exceeds the total received. Checked at the application layer under the order's `FOR UPDATE` lock, like every other place that writes money.
+- **Manual execution** (`payment.refund`): `pending` → `succeeded` in one step, with `bank_reference`, `transferred_on`, an optional note. The system does not store the customer's account number.
+- **Execution through VNPAY** (`payment.refund`):
+  - The system splits the amount across the order's VNPAY transactions, newest first. Each transaction takes at most its unrefunded part.
+  - If it must be split across several transactions, the `pending` refund is split into several records, one per transaction, in the same transaction before calling the gateway.
+  - Call `refund`: type `02` for a full refund of the transaction, `03` for a partial one; `vnp_CreateBy` is the staff id, not the email.
+  - Outcome:
+    - `00` with transaction status `00` → `succeeded`;
+    - `00` with `05`/`06`, or code `94` → `processing`;
+    - other codes → `failed`, storing the reason.
+  - No tracking job. The accountant marks `processing` → `succeeded` or `failed` by hand, with a required note.
+  - Transactions not from VNPAY (for example source `simulator` on the deployment) can only be refunded manually.
+- **Recreating** (`payment.refund`): from a `failed` refund, create a new `pending` refund with an amount ≤ the failed one and ≤ the refundable amount. `origin = retry`.
+- The "Đã hoàn tiền" (refunded) email is sent when a refund moves to `succeeded`.
+- `PaymentGateway` gains `refund(...)`, returning `succeeded | processing | rejected` with a payload.
+  - `InMemoryPaymentGateway` lets tests preset the outcome.
+  - `SimulatorPaymentGateway` picks the outcome by the amount's last digit: `1` → `processing`, `2` → `rejected`, otherwise → `succeeded`.
+  - The VNPAY adapter signs in the field order of the `querydr&refund` documentation (recheck the hash algorithm on VNPAY's algorithm-change page when doing the ticket).
+  - VNPAY's production endpoint and refund window are not in the sandbox documentation: the VNPAY ticket records them when checked.
+- **The order's payment status does not change** (ADR 0014). Order detail in the admin and on the customer page also returns `received`, `refunded` (sum of `succeeded`), `refunding` (sum of `pending` + `processing`) and the list of refunds. Customers see only the amount, status (refunding, refunded) and date, not internal notes or bank references.
 
-### Đối soát
+### Reconciliation
 
-- Thêm cách giải quyết `refunded` cho mục cần đối soát (`payment.reconcile`): tạo hoàn tiền `pending`, `origin = reconciliation`, số tiền bằng số tiền của mục, rồi đóng mục với `resolution = refunded`. Kiểm số có thể hoàn như trên. Audit action `reconciliation.refund`.
-- Hai cách giải quyết cũ giữ nguyên.
+- Add the resolution `refunded` for Needs reconciliation items (`payment.reconcile`): create a `pending` refund, `origin = reconciliation`, for the item's amount, then close the item with `resolution = refunded`. The refundable amount is checked as above. Audit action `reconciliation.refund`.
+- The two old resolutions stay.
 
-### Giao thất bại
+### Failed delivery
 
-- Trạng thái giao hàng thêm `returned` (hàng đã nhận hoàn về). Các cạnh mới:
-  - `failed` → `handed_over` (**giao lại**);
-  - `failed` → `returned` (**nhận hàng hoàn về**);
-  - `returned` → `not_prepared` (**giao lại từ kho**);
-  - `returned` → hủy đơn như trên.
-- **Giao lại** (`order.fulfill`): nhập đơn vị vận chuyển và mã vận đơn mới, `handed_over_at` mới. Mã vận đơn cũ chỉ còn trong sự kiện đơn và audit. Không đổi tồn, không thu thêm tiền, không gửi email.
-- **Nhận hàng hoàn về** (`order.fulfill`):
-  - Với mỗi dòng đơn, nhập số nhập lại tồn và số hỏng/mất; tổng hai số bằng số lượng của dòng (400 nếu khác).
-  - Phần nhập lại tồn đi qua `changeStock` với loại biến động mới `return`, dòng sổ trỏ về đơn (sửa check `stock_movement_order_check` thành `kind IN ('sale', 'return')`).
-  - Phần hỏng/mất không ghi sổ, vì hàng đã rời tồn lúc bàn giao. Số này lưu trên dòng đơn (`returned_quantity`, `written_off_quantity`) để M6b và M7 đọc được.
-  - Không hủy đơn, không hoàn tiền.
-- **Giao lại từ kho** (`order.fulfill`):
-  - Giữ hàng lại cho mọi dòng như lúc đặt mua (`reserveStock`); không đủ thì 409. Xóa đơn vị vận chuyển, mã vận đơn và `handed_over_at`, rồi đơn đi lại luồng chuẩn bị → bàn giao như M3.
-  - Đơn đặt trước cũng làm vậy: hàng đã thành hàng sẵn khi nhập lại tồn, nên giữ hàng từ tồn như đơn hàng sẵn.
-- Check `order_handover_check` thêm `returned` vào nhóm *chưa bàn giao* (không có đơn vị vận chuyển và mã vận đơn).
+- Fulfillment status gains `returned` (goods received back). New edges:
+  - `failed` → `handed_over` (**redeliver**);
+  - `failed` → `returned` (**return to stock**);
+  - `returned` → `not_prepared` (**redeliver from the warehouse**);
+  - `returned` → cancel the order as above.
+- **Redeliver** (`order.fulfill`): enter a carrier and a new tracking number, a new `handed_over_at`. The old tracking number remains only in the order events and audit. No stock change, no extra charge, no email.
+- **Return to stock** (`order.fulfill`):
+  - For each order line, enter the quantity back into stock and the quantity damaged/lost; the two must sum to the line's quantity (400 otherwise).
+  - The quantity back into stock goes through `changeStock` with a new movement kind `return`, the ledger line pointing to the order (changing the check `stock_movement_order_check` to `kind IN ('sale', 'return')`).
+  - Damaged/lost goods are not recorded in the ledger, since they left stock at handover. These quantities are stored on the order line (`returned_quantity`, `written_off_quantity`) for M6b and M7 to read.
+  - The order is not cancelled, no refund.
+- **Redeliver from the warehouse** (`order.fulfill`):
+  - Hold goods again for every line as at checkout (`reserveStock`); if not enough, 409. Clear the carrier, tracking number and `handed_over_at`, then the order goes through the preparing → handover flow again as in M3.
+  - Pre-orders work the same way: the goods became in-stock goods on return to stock, so they are held from stock like an in-stock order.
+- The check `order_handover_check` adds `returned` to the *not handed over* group (no carrier and no tracking number).
 
-### Quyền
+### Permissions
 
-- Mới: `order.cancel_paid` (owner, sales) cho hủy đơn đã nhận tiền và hủy hàng loạt. Mới: `payment.refund` (owner, accountant) cho thực hiện, chốt và tạo lại hoàn tiền.
-- Hủy đơn chưa trả vẫn cần `order.fulfill` như M3. Giao lại, nhận hàng hoàn về, giao lại từ kho cần `order.fulfill`. Giải quyết đối soát bằng hoàn tiền cần `payment.reconcile`.
-- Audit action: `order.cancel_paid`, `preorder_campaign.cancel_unsupplied`, `refund.execute_manual`, `refund.execute_vnpay`, `refund.settle`, `refund.retry`, `reconciliation.refund`, `order.redeliver`, `order.return_to_stock`, `order.restock_redeliver`.
+- New: `order.cancel_paid` (owner, sales) for cancelling orders that have received money and for bulk cancellation. New: `payment.refund` (owner, accountant) for executing, settling and recreating refunds.
+- Cancelling unpaid orders still needs `order.fulfill` as in M3. Redeliver, return to stock and redeliver from the warehouse need `order.fulfill`. Resolving reconciliation with a refund needs `payment.reconcile`.
+- Audit actions: `order.cancel_paid`, `preorder_campaign.cancel_unsupplied`, `refund.execute_manual`, `refund.execute_vnpay`, `refund.settle`, `refund.retry`, `reconciliation.refund`, `order.redeliver`, `order.return_to_stock`, `order.restock_redeliver`.
 
-### API quản trị
+### Admin API
 
-- `POST /api/admin/orders/:code/cancel-paid` với body `{ cause, refundAmount, note? }`.
+- `POST /api/admin/orders/:code/cancel-paid` with body `{ cause, refundAmount, note? }`.
 - `POST /api/admin/orders/:code/redeliver`, `/return-to-stock`, `/restock-redeliver`.
-- `POST /api/admin/refunds/:id/manual`, `/vnpay`, `/settle` (`succeeded` hoặc `failed` + ghi chú), `/retry`.
+- `POST /api/admin/refunds/:id/manual`, `/vnpay`, `/settle` (`succeeded` or `failed` + note), `/retry`.
 - `POST /api/admin/reconciliation/:id/refund`.
 - `POST /api/admin/preorder-campaigns/:id/cancel-unsupplied`.
-- Danh sách đơn thêm bộ lọc `refund=open`: có hoàn tiền `pending` hoặc `processing`.
+- The order list gains the filter `refund=open`: has a `pending` or `processing` refund.
 
 ### Email
 
-Hai email mới, theo mẫu email hiện có:
+Two new emails, following the existing email templates:
 
-- **Đơn đã hủy**: mã đơn, lý do theo cách nói với khách, số tiền sẽ hoàn (hoặc không hoàn, kèm lời nhắc chính sách đặt trước), lời mời liên hệ.
-- **Đã hoàn tiền**: mã đơn, số tiền, ngày.
+- **Order cancelled**: order number, the reason as phrased for customers, the amount to be refunded (or no refund, with a reminder of the pre-order policy), an invitation to get in touch.
+- **Refunded**: order number, amount, date.
 
-Không có email khi giao thất bại hay giao lại. Nội dung đã chốt giữ nguyên (2026-11-23).
+No email on failed delivery or redelivery. Content confirmed unchanged (2026-11-23).
 
 ### Web
 
-- **Khách:** trang đơn hàng (token và tài khoản) hiện đơn đã hủy kèm lý do, khối "Hoàn tiền" (đã nhận, từng khoản: số tiền, đang hoàn hay đã hoàn, ngày). Không có nút mới cho khách.
-- **Admin, chi tiết đơn:**
-  - Nút "Hủy đơn" cho đơn đã nhận tiền (khi có `order.cancel_paid`), mở hộp thoại: lý do, số đã nhận, ô số hoàn mặc định toàn bộ, ghi chú bắt buộc khi giảm, xác nhận.
-  - Khối "Hoàn tiền" liệt kê các khoản; khi có `payment.refund` thì có nút "Hoàn qua VNPAY", "Ghi chuyển khoản", "Đánh dấu đã hoàn/thất bại", "Tạo lại".
-  - `AdminFulfillmentPanel` ở `failed` có "Giao lại" và "Nhận hàng hoàn về" (form từng dòng); ở `returned` có "Giao lại từ kho".
-- **Admin, danh sách đơn:** bộ lọc "Hoàn tiền chưa xong".
-- **Admin, trang đối soát:** nút "Hoàn tiền".
-- **Admin, chi tiết đợt đặt trước:** nút "Hủy các đơn chờ hàng (không nhập được)", có hộp xác nhận ghi số đơn sẽ bị hủy và tổng tiền sẽ hoàn.
+- **Customers:** the order page (token and account) shows the cancelled order with its reason, and a "Hoàn tiền" (refunds) block (received, each refund: amount, refunding or refunded, date). No new buttons for customers.
+- **Admin, order detail:**
+  - A "Hủy đơn" (cancel order) button for orders that have received money (with `order.cancel_paid`), opening a dialog: reason, amount received, a refund amount field defaulting to everything, a note required when lowered, confirmation.
+  - A "Hoàn tiền" block listing refunds; with `payment.refund` it has the buttons "Hoàn qua VNPAY" (refund via VNPAY), "Ghi chuyển khoản" (record bank transfer), "Đánh dấu đã hoàn/thất bại" (mark refunded/failed), "Tạo lại" (recreate).
+  - `AdminFulfillmentPanel` at `failed` has "Giao lại" (redeliver) and "Nhận hàng hoàn về" (return to stock, a per-line form); at `returned` it has "Giao lại từ kho" (redeliver from the warehouse).
+- **Admin, order list:** a "Hoàn tiền chưa xong" (refund not complete) filter.
+- **Admin, reconciliation page:** a "Hoàn tiền" (refund) button.
+- **Admin, pre-order campaign detail:** a "Hủy các đơn chờ hàng (không nhập được)" (cancel waiting orders, supply failed) button, with a confirmation dialog stating the number of orders to be cancelled and the total to be refunded.
 
 ## Testing Decisions
 
-- Test kiểm hành vi bên ngoài qua HTTP như M3–M5, trên Postgres thật, cổng thanh toán giả trong bộ nhớ. Prior art: `admin-orders` cancel/fulfill tests, `reconciliation.test.ts`, `preorder-arrivals` tests, `preorder-deposit.test.ts`, `vouchers` tests. Adapter VNPAY `refund` có unit test riêng cho chữ ký và ánh xạ mã phản hồi, như adapter thanh toán hiện có.
+- Tests check external behaviour through HTTP as in M3–M5, on a real Postgres, with an in-memory fake payment gateway. Prior art: the `admin-orders` cancel/fulfill tests, `reconciliation.test.ts`, the `preorder-arrivals` tests, `preorder-deposit.test.ts`, the `vouchers` tests. The VNPAY `refund` adapter has its own unit tests for the signature and response code mapping, like the existing payment adapter.
 - E2E:
-  - nhân viên hủy một đơn hàng sẵn đã trả, rồi kế toán ghi chuyển khoản; trang đơn của khách hiện đã hoàn;
-  - một đơn giao thất bại → nhận hàng hoàn về → hủy → hoàn qua cổng giả lập.
-  - Thêm hủy hàng loạt đợt đặt trước nếu chạy lại được trên cùng stack (khác với ghi chú `preorder.spec` ở M5).
-- Các hành vi bắt buộc có test:
-  - **Hủy đơn đã nhận tiền:** đúng các trạng thái cho phép, sai thì 409; hàng giữ được nhả; lượt mã giảm giá trống lại; suất đợt trống lại; số hoàn > số có thể hoàn thì 400; số hoàn < mặc định mà thiếu ghi chú thì 400; `supply_failed` với số hoàn khác số có thể hoàn thì 400; số hoàn 0 thì không tạo hoàn tiền; thiếu `order.cancel_paid` thì 403; sales hủy được, warehouse không; hai yêu cầu hủy song song thì đúng một thành công.
-  - **Chia lại hàng đặt trước:** hủy đơn đã về chuyển hàng cho đơn chờ kế tiếp theo thứ tự cọc; đơn đó về đủ thì có hạn trả và email; không còn đơn chờ thì thành hàng sẵn; giữ một phần cũng chia đúng.
-  - **Hủy hàng loạt:** chỉ hủy đơn đã cọc chưa về; đơn đã về và đơn đã trả đủ không đổi; mỗi đơn có hoàn tiền đủ; đợt bị đóng; thiếu một trong hai quyền thì 403.
-  - **Hoàn tiền:** thủ công `pending` → `succeeded`; VNPAY với từng kết quả của cổng giả; chia theo giao dịch mới nhất trước khi đơn đặt trước có hai giao dịch; không hoàn vượt phần chưa hoàn của một giao dịch; chốt `processing`; tạo lại từ `failed`; tổng không `failed` không vượt đã nhận kể cả khi hai yêu cầu song song; email khi `succeeded`; thiếu `payment.refund` thì 403; sales không thực hiện được.
-  - **Đối soát:** giải quyết bằng hoàn tiền tạo đúng số tiền và đóng mục; mục đã đóng thì 409.
-  - **Giao thất bại:** giao lại đổi mã vận đơn, không đổi tồn; nhận hàng hoàn về ghi `return` vào sổ đúng số nhập lại, không ghi phần hỏng/mất; tổng hai số sai thì 400; giao lại từ kho giữ lại hàng hoặc 409 khi thiếu; hủy ở `failed` thì 409, ở `returned` thì được và không nhả hàng.
-  - **Khách:** trang đơn hiện lý do hủy và các khoản hoàn, không lộ ghi chú nội bộ hay mã ngân hàng.
-  - **Migration:** đơn cũ thỏa các check mới.
+  - staff cancel a paid in-stock order, then the accountant records a bank transfer; the customer's order page shows refunded;
+  - an order with failed delivery → return to stock → cancel → refund through the simulated gateway.
+  - Add bulk cancellation of a pre-order campaign if it can rerun on the same stack (unlike the `preorder.spec` note in M5).
+- Behaviours that must be tested:
+  - **Cancelling orders that have received money:** exactly the allowed states, otherwise 409; held goods are released; the voucher redemption is freed; the campaign allocation is freed; a refund amount > refundable amount gives 400; a refund amount < default without a note gives 400; `supply_failed` with a refund amount other than the refundable amount gives 400; a refund amount of 0 creates no refund; missing `order.cancel_paid` gives 403; sales can cancel, warehouse cannot; two concurrent cancel requests give exactly one success.
+  - **Redistributing pre-order goods:** cancelling an arrived order moves the goods to the next waiting order in deposit order; when that order becomes complete it gets a deadline and an email; with no waiting order they become in-stock goods; partial holds are split correctly.
+  - **Bulk cancellation:** only deposit-paid orders not yet arrived are cancelled; arrived and fully paid orders are unchanged; each order has a full refund; the campaign is closed; missing either permission gives 403.
+  - **Refunds:** manual `pending` → `succeeded`; VNPAY with each outcome of the fake gateway; splitting newest transaction first when a pre-order has two transactions; never refunding beyond a transaction's unrefunded part; settling `processing`; recreating from `failed`; the non-`failed` total never exceeds received even with two concurrent requests; email on `succeeded`; missing `payment.refund` gives 403; sales cannot execute.
+  - **Reconciliation:** resolving with a refund creates the right amount and closes the item; a closed item gives 409.
+  - **Failed delivery:** redeliver changes the tracking number, not stock; return to stock writes `return` to the ledger for exactly the quantity back into stock, not for damaged/lost; a wrong sum gives 400; redeliver from the warehouse holds goods again or gives 409 when short; cancelling at `failed` gives 409, at `returned` it works and releases no goods.
+  - **Customers:** the order page shows the cancellation reason and the refunds, without exposing internal notes or bank references.
+  - **Migration:** old orders satisfy the new checks.
 
 ## Out of Scope
 
-- Đổi trả sau khi giao, yêu cầu bảo hành, yêu cầu hỗ trợ của khách, hoàn tiền một phần cho một dòng đã giao (M6b).
-- Khách tự hủy hay gửi yêu cầu hủy đơn đã trả (M6b, qua yêu cầu hỗ trợ).
-- Hủy một phần đơn.
-- Job theo dõi kết quả hoàn qua `querydr`; hoàn tự động không cần kế toán.
-- Hệ thống tự tính mất cọc theo quy tắc; tự hủy đơn quá hạn trả phần còn lại.
-- Thu thêm phí khi giao lại; đòi bồi thường đơn vị vận chuyển.
-- Lưu số tài khoản ngân hàng của khách.
-- Báo cáo hoàn tiền, tỷ lệ hủy (M7).
+- Returns after delivery, warranty requests, customer support requests, partial refunds for a delivered line (M6b).
+- Customers cancelling or requesting cancellation of a paid order themselves (M6b, through support requests).
+- Cancelling part of an order.
+- A job tracking refund outcomes through `querydr`; automatic refunds without the accountant.
+- The system computing forfeited deposits by rule; automatically cancelling orders whose remaining balance is overdue.
+- Charging extra for redelivery; claiming compensation from carriers.
+- Storing customers' bank account numbers.
+- Refund and cancellation rate reports (M7).
 
 ## Further Notes
 
-- GLOSSARY: sửa **Hủy đơn** (không còn giới hạn ở đơn chưa thanh toán; chỉ nhân viên hủy đơn đã nhận tiền; không hủy một phần) và **Lượt dùng** (trả lượt khi hủy cả trước lẫn sau thanh toán). Thêm **Hoàn tiền**, **Mất cọc**, **Giao thất bại**, **Giao lại**, **Nhận hàng hoàn về**.
-- Buổi làm rõ 2026-11-17 chốt:
-  - tách M6 thành M6a và M6b;
-  - hoàn tiền tách khỏi hủy đơn;
-  - thủ công trước, VNPAY là phần thêm;
-  - chỉ nhân viên hủy đơn đã trả, sau bàn giao thì không hủy;
-  - hủy cả đơn, hoàn được một phần;
-  - nhân viên quyết mất cọc theo lý do; "không nhập được hàng" thì hoàn đủ;
-  - giao lại và nhận hàng hoàn về;
-  - trả lượt mã giảm giá khi hủy cả đơn;
-  - hoàn làm hai bước (bán hàng đề xuất, kế toán thực hiện);
-  - hoàn qua VNPAY theo giao dịch, mới nhất trước;
-  - không có job `querydr`;
-  - không thêm trạng thái thanh toán;
-  - mặc định hoàn đủ, giảm phải ghi lý do;
-  - hàng đặt trước nhả ra đi cho đơn chờ kế tiếp;
-  - đối soát giải quyết bằng hoàn tiền;
-  - email khi hủy và khi hoàn xong;
-  - quyền `order.cancel_paid` và `payment.refund`;
-  - hủy sau giao thất bại phải chờ hàng hoàn về;
-  - trả suất cho đợt;
-  - hủy hàng loạt khi không nhập được hàng;
-  - không lưu số tài khoản;
+- GLOSSARY: revise **Order cancellation** (no longer limited to unpaid orders; only staff cancel orders that have received money; no partial cancellation) and **Redemption** (given back on cancellation both before and after payment). Add **Refund**, **Forfeited deposit**, **Failed delivery**, **Redelivery**, **Return to stock**.
+- The 2026-11-17 session settled:
+  - splitting M6 into M6a and M6b;
+  - refunds separate from order cancellation;
+  - manual first, VNPAY as an extra;
+  - only staff cancel paid orders, no cancellation after handover;
+  - cancel the whole order, refund possibly partial;
+  - staff decide forfeited deposits by reason; "supply failed" refunds in full;
+  - redelivery and return to stock;
+  - give back the voucher redemption when cancelling the whole order;
+  - refunds in two steps (sales propose, the accountant executes);
+  - VNPAY refunds per transaction, newest first;
+  - no `querydr` job;
+  - no new payment status;
+  - full refund by default, lowering requires a reason;
+  - released pre-order goods go to the next waiting order;
+  - reconciliation resolved with a refund;
+  - email on cancellation and when the refund is complete;
+  - permissions `order.cancel_paid` and `payment.refund`;
+  - cancelling after failed delivery must wait for the goods to come back;
+  - allocation given back to the campaign;
+  - bulk cancellation when supply fails;
+  - no stored account numbers;
   - ADR 0014;
-  - giao lại không thu thêm;
-  - cổng giả lập hỗ trợ hoàn.
-- Khi viết spec, đã thêm một chi tiết so với buổi làm rõ: hàng ghi "hỏng/mất" lúc nhận hàng hoàn về **không** ghi vào sổ xuất nhập, vì hàng đã rời tồn từ lúc bàn giao. Chỉ phần nhập lại tồn mới ghi sổ.
-- **Đã chốt (2026-11-23, người dùng thay chủ doanh nghiệp): giữ nguyên các số và nội dung dưới đây.**
-  1. Nội dung hai email: đơn đã hủy, và đã hoàn tiền.
-  2. Mức mất cọc theo từng lý do, ghi vào trang chính sách đặt trước (`chinh-sach-dat-truoc`).
-  3. Khi giao thất bại do khách, có khấu trừ phí giao vào số hoàn không.
-- Cần kiểm khi làm ticket VNPAY: thuật toán hash của lệnh `refund`, endpoint production, hạn được hoàn, có được hoàn một phần nhiều lần trên một giao dịch không, và sandbox có chạy lệnh `refund` không. Nếu sandbox không chạy được thì ghi vào ADR 0014 và giữ đường thủ công.
+  - redelivery charges nothing extra;
+  - the simulated gateway supports refunds.
+- When writing the spec, one detail was added beyond the session: goods recorded as "damaged/lost" at return to stock are **not** written to the stock ledger, since they left stock at handover. Only the quantity back into stock is recorded.
+- **Confirmed (2026-11-23, the user deciding for the business owner): keep the figures and content below as they are.**
+  1. The content of the two emails: order cancelled, and refunded.
+  2. The forfeited deposit for each reason, written into the pre-order policy page (`chinh-sach-dat-truoc`).
+  3. Whether the shipping fee is deducted from the refund when delivery fails through the customer's fault.
+- To check when doing the VNPAY ticket: the hash algorithm of the `refund` command, the production endpoint, the refund window, whether several partial refunds are allowed on one transaction, and whether the sandbox runs `refund`. If the sandbox cannot run it, record that in ADR 0014 and keep the manual path.

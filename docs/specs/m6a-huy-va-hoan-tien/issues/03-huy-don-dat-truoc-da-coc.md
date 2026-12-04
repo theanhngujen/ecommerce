@@ -1,50 +1,50 @@
-# 03: Hủy đơn đặt trước đã cọc, mất cọc, chia lại hàng đã về
+# 03: Cancelling deposit-paid pre-orders, forfeited deposits, redistributing arrived goods
 
 **What to build:**
-- Nhân viên bán hàng hủy được đơn đặt trước đã cọc, hoặc đã trả đủ mà chưa bàn giao. Số hoàn do nhân viên quyết theo lý do (mất cọc). Riêng "không nhập được hàng" thì luôn hoàn đủ.
-- Hàng đã giữ cho đơn bị hủy chuyển cho đơn chờ kế tiếp cùng biến thể theo thứ tự cọc. Không còn đơn chờ thì hàng thành hàng sẵn.
-- Suất của đơn trả lại cho đợt.
+- Sales staff can cancel a pre-order that is deposit paid, or paid in full but not yet handed over. The refund amount is decided by staff according to the reason (forfeited deposit). "Supply failed" always refunds in full.
+- Goods held for the cancelled order go to the next waiting order for the same variant in deposit order. With no waiting order, the goods become in-stock goods.
+- The order's allocation is given back to the campaign.
 
 **Blocked by:** 02
 
 **Status:** resolved
 
-- [x] Hàm hủy của ticket 02 thêm nhánh đơn `preorder`: phần `reserved_quantity > 0` của dòng đơn được chia lại cho đơn đang chờ theo cùng quy tắc với `planArrivals`/`applyArrivals` (ADR 0013), có khóa `FOR UPDATE`. Phần dư được nhả khỏi giữ hàng. Đơn chờ nào về đủ thì thành hàng đã về (hạn trả phần còn lại, sự kiện đơn, email "Hàng đã về").
-  - Nếu cần, tách lõi chia hàng của `arrivals.ts` để phiếu nhập và hủy đơn dùng chung. Không chép logic sang chỗ khác.
-- [x] Đơn quá hạn trả phần còn lại hủy được với `remainder_overdue`. Không có job tự hủy.
-- [x] Hộp thoại hủy ở admin: với đơn đặt trước, hiện tiền cọc đã nhận và nhắc tham chiếu chính sách đặt trước. Chọn "không nhập được hàng" thì khóa ô số hoàn ở mức toàn bộ.
-- [x] Email "Đơn đã hủy" có biến thể cho đơn đặt trước: nêu số không hoàn khi có mất cọc.
-- [x] Test qua HTTP:
-  - hủy đơn `deposit_paid` chưa về: không đổi tồn; suất đợt trống lại; lượt mã giảm giá trống lại;
-  - hủy đơn đã về: hàng chuyển cho đơn chờ kế tiếp theo thứ tự cọc; đơn đó có hạn trả và email; không còn đơn chờ thì thành hàng sẵn (còn hàng);
-  - đơn giữ một phần cũng chia đúng;
-  - mất cọc: số hoàn < cọc kèm ghi chú thì được, có hoàn tiền đúng số;
-  - `supply_failed` với số khác toàn bộ thì 400;
-  - đơn đặt trước đã trả đủ chưa bàn giao hủy được, số có thể hoàn gồm cả hai giao dịch.
+- [x] Ticket 02's cancel function gains a `preorder` branch: the order line's `reserved_quantity > 0` is redistributed to waiting orders by the same rules as `planArrivals`/`applyArrivals` (ADR 0013), with `FOR UPDATE` locks. The rest is released from holding. A waiting order that becomes complete counts as arrived (remaining balance deadline, order event, "Hàng đã về" (goods arrived) email).
+  - If needed, extract the allocation core of `arrivals.ts` so stock receipts and order cancellation share it. Never copy the logic elsewhere.
+- [x] Orders with an overdue remaining balance can be cancelled with `remainder_overdue`. No auto-cancel job.
+- [x] The admin cancel dialog: for pre-orders, shows the deposit received and a reminder to refer to the pre-order policy. Choosing "supply failed" locks the refund amount field at the full amount.
+- [x] The "Đơn đã hủy" (order cancelled) email has a pre-order variant: stating the amount not refunded when a deposit is forfeited.
+- [x] HTTP tests:
+  - cancelling a `deposit_paid` order not yet arrived: stock unchanged; the campaign allocation freed; the voucher redemption freed;
+  - cancelling an arrived order: goods go to the next waiting order in deposit order; that order gets a deadline and an email; with no waiting order they become in-stock goods (in stock);
+  - partly held orders are split correctly;
+  - forfeited deposit: a refund amount < deposit with a note works, with a refund of the right amount;
+  - `supply_failed` with an amount other than the full amount gives 400;
+  - a fully paid pre-order not yet handed over can be cancelled, the refundable amount covering both transactions.
 
-Spec: mục "Hủy đơn đã nhận tiền" (nhả hàng đặt trước), ADR 0013.
+Spec: "Cancelling orders that have received money" section (releasing pre-order goods), ADR 0013.
 
-**Quyết định khi triển khai (2026-11-17):**
-- `cancelPaidOrder` bỏ chặn 409 với đơn đặt trước. Trước khi nhả hàng, hàm nhớ số đang giữ của các dòng.
-- Thứ tự làm, tất cả trong cùng transaction:
-  1. nhả hàng;
-  2. đặt đơn `cancelled`;
-  3. `planArrivals(..., { lock: true })` chia số vừa nhả. Đơn đã `cancelled` nên không tự nhận lại hàng của mình;
-  4. `applyArrivals` giữ hàng cho các đơn chờ, ghi `stock_allocated`, và đưa đơn về đủ thành hàng đã về (hạn trả, email "Hàng đã về");
-  5. phần dư thành hàng sẵn.
-- Lõi chia hàng không bị chép sang chỗ khác:
-  - `applyArrivals` nhận `source: { receiptId } | { fromOrderCode }` thay cho `receiptId`, và ghi `source` vào sự kiện `stock_allocated`/`arrived`;
-  - route phiếu nhập truyền `{ receiptId }`.
-- Audit `order.cancel_paid` có thêm `reallocated` (mã đơn, biến thể, số lượng) và `arrivedOrderCodes` khi có chia lại.
-- Suất của đợt tự trống, vì suất tính trên đơn chưa hủy (`usedAllocations`).
-- Sau khi commit, route hủy mọi link thanh toán của đơn (`cancelPaymentLinks`), để khách không trả phần còn lại cho đơn đã hủy. Tiền về sau đó thành cần đối soát như M3.
-- Email "Đơn đã hủy":
-  - đơn đặt trước nhắc "chính sách đặt trước";
-  - hoàn một phần thì có thêm dòng "Phần không hoàn: …";
-  - hoàn 0 thì ghi "không được hoàn tiền theo chính sách đặt trước…".
+**Implementation decisions (2026-11-17):**
+- `cancelPaidOrder` drops the 409 block for pre-orders. Before releasing goods, the function remembers the lines' held quantities.
+- Order of work, all in the same transaction:
+  1. release goods;
+  2. set the order `cancelled`;
+  3. `planArrivals(..., { lock: true })` allocates the quantity just released. The order is already `cancelled`, so it does not take its own goods back;
+  4. `applyArrivals` holds goods for the waiting orders, records `stock_allocated`, and marks completed orders as arrived (deadline, "Hàng đã về" email);
+  5. the rest becomes in-stock goods.
+- The allocation core is not copied elsewhere:
+  - `applyArrivals` takes `source: { receiptId } | { fromOrderCode }` instead of `receiptId`, and records `source` in the `stock_allocated`/`arrived` events;
+  - the stock receipt route passes `{ receiptId }`.
+- The `order.cancel_paid` audit also has `reallocated` (order number, variant, quantity) and `arrivedOrderCodes` when goods are redistributed.
+- The campaign allocation frees itself, since allocations count non-cancelled orders (`usedAllocations`).
+- After commit, the route cancels every payment link of the order (`cancelPaymentLinks`), so the customer cannot pay the remaining balance of a cancelled order. Money arriving afterwards becomes Needs reconciliation as in M3.
+- The "Đơn đã hủy" email:
+  - pre-orders mention the "chính sách đặt trước" (pre-order policy);
+  - a partial refund adds the line "Phần không hoàn: …" (amount not refunded);
+  - a refund of 0 says "không được hoàn tiền theo chính sách đặt trước…" (no refund under the pre-order policy).
 - Web:
-  - nút hủy đơn đã nhận tiền mở cho cả đơn đặt trước;
-  - `AdminCancelPaidForm` hiện tiền cọc và nhắc chính sách đặt trước;
-  - `OrderView` và trang kết quả thanh toán (`don-hang/[code].vue`) chỉ coi đơn là chờ phần còn lại khi đơn còn `processing`. Đơn đã hủy vẫn giữ trạng thái thanh toán `deposit_paid` (ADR 0014) nên trước đây sẽ hiện nhầm nút trả.
-- Test `api/test/preorder-cancel-paid.test.ts` (8 test). "Lượt mã giảm giá trống lại" không có test riêng cho đơn đặt trước: đơn đặt trước và đơn hàng sẵn cùng cơ chế (lượt tính trên đơn chưa hủy, M5), và cơ chế này đã được test ở `order-cancel-paid.test.ts`.
-- Chưa chạy thử giao diện trên trình duyệt; E2E ở ticket 07.
+  - the cancel button for orders that have received money is open to pre-orders too;
+  - `AdminCancelPaidForm` shows the deposit and the pre-order policy reminder;
+  - `OrderView` and the payment result page (`don-hang/[code].vue`) treat an order as awaiting the remaining balance only while it is still `processing`. A cancelled order keeps payment status `deposit_paid` (ADR 0014), so previously it would wrongly show the pay button.
+- Test `api/test/preorder-cancel-paid.test.ts` (8 tests). "The voucher redemption is freed" has no separate test for pre-orders: pre-orders and in-stock orders share the mechanism (redemptions count non-cancelled orders, M5), already tested in `order-cancel-paid.test.ts`.
+- The UI has not been tried in a browser; E2E is in ticket 07.

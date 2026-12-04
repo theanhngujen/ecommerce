@@ -1,65 +1,65 @@
-# 02: Hủy đơn hàng sẵn đã trả
+# 02: Cancelling paid in-stock orders
 
 **What to build:**
-- Nhân viên bán hàng hủy một đơn hàng sẵn đã trả nhưng chưa bàn giao vận chuyển, chọn lý do và đề xuất số tiền hoàn (mặc định toàn bộ, giảm thì phải ghi lý do). Hàng giữ được nhả, lượt mã giảm giá trống lại, khách nhận email.
-- Trang đơn của khách hiện lý do hủy và các khoản hoàn.
+- Sales staff cancel a paid in-stock order not yet handed over to the carrier, choosing a reason and proposing a refund amount (everything by default, lowering requires a reason). Held goods are released, the voucher redemption is freed, the customer gets an email.
+- The customer's order page shows the cancellation reason and the refunds.
 
 **Blocked by:** 01
 
 **Status:** resolved
 
-- [x] Migration: `order` thêm `cancel_cause` (enum `changed_mind`, `remainder_overdue`, `supply_failed`, `delivery_failed`, `other`) và `cancel_note`. Check: hai cột có khi và chỉ khi đơn `cancelled` lúc đã nhận tiền. Đơn cũ thỏa check.
-- [x] Hàm hủy đơn đã nhận tiền trong module đơn, dùng lại `lockForTransition`, chạy trong `audited()` (`order.cancel_paid`):
-  - kiểm trạng thái cho phép theo spec, sai thì 409;
-  - kiểm số hoàn: trong [0, số có thể hoàn]; thấp hơn mặc định thì `note` bắt buộc; `supply_failed` thì phải hoàn đủ;
-  - nhả hàng bằng `releaseStock`;
-  - đặt `cancelled` + `cancel_reason = staff` + `cancel_cause`/`cancel_note`;
-  - thêm sự kiện đơn;
-  - tạo hoàn tiền `pending` (`origin = cancellation`) khi số hoàn > 0;
-  - xếp email.
+- [x] Migration: `order` gains `cancel_cause` (enum `changed_mind`, `remainder_overdue`, `supply_failed`, `delivery_failed`, `other`) and `cancel_note`. Check: both columns are present if and only if the order was `cancelled` after receiving money. Old orders satisfy the check.
+- [x] A function in the order module cancelling orders that have received money, reusing `lockForTransition`, running in `audited()` (`order.cancel_paid`):
+  - checks the allowed states per the spec, otherwise 409;
+  - checks the refund amount: within [0, refundable amount]; below the default requires `note`; `supply_failed` must refund in full;
+  - releases goods with `releaseStock`;
+  - sets `cancelled` + `cancel_reason = staff` + `cancel_cause`/`cancel_note`;
+  - adds an order event;
+  - creates a `pending` refund (`origin = cancellation`) when the refund amount > 0;
+  - queues the email.
 
-  Viết hàm sao cho ticket 03 chỉ cần thêm nhánh nhả hàng đặt trước.
-- [x] `POST /api/admin/orders/:code/cancel-paid` (`order.cancel_paid`), body `{ cause, refundAmount, note? }`. Schema shared cho request và lý do.
-- [x] Email "Đơn đã hủy": mã đơn, lý do theo cách nói với khách, số tiền sẽ hoàn (hoặc không hoàn), lời mời liên hệ. Nội dung tạm.
-- [x] `PublicOrder` (token và tài khoản) thêm lý do hủy theo cách nói với khách, `received`, và các khoản hoàn (số tiền, đang hoàn/đã hoàn, ngày). Không lộ ghi chú nội bộ, mã ngân hàng, người làm.
+  Write the function so that ticket 03 only needs to add the pre-order release branch.
+- [x] `POST /api/admin/orders/:code/cancel-paid` (`order.cancel_paid`), body `{ cause, refundAmount, note? }`. Shared schemas for the request and the cause.
+- [x] The "Đơn đã hủy" (order cancelled) email: order number, the reason as phrased for customers, the amount to be refunded (or no refund), an invitation to get in touch. Provisional content.
+- [x] `PublicOrder` (token and account) gains the cancellation reason as phrased for customers, `received`, and the refunds (amount, refunding/refunded, date). No internal notes, bank references or staff names exposed.
 - [x] Web:
-  - admin: nút "Hủy đơn" cho đơn đã nhận tiền khi có `order.cancel_paid`, mở hộp thoại (lý do, số đã nhận, ô số hoàn mặc định toàn bộ, ghi chú bắt buộc khi giảm, xác nhận);
-  - khách: `OrderView` hiện lý do hủy và khối "Hoàn tiền".
-- [x] Test qua HTTP:
-  - hủy được ở `not_prepared` và `preparing`; ở `handed_over`, `delivered`, `failed` thì 409; đơn chưa trả thì 409 (dùng endpoint cũ);
-  - tồn đang giữ giảm đúng;
-  - lượt mã giảm giá trống lại;
-  - số hoàn vượt thì 400; giảm mà thiếu ghi chú thì 400; số hoàn 0 thì không có hoàn tiền;
-  - sales hủy được, warehouse và accountant bị 403;
-  - hai yêu cầu song song thì đúng một thành công;
-  - email được xếp;
-  - trang khách không lộ trường nội bộ.
+  - admin: a "Hủy đơn" (cancel order) button for orders that have received money, with `order.cancel_paid`, opening a dialog (reason, amount received, a refund amount field defaulting to everything, a note required when lowered, confirmation);
+  - customers: `OrderView` shows the cancellation reason and a "Hoàn tiền" (refunds) block.
+- [x] HTTP tests:
+  - cancellable at `not_prepared` and `preparing`; at `handed_over`, `delivered`, `failed` 409; an unpaid order gives 409 (use the old endpoint);
+  - held stock drops correctly;
+  - the voucher redemption is freed;
+  - an excessive refund amount gives 400; lowering without a note gives 400; a refund amount of 0 creates no refund;
+  - sales can cancel, warehouse and accountant get 403;
+  - two concurrent requests give exactly one success;
+  - the email is queued;
+  - the customer page exposes no internal fields.
 
-Spec: mục "Hủy đơn đã nhận tiền", "Email", "Web".
+Spec: "Cancelling orders that have received money", "Email", "Web" sections.
 
-**Quyết định khi triển khai (2026-11-17):**
-- Migration `20261117000500_order_cancel_cause` thêm enum `order_cancel_cause`, các cột `cancel_cause`, `cancel_note`, và check `order_cancel_cause_check`:
-  - có lý do khi và chỉ khi đơn `cancelled` mà trạng thái thanh toán khác `unpaid`. Hủy không đổi trạng thái thanh toán (ADR 0014), nên "đã nhận tiền" chính là trạng thái thanh toán khác `unpaid`;
-  - có lý do thì `cancel_reason = staff`;
-  - có ghi chú thì phải có lý do.
-- `api/src/orders/cancel-paid-order.ts`, hàm `cancelPaidOrder`:
-  - khóa đơn `FOR UPDATE` rồi kiểm trạng thái. Sai trạng thái thì 409, nên hai yêu cầu song song chỉ một thành công;
-  - không dùng `lockForTransition`: hàm đó đòi đúng một trạng thái giao hàng và đã trả đủ, còn ở đây cần hai trạng thái giao hàng và cả `deposit_paid`;
-  - kiểm số hoàn bằng `invalidField` (400 gắn trường `refundAmount` hoặc `note`), giữ đúng mức lỗi của spec. `createRefund` vẫn tự kiểm lại dưới khóa;
-  - đơn đặt trước trả 409 ("Chưa hủy được đơn đặt trước") cho tới ticket 03.
-- Phần nhả hàng của `cancelInTransaction` được tách thành `releaseOrderReservations`, dùng chung cho cả hai đường hủy.
-- Sự kiện đơn `cancelled` có thêm `cause` và `refundAmount`. Audit `order.cancel_paid` ghi `before` (ba trạng thái) và `after` (lý do, ghi chú, số hoàn, `refundId`).
-- Email "Đơn hàng #… đã bị hủy":
-  - lý do theo cách nói với khách;
-  - số tiền sẽ hoàn, hoặc câu "không được hoàn tiền theo chính sách đã áp dụng cho đơn";
-  - link tra cứu;
-  - là bản nháp chờ chủ doanh nghiệp duyệt.
-- `PublicOrder` có thêm `cancelCause`, `received`, `refunds` (`PublicRefund`: số tiền, `refunding`/`refunded`, ngày tạo, ngày xong). Khoản thất bại không hiện cho khách.
-- `AdminOrder` có thêm `cancelNote`. `received` chuyển lên `PublicOrder`. `refunds` của admin thay cho bản của khách.
-- `ORDER_VIEW_INCLUDE` nạp thêm số tiền giao dịch và các khoản hoàn.
+**Implementation decisions (2026-11-17):**
+- Migration `20261117000500_order_cancel_cause` adds the enum `order_cancel_cause`, the columns `cancel_cause`, `cancel_note`, and the check `order_cancel_cause_check`:
+  - a cause is present if and only if the order is `cancelled` with a payment status other than `unpaid`. Cancelling does not change the payment status (ADR 0014), so "has received money" means a payment status other than `unpaid`;
+  - with a cause, `cancel_reason = staff`;
+  - a note requires a cause.
+- `api/src/orders/cancel-paid-order.ts`, function `cancelPaidOrder`:
+  - locks the order `FOR UPDATE` then checks the state. A wrong state gives 409, so of two concurrent requests only one succeeds;
+  - does not use `lockForTransition`: that function requires exactly one fulfillment status and full payment, while here two fulfillment statuses and `deposit_paid` are needed;
+  - checks the refund amount with `invalidField` (400 tied to the field `refundAmount` or `note`), keeping the spec's error level. `createRefund` still rechecks under the lock;
+  - pre-orders return 409 ("Chưa hủy được đơn đặt trước", pre-orders cannot be cancelled yet) until ticket 03.
+- The release part of `cancelInTransaction` was extracted into `releaseOrderReservations`, shared by both cancellation paths.
+- The order event `cancelled` also carries `cause` and `refundAmount`. The `order.cancel_paid` audit records `before` (the three statuses) and `after` (cause, note, refund amount, `refundId`).
+- The "Đơn hàng #… đã bị hủy" (order #… cancelled) email:
+  - the reason as phrased for customers;
+  - the amount to be refunded, or the sentence "không được hoàn tiền theo chính sách đã áp dụng cho đơn" (no refund under the policy applied to the order);
+  - the lookup link;
+  - a draft awaiting the business owner's approval.
+- `PublicOrder` gains `cancelCause`, `received`, `refunds` (`PublicRefund`: amount, `refunding`/`refunded`, created date, completed date). Failed refunds are not shown to customers.
+- `AdminOrder` gains `cancelNote`. `received` moved up to `PublicOrder`. The admin `refunds` replaces the customer one.
+- `ORDER_VIEW_INCLUDE` also loads transaction amounts and refunds.
 - Web:
-  - `AdminCancelPaidForm` mở bằng nút "Hủy đơn" ở đầu trang chi tiết, chỉ với đơn hàng sẵn ở `not_prepared`/`preparing` và người có `order.cancel_paid`. Chọn "Không nhập được hàng" thì ô số hoàn bị khóa ở mức đủ;
-  - khối Trạng thái hiện lý do và ghi chú hủy; lịch sử thao tác hiện lý do và số hoàn;
-  - `OrderView` của khách có câu lý do hủy và khối "Hoàn tiền" (`order-refunds`).
-- Test `api/test/order-cancel-paid.test.ts` (9 test).
-- Chưa chạy thử giao diện trên trình duyệt; E2E ở ticket 07.
+  - `AdminCancelPaidForm` opens from the "Hủy đơn" button at the top of the detail page, only for in-stock orders at `not_prepared`/`preparing` and users with `order.cancel_paid`. Choosing "Không nhập được hàng" (supply failed) locks the refund amount field at the full amount;
+  - the Status block shows the cancellation cause and note; the action history shows the cause and refund amount;
+  - the customer's `OrderView` has a cancellation reason sentence and a "Hoàn tiền" block (`order-refunds`).
+- Test `api/test/order-cancel-paid.test.ts` (9 tests).
+- The UI has not been tried in a browser; E2E is in ticket 07.

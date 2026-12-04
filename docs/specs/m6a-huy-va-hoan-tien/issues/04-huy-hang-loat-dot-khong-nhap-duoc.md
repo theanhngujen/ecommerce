@@ -1,54 +1,54 @@
-# 04: Hủy hàng loạt khi đợt đặt trước không nhập được hàng
+# 04: Bulk cancellation when a pre-order campaign cannot get its goods
 
 **What to build:**
-- Khi nhà cung cấp báo không có hàng, nhân viên bán hàng bấm một lần ở chi tiết đợt để:
-  - đóng đợt;
-  - hủy mọi đơn đã cọc chưa có hàng về, mỗi đơn có hoàn tiền đủ;
-  - gửi email cho từng khách.
+- When the supplier says the goods will not come, sales staff click once on the campaign detail to:
+  - close the campaign;
+  - cancel every deposit-paid order whose goods have not arrived, each with a full refund;
+  - email each customer.
 
 **Blocked by:** 03
 
 **Status:** resolved
 
-- [x] `POST /api/admin/preorder-campaigns/:id/cancel-unsupplied`, cần cả `order.cancel_paid` và `preorder.manage`, body `{ note }` bắt buộc. Trong một transaction:
-  - đóng đợt nếu đang mở;
-  - hủy các đơn `processing` + `deposit_paid` có `arrived_at` trống, với `supply_failed` và hoàn đủ, qua cùng hàm hủy của ticket 02/03;
-  - phần đã giữ một phần thành hàng sẵn, không chia lại cho đơn nào trong đợt;
-  - trả danh sách mã đơn đã hủy.
+- [x] `POST /api/admin/preorder-campaigns/:id/cancel-unsupplied`, needing both `order.cancel_paid` and `preorder.manage`, body `{ note }` required. In one transaction:
+  - close the campaign if it is open;
+  - cancel the orders that are `processing` + `deposit_paid` with an empty `arrived_at`, with `supply_failed` and a full refund, through the same cancel function as tickets 02/03;
+  - partly held goods become in-stock goods, not redistributed to any order in the campaign;
+  - return the list of cancelled order numbers.
 
-  Audit: một dòng `preorder_campaign.cancel_unsupplied` cho thao tác, cộng một dòng cho mỗi đơn.
-- [x] Endpoint xem trước (hoặc trả kèm chi tiết đợt): số đơn sẽ bị hủy và tổng tiền sẽ hoàn, cho hộp xác nhận.
-- [x] Web admin: nút "Hủy các đơn chờ hàng (không nhập được)" ở chi tiết đợt, hộp xác nhận ghi số đơn và tổng tiền, ô ghi chú bắt buộc.
-- [x] Test qua HTTP:
-  - chỉ đơn đã cọc chưa về bị hủy; đơn đã về, đơn đã trả đủ và đơn chờ cọc không đổi (đơn chờ cọc vẫn tự hết hạn như M4);
-  - mỗi đơn có hoàn tiền đủ và email;
-  - đợt bị đóng;
-  - phần giữ một phần thành hàng sẵn;
-  - thiếu một trong hai quyền thì 403;
-  - gọi lần hai không hủy thêm gì.
+  Audit: one `preorder_campaign.cancel_unsupplied` entry for the action, plus one entry per order.
+- [x] A preview endpoint (or returned with campaign detail): the number of orders to be cancelled and the total to be refunded, for the confirmation dialog.
+- [x] Admin web: a "Hủy các đơn chờ hàng (không nhập được)" (cancel waiting orders, supply failed) button on campaign detail, a confirmation dialog stating the number of orders and the total, a required note field.
+- [x] HTTP tests:
+  - only deposit-paid orders not yet arrived are cancelled; arrived orders, fully paid orders and orders awaiting deposit are unchanged (orders awaiting deposit still expire by themselves as in M4);
+  - each order has a full refund and an email;
+  - the campaign is closed;
+  - partly held goods become in-stock goods;
+  - missing either permission gives 403;
+  - a second call cancels nothing more.
 
-Spec: mục "Hủy hàng loạt khi đợt không nhập được hàng".
+Spec: "Bulk cancellation when a campaign cannot get its goods" section.
 
-**Quyết định khi triển khai (2026-11-17):**
+**Implementation decisions (2026-11-17):**
 - `api/src/preorders/unsupplied.ts`:
-  - `previewUnsupplied` liệt kê đơn chờ hàng (`DEPOSITED_PREORDER` của đợt, `arrived_at` trống), theo thứ tự cọc, kèm số còn hoàn được của từng đơn. Không ghi gì;
-  - `cancelUnsupplied` chạy trong một transaction:
-    1. khóa đợt `FOR UPDATE`;
-    2. đóng đợt nếu còn mở. Đóng trước, để không khách nào đặt thêm vào đợt trong lúc các đơn đang bị hủy;
-    3. với từng đơn: khóa đơn, đọc số còn hoàn được, rồi gọi `cancelPaidOrder` với `supply_failed`, hoàn đủ, ghi chú của thao tác.
-- `cancelPaidOrder` có thêm tùy chọn `{ reallocate: false }`:
-  - với tùy chọn này, phần hàng đã giữ của đơn về một phần thành hàng sẵn, thay vì chuyền cho các đơn cùng đợt sắp bị hủy;
-  - hủy từng đơn lẻ vẫn chia lại như ticket 03.
-- Audit: mỗi đơn có một dòng `order.cancel_paid` (từ `cancelPaidOrder`); thao tác có thêm một dòng `preorder.campaign.cancel_unsupplied` (đợt đã đóng chưa, ghi chú, mã các đơn đã hủy).
-- Endpoint:
-  - `GET /api/admin/preorder-campaigns/:id/cancel-unsupplied`: xem trước. Cần quyền xem đợt như các route khác của đợt (`order.view` hoặc `preorder.manage`);
-  - `POST /api/admin/preorder-campaigns/:id/cancel-unsupplied`: body `{ note }` bắt buộc; trả `{ cancelledOrderCodes, campaign }`. `requirePermission` nhận nhiều quyền theo kiểu "có một là đủ", nên route xếp hai middleware nối nhau để đòi cả `order.cancel_paid` lẫn `preorder.manage`.
-- Đơn đã cọc chưa về thì không có link phần còn lại (link chỉ tạo khi hàng đã về), nên thao tác hàng loạt không cần hủy link.
+  - `previewUnsupplied` lists the waiting orders (`DEPOSITED_PREORDER` of the campaign, `arrived_at` empty), in deposit order, with each order's refundable amount. Writes nothing;
+  - `cancelUnsupplied` runs in one transaction:
+    1. lock the campaign `FOR UPDATE`;
+    2. close the campaign if still open. It closes first, so no customer can pre-order into the campaign while its orders are being cancelled;
+    3. for each order: lock the order, read the refundable amount, then call `cancelPaidOrder` with `supply_failed`, a full refund and the action's note.
+- `cancelPaidOrder` gains the option `{ reallocate: false }`:
+  - with this option, goods held for a partly arrived order become in-stock goods, instead of passing to orders of the same campaign that are about to be cancelled;
+  - cancelling a single order still redistributes as in ticket 03.
+- Audit: each order has one `order.cancel_paid` entry (from `cancelPaidOrder`); the action adds one `preorder.campaign.cancel_unsupplied` entry (whether the campaign was closed, the note, the cancelled order numbers).
+- Endpoints:
+  - `GET /api/admin/preorder-campaigns/:id/cancel-unsupplied`: preview. Needs the campaign view permission like the other campaign routes (`order.view` or `preorder.manage`);
+  - `POST /api/admin/preorder-campaigns/:id/cancel-unsupplied`: body `{ note }` required; returns `{ cancelledOrderCodes, campaign }`. `requirePermission` takes several permissions as "any one is enough", so the route chains two middlewares to require both `order.cancel_paid` and `preorder.manage`.
+- Deposit-paid orders not yet arrived have no remaining balance link (the link is only created once the goods have arrived), so the bulk action need not cancel links.
 - Web:
-  - trang chi tiết đợt có nút "Hủy các đơn chờ hàng (không nhập được)", chỉ hiện khi có cả hai quyền;
-  - bấm nút thì nạp bản xem trước: danh sách đơn, số hoàn từng đơn, tổng; có ô ghi chú bắt buộc và hộp `confirm` trước khi gửi.
-- Nhãn audit cho `order.cancel_paid` (thiếu từ ticket 02) và `preorder.campaign.cancel_unsupplied`.
-- Tên action audit là `preorder.campaign.cancel_unsupplied`, theo quy ước có sẵn `preorder.campaign.close`, không phải `preorder_campaign.…` như ticket ghi.
-- Đơn đã trả đủ không có test riêng. Đơn chỉ trả được phần còn lại sau khi hàng đã về đủ, nên luôn có `arrived_at` và đã bị loại cùng nhóm với đơn đã về (có test).
-- Test `api/test/preorder-unsupplied.test.ts` (3 test). Không test được trường hợp "chỉ có một trong hai quyền", vì không role có sẵn nào chỉ có `order.cancel_paid` mà thiếu `preorder.manage` hay ngược lại (sales có cả hai). Test chỉ kiểm warehouse và accountant bị 403.
-- Chưa chạy thử giao diện trên trình duyệt; E2E ở ticket 07.
+  - the campaign detail page has the "Hủy các đơn chờ hàng (không nhập được)" button, shown only with both permissions;
+  - clicking it loads the preview: the list of orders, each refund amount, the total; with a required note field and a `confirm` dialog before sending.
+- Audit labels for `order.cancel_paid` (missing since ticket 02) and `preorder.campaign.cancel_unsupplied`.
+- The audit action is named `preorder.campaign.cancel_unsupplied`, following the existing convention `preorder.campaign.close`, not `preorder_campaign.…` as the ticket says.
+- Fully paid orders have no separate test. An order can only pay the remaining balance after its goods have fully arrived, so it always has `arrived_at` and is excluded together with arrived orders (tested).
+- Test `api/test/preorder-unsupplied.test.ts` (3 tests). The case "only one of the two permissions" cannot be tested, since no existing role has `order.cancel_paid` without `preorder.manage` or the reverse (sales have both). The test only checks that warehouse and accountant get 403.
+- The UI has not been tried in a browser; E2E is in ticket 07.
