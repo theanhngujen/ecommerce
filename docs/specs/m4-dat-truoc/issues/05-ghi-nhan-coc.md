@@ -1,40 +1,40 @@
-# 05: Ghi nhận cọc
+# 05: Recording the deposit
 
 **What to build:**
-- Khách trả cọc thành công thì đơn đặt trước thành đã cọc (`deposit_paid`) và đang xử lý, khách nhận email xác nhận. Tiền cọc lệch hoặc về muộn thì vào danh sách cần đối soát, và kế toán khôi phục được đơn nếu đợt còn suất. Đơn đã cọc không hủy được.
+- When the customer pays the deposit successfully, the pre-order becomes deposit paid (`deposit_paid`) and processing, and the customer gets a confirmation email. A mismatched or late deposit lands on the Needs reconciliation list, and the accountant can restore the order if the campaign still has allocations. Deposit-paid orders cannot be cancelled.
 
 **Blocked by:** 04
 
 **Status:** resolved
 
-- [x] Trạng thái thanh toán thêm `deposit_paid`. Cạnh của đơn `preorder`: `unpaid` → `deposit_paid` → `paid`; đơn `standard` không đi qua `deposit_paid`
-- [x] Hàm ghi nhận thanh toán: đơn `preorder` đang `pending_payment` và giao dịch `deposit` đúng bằng tiền cọc → `deposit_paid` + `processing`, ghi `deposit_paid_at`, bỏ `reserved_until`, xếp email "đã nhận cọc" (tiền cọc, phần còn lại, thời gian giao dự kiến, link tra cứu). Trường hợp khác vào đối soát với lý do sẵn có. Vẫn chạy nhiều lần cho một kết quả
-- [x] Job hết hạn không hủy đơn đã cọc (truy vấn cổng trước như M3)
-- [x] Khôi phục từ đối soát với đơn `preorder` đã hủy: tiền đúng bằng tiền cọc và đợt còn đủ suất (không cần đợt đang mở) → `deposit_paid`, `deposit_paid_at` = lúc khôi phục; không đủ suất thì 409
-- [x] Hủy đơn `deposit_paid` (khách qua token, tài khoản, nhân viên) đều 409
-- [x] Trang đơn của khách và admin hiện "Đã cọc" khác "Đã trả đủ", cùng phần còn lại
-- [x] Test qua HTTP: IPN đúng tiền → `deposit_paid`, email một lần, IPN lặp chỉ ghi một lần; lệch tiền → đối soát, đơn vẫn chờ cọc; cọc về sau khi hủy → đối soát; khôi phục được và hết suất thì 409; hủy đơn đã cọc 409; đơn đã cọc chưa soạn hàng được (giao hàng cần `paid`)
+- [x] Payment status gains `deposit_paid`. Edges of a `preorder` order: `unpaid` → `deposit_paid` → `paid`; `standard` orders never pass through `deposit_paid`
+- [x] The payment recording function: a `preorder` order at `pending_payment` with a `deposit` transaction exactly equal to the deposit → `deposit_paid` + `processing`, records `deposit_paid_at`, clears `reserved_until`, queues the "deposit received" email (deposit, remaining balance, expected delivery time, lookup link). Other cases go to reconciliation with the existing reasons. Still idempotent
+- [x] The expiry job does not cancel deposit-paid orders (querying the gateway first as in M3)
+- [x] Restoring a cancelled `preorder` order from reconciliation: the amount exactly equals the deposit and the campaign still has enough allocations (the campaign need not be open) → `deposit_paid`, `deposit_paid_at` = restore time; not enough allocations gives 409
+- [x] Cancelling a `deposit_paid` order (customer by token, account, staff) all give 409
+- [x] The customer and admin order pages show "Đã cọc" (deposit paid) as distinct from "Đã trả đủ" (paid in full), with the remaining balance
+- [x] HTTP tests: an IPN with the right amount → `deposit_paid`, the email once, a repeated IPN records once; a mismatched amount → reconciliation, the order still awaits deposit; a deposit after cancellation → reconciliation; restore works and with no allocations left gives 409; cancelling a deposit-paid order 409; a deposit-paid order cannot be packed (fulfillment needs `paid`)
 
-Spec: mục "Mô hình đơn", "Thanh toán".
+Spec: "The order model", "Payments" sections.
 
-**Quyết định khi triển khai (2026-11-16):**
-- Hai migration:
-  - `20261116000100_payment_status_deposit_paid`: chỉ `ALTER TYPE … ADD VALUE 'deposit_paid' BEFORE 'paid'`, vì giá trị enum mới chưa dùng được trong cùng transaction;
-  - `20261116000200_order_deposit_paid_at`: cột `deposit_paid_at`, index thường (Prisma không biểu diễn được index có `WHERE`), và check `order_deposit_paid_check`. Theo check này, đơn hàng sẵn không bao giờ `deposit_paid` và không có lúc cọc; đơn đặt trước có lúc cọc khi và chỉ khi đang `deposit_paid` hoặc `paid`.
-  Đã đối chiếu với schema trên Postgres tạm: không lệch.
-- `recordPayment`: mỗi loại đơn được tất toán bằng tổng các khoản **đúng mục đích**: đơn hàng sẵn bằng `full` = tổng phải trả, đơn đặt trước bằng `deposit` = tiền cọc.
-  - Khi đủ cọc: đơn thành `processing` + `deposit_paid`, `deposit_paid_at = now()` (giờ server, không lấy giờ của cổng, để thứ tự chia hàng ở ticket 06 ổn định), bỏ `reserved_until`, đóng các mục lệch tiền cũ (`settled_by_payment`), ghi sự kiện `deposit_paid`, xếp email "Đã nhận tiền cọc đơn đặt trước #…" (bản nháp chờ chủ doanh nghiệp duyệt).
-  - Lý do đối soát: khoản về khi `paymentStatus` khác `unpaid` (đã cọc hay đã trả đủ) là `extra_payment`, cho tới khi ticket 07 thêm luồng trả phần còn lại.
-  - Kết quả có thêm `deposit_paid`; IPN trả `00` như `paid`.
-- Khoản về qua link không tìm thấy (mã lạ) vẫn được coi là `full`, như ticket 01. Với đơn đặt trước, khoản đó rơi vào `amount_mismatch`. Với VNPAY thật thì không xảy ra, vì mã link chính là `vnp_TxnRef` của IPN.
-- `restoreOrder` với đơn đặt trước đã hủy:
-  - so tổng khoản `deposit` với tiền cọc;
-  - lấy lại suất: khóa dòng suất `FOR UPDATE`, số đã dùng cộng số lượng của đơn không được vượt suất, không cần đợt đang mở;
-  - không giữ hàng;
-  - đơn thành `deposit_paid` với `deposit_paid_at` = lúc khôi phục, để không chen lên trước những người cọc trong lúc đơn đã hủy;
-  - gửi email đã nhận cọc.
-  Hết suất thì 409. Đơn hàng sẵn giờ cũng chỉ cộng khoản `full` khi so tổng (giao dịch cũ đều là `full`).
-- Hủy đơn đã cọc: `cancelInTransaction` vốn đã trả `not_pending` cho đơn `processing`, nên chỉ đổi thông báo 409 thành "Đơn đã thanh toán hoặc đã cọc, không hủy được". Job hết hạn bỏ qua đơn đã cọc vì lý do tương tự.
-- Soạn hàng vẫn cần `paid` (`lockForTransition` của M3), nên đơn đã cọc nhận 409.
-- `OrderPreorder` có thêm `depositPaidAt`. Nhãn thanh toán `deposit_paid` là "Đã cọc", nhãn sự kiện là "Đã nhận tiền cọc". Trang chi tiết đơn ở admin có hai dòng tiền cọc (kèm lúc cọc) và phần còn lại. Trang đơn của khách đã có từ ticket 04.
-- Test: `api/test/preorder-deposit.test.ts` (10 test). Test IPN đổi mã link cọc sang dạng `vnp_TxnRef` bằng `prisma` để dựng trạng thái như cổng thật trả; các test còn lại đi qua `refresh=1`. Toàn bộ bộ test API (45 file, 499 test) qua trên máy; một lần `reconciliation.test.ts` lỗi ở bước `CREATE DATABASE … TEMPLATE` của Docker Desktop, chạy lại thì qua.
+**Implementation decisions (2026-11-16):**
+- Two migrations:
+  - `20261116000100_payment_status_deposit_paid`: only `ALTER TYPE … ADD VALUE 'deposit_paid' BEFORE 'paid'`, since a new enum value cannot be used in the same transaction;
+  - `20261116000200_order_deposit_paid_at`: the column `deposit_paid_at`, a plain index (Prisma cannot represent an index with `WHERE`), and the check `order_deposit_paid_check`. Under this check, in-stock orders are never `deposit_paid` and have no deposit time; pre-orders have a deposit time if and only if they are `deposit_paid` or `paid`.
+  Compared against the schema on a temporary Postgres: no drift.
+- `recordPayment`: each order kind is settled by the total of payments **with the right purpose**: in-stock orders by `full` = total, pre-orders by `deposit` = deposit.
+  - When the deposit is complete: the order becomes `processing` + `deposit_paid`, `deposit_paid_at = now()` (server time, not the gateway's, so ticket 06's allocation order is stable), clears `reserved_until`, closes old mismatch items (`settled_by_payment`), records the `deposit_paid` event, queues the "Đã nhận tiền cọc đơn đặt trước #…" (deposit received for pre-order #…) email (a draft awaiting the business owner's approval).
+  - Reconciliation reason: a payment arriving when `paymentStatus` is not `unpaid` (deposit paid or paid in full) is `extra_payment`, until ticket 07 adds the remaining balance flow.
+  - The result gains `deposit_paid`; the IPN returns `00` as for `paid`.
+- A payment through an unknown link (unknown id) still counts as `full`, as in ticket 01. For a pre-order, such a payment falls into `amount_mismatch`. This cannot happen with real VNPAY, since the link id is exactly the IPN's `vnp_TxnRef`.
+- `restoreOrder` for a cancelled pre-order:
+  - compares the total of `deposit` payments with the deposit;
+  - takes the allocation back: locks the allocation row `FOR UPDATE`, allocations used plus the order's quantity must not exceed the allocation, the campaign need not be open;
+  - holds no goods;
+  - the order becomes `deposit_paid` with `deposit_paid_at` = restore time, so it does not jump ahead of people who paid deposits while the order was cancelled;
+  - sends the deposit received email.
+  No allocations left gives 409. In-stock orders now also only add `full` payments when comparing totals (old transactions are all `full`).
+- Cancelling deposit-paid orders: `cancelInTransaction` already returned `not_pending` for `processing` orders, so only the 409 message changed to "Đơn đã thanh toán hoặc đã cọc, không hủy được" (the order is paid or deposit paid and cannot be cancelled). The expiry job skips deposit-paid orders for the same reason.
+- Packing still needs `paid` (M3's `lockForTransition`), so deposit-paid orders get 409.
+- `OrderPreorder` gains `depositPaidAt`. The payment label for `deposit_paid` is "Đã cọc", the event label "Đã nhận tiền cọc" (deposit received). The admin order detail page has two money lines, deposit (with its time) and remaining balance. The customer order page already had them since ticket 04.
+- Tests: `api/test/preorder-deposit.test.ts` (10 tests). The IPN test changes the deposit link id to the `vnp_TxnRef` form with `prisma` to build the state the real gateway returns; the other tests go through `refresh=1`. The whole API suite (45 files, 499 tests) passes locally; once `reconciliation.test.ts` failed at Docker Desktop's `CREATE DATABASE … TEMPLATE` step, and passed on rerun.

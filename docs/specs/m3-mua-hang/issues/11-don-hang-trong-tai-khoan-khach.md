@@ -1,40 +1,40 @@
-# 11: Đơn hàng trong tài khoản khách
+# 11: Orders in the customer account
 
 **What to build:**
-- Khách đã đăng nhập thấy lịch sử mua và chi tiết từng đơn trong trang tài khoản.
-- Đơn vãng lai cùng email tự gắn vào tài khoản sau khi khách xác minh email.
-- Form đặt mua tự điền địa chỉ khách đã dùng lần trước.
+- Signed-in customers see their purchase history and each order's detail on the account page.
+- Guest orders with the same email attach to the account by themselves after the customer verifies their email.
+- The checkout form prefills the address the customer used last time.
 
-**Blocked by:** 03 (Đặt mua và giữ hàng)
+**Blocked by:** 03 (Checkout and reservation)
 
 **Status:** resolved
 
-- [x] Khách đã đăng nhập đặt mua thì đơn gắn `customer_id`, và địa chỉ lần trước trên khách hàng được ghi đè (chỉ một bản, chỉ khi đặt mua thành công)
-- [x] Xác minh email thành công thì các đơn chưa có `customer_id` và cùng email (so chữ thường) được gắn vào khách đó, trong cùng transaction. Email chưa xác minh thì không gắn
-- [x] `GET /api/account/orders` (có phân trang) và `GET /api/account/orders/:code`. Đơn của người khác trả 404
-- [x] API trả địa chỉ lần trước cho trang đặt mua, và trang đặt mua tự điền khi có
-- [x] Web: mục "Đơn hàng của tôi" trong trang tài khoản; trang chi tiết dùng lại `OrderView`. Nếu ticket 06 đã xong thì gắn nút hủy gọi `POST /api/account/orders/:code/cancel` (06 chưa merge lúc xong ticket này: xem quyết định bên dưới)
-- [x] Có test qua HTTP:
-  - đơn của khách đăng nhập hiện trong lịch sử;
-  - đơn vãng lai chỉ gắn vào tài khoản sau khi xác minh email;
-  - không thấy đơn của người khác;
-  - địa chỉ lần trước được trả về, và được cập nhật sau đơn mới
+- [x] A signed-in customer's checkout attaches `customer_id` to the order, and the last address on the customer is overwritten (only one copy, only when the checkout succeeds)
+- [x] A successful email verification attaches orders without a `customer_id` and with the same email (compared in lowercase) to that customer, in the same transaction. An unverified email attaches nothing
+- [x] `GET /api/account/orders` (paged) and `GET /api/account/orders/:code`. Someone else's order returns 404
+- [x] An API returns the last address for the checkout page, and the checkout page prefills it when present
+- [x] Web: a "Đơn hàng của tôi" (my orders) section on the account page; the detail page reuses `OrderView`. If ticket 06 is done, attach the cancel button calling `POST /api/account/orders/:code/cancel` (06 was not merged when this ticket finished: see the decisions below)
+- [x] HTTP tests:
+  - a signed-in customer's order shows in the history;
+  - guest orders attach to the account only after email verification;
+  - someone else's orders are not visible;
+  - the last address is returned, and is updated after a new order
 
-**Quyết định khi triển khai (2026-11-02):**
-- Migration `20261102001100_customer_last_address`: cột `customer.last_shipping_address` JSONB (Prisma `Customer.lastShippingAddress`), dạng `ShippingAddress` (`recipientName`, `phone`, `email`, `provinceCode`, `wardCode`, `streetAddress`; không lưu tên tỉnh/phường vì suy được từ mã). `POST /api/checkout` ghi đè cột này trong cùng transaction đặt mua khi khách đã đăng nhập, nên đặt hỏng (409, 429, cổng lỗi…) thì địa chỉ cũ giữ nguyên.
-- `GET /api/account/shipping-address` (trong `accountRoutes`) trả `LastShippingAddress` `{ address: ShippingAddress | null }` (`shared/src/checkout.ts`), `Cache-Control: no-store`. JSON lưu không hợp lệ thì coi như `null`.
-- Router mới `accountOrderRoutes({ prisma, storage })` ở `api/src/routes/account-orders.ts`, gắn `api.use('/account/orders', requireAuth(secret, 'customer'), …)` trong `app.ts` (trước `/account`):
-  - `GET /api/account/orders`: query `AccountOrderQuery` (`page`, `pageSize` mặc định 20, tối đa 100), trả `AccountOrderPage` = `pageOf(AccountOrderSummary)` (`code`, `status`, `paymentStatus`, `fulfillmentStatus`, `createdAt`, `total`, `itemCount` = tổng số lượng), mới nhất trước (theo `code` giảm dần).
-  - `GET /api/account/orders/:code`: `PublicOrder` qua `findCustomerOrder(db, code, customerId)` (`api/src/orders/orders.ts`); mã lạ hay đơn của người khác đều 404 "Không tìm thấy đơn hàng".
-  - Cả hai `Cache-Control: no-store`.
-  - Ticket 06 cũng tạo `api/src/routes/account-orders.ts` (route hủy): khi merge, gộp cả ba route vào một router; route hủy có thể dùng lại `findCustomerOrder`.
-- Gắn đơn vãng lai: `verifyEmail` (`api/src/customers/email-verification.ts`), trong transaction dùng token, `order.updateMany({ customerId: null, email: customer.email })`. Email trên đơn và trên khách đều đã lưu chữ thường. Chỉ gắn lúc xác minh: đơn vãng lai đặt bằng email đó sau khi đã xác minh thì không tự gắn (cần đăng nhập khi đặt). Không ghi sự kiện đơn cho việc gắn, vì không đổi trạng thái đơn.
+**Implementation decisions (2026-11-02):**
+- Migration `20261102001100_customer_last_address`: column `customer.last_shipping_address` JSONB (Prisma `Customer.lastShippingAddress`), shaped as `ShippingAddress` (`recipientName`, `phone`, `email`, `provinceCode`, `wardCode`, `streetAddress`; province/ward names are not stored since they derive from the codes). `POST /api/checkout` overwrites this column in the checkout transaction when the customer is signed in, so a failed checkout (409, 429, gateway error…) keeps the old address.
+- `GET /api/account/shipping-address` (in `accountRoutes`) returns `LastShippingAddress` `{ address: ShippingAddress | null }` (`shared/src/checkout.ts`), `Cache-Control: no-store`. Invalid stored JSON counts as `null`.
+- New router `accountOrderRoutes({ prisma, storage })` in `api/src/routes/account-orders.ts`, mounted with `api.use('/account/orders', requireAuth(secret, 'customer'), …)` in `app.ts` (before `/account`):
+  - `GET /api/account/orders`: query `AccountOrderQuery` (`page`, `pageSize` default 20, at most 100), returns `AccountOrderPage` = `pageOf(AccountOrderSummary)` (`code`, `status`, `paymentStatus`, `fulfillmentStatus`, `createdAt`, `total`, `itemCount` = total quantity), newest first (by `code` descending).
+  - `GET /api/account/orders/:code`: `PublicOrder` through `findCustomerOrder(db, code, customerId)` (`api/src/orders/orders.ts`); an unknown code or someone else's order are both 404 "Không tìm thấy đơn hàng" (order not found).
+  - Both `Cache-Control: no-store`.
+  - Ticket 06 also creates `api/src/routes/account-orders.ts` (the cancel route): when merging, combine all three routes in one router; the cancel route can reuse `findCustomerOrder`.
+- Attaching guest orders: `verifyEmail` (`api/src/customers/email-verification.ts`), in the transaction that uses the token, `order.updateMany({ customerId: null, email: customer.email })`. Emails on orders and customers are both stored lowercase. Attaching only happens at verification: a guest order placed with that email after verification does not attach by itself (sign in when ordering). No order event is recorded for attaching, since the order status does not change.
 - Web:
-  - `pages/tai-khoan.vue` chuyển thành `pages/tai-khoan/index.vue`; thêm component `AccountOrders` (mục "Đơn hàng của tôi", phân trang trước/sau, `data-testid` `account-order`, `account-orders-empty`).
-  - Trang chi tiết `/tai-khoan/don-hang/[code]`: nạp ở client qua `accountFetch`, chưa đăng nhập thì về `/dang-nhap`, dùng `OrderView`, `noindex`. Smoke thêm khung trang này.
-  - `OrderView` hiện khối "Xuất hóa đơn công ty" (`data-testid="order-invoice"`) khi `order.invoice` khác `null`; hiện ở cả trang đơn qua token.
-  - `/dat-mua`: khách đã đăng nhập thì gọi `/api/account/shipping-address` và điền sẵn, chỉ khi khách chưa gõ gì vào form; phường/xã điền sau `nextTick` vì watcher tỉnh/thành xóa phường/xã.
-- **Nút hủy (người merge gắn khi merge ticket 06):** `POST /api/account/orders/:code/cancel` gộp vào `accountOrderRoutes` (`api/src/routes/account-orders.ts`), dùng `findCustomerOrder`; bỏ `account-order-cancel.ts`. Trang `/tai-khoan/don-hang/[code].vue` dùng nút hủy có sẵn của `OrderView` (prop `cancellable`, sự kiện `cancel`, như trang đơn qua token) thay vì slot `actions`, gọi route qua `session.accountFetch`, rồi nạp lại đơn (cả khi lỗi, để thấy trạng thái mới).
-- `checkout-guards.test.ts`: test khách đã đăng nhập giờ kiểm đơn gắn tài khoản qua `GET /api/account/orders/:code` thay vì prisma.
-- Test: `api/test/account-orders.test.ts` (5 test). Chưa xem các trang mới bằng trình duyệt (ticket 14).
-- Cần chủ doanh nghiệp xác nhận: đơn vãng lai cùng email được gắn vào tài khoản ngay khi xác minh email, khách không được hỏi trước; đơn vãng lai đặt sau khi đã xác minh thì không tự gắn.
+  - `pages/tai-khoan.vue` became `pages/tai-khoan/index.vue`; added component `AccountOrders` (the "Đơn hàng của tôi" section, previous/next paging, `data-testid` `account-order`, `account-orders-empty`).
+  - Detail page `/tai-khoan/don-hang/[code]`: loads on the client through `accountFetch`, goes to `/dang-nhap` when not signed in, uses `OrderView`, `noindex`. Smoke adds this page's frame.
+  - `OrderView` shows a "Xuất hóa đơn công ty" (company invoice) block (`data-testid="order-invoice"`) when `order.invoice` is not `null`; also on the order page by token.
+  - `/dat-mua`: a signed-in customer calls `/api/account/shipping-address` and prefills, only when the customer has not typed anything into the form yet; the ward is filled after `nextTick` since the province watcher clears the ward.
+- **Cancel button (attached by the merger when merging ticket 06):** `POST /api/account/orders/:code/cancel` merged into `accountOrderRoutes` (`api/src/routes/account-orders.ts`), using `findCustomerOrder`; `account-order-cancel.ts` dropped. The `/tai-khoan/don-hang/[code].vue` page uses `OrderView`'s existing cancel button (prop `cancellable`, event `cancel`, like the order page by token) instead of the `actions` slot, calls the route through `session.accountFetch`, then reloads the order (even on error, to see the new status).
+- `checkout-guards.test.ts`: the signed-in customer test now checks the order is attached to the account through `GET /api/account/orders/:code` instead of prisma.
+- Tests: `api/test/account-orders.test.ts` (5 tests). The new pages have not been viewed in a browser (ticket 14).
+- Needs owner confirmation: guest orders with the same email are attached to the account as soon as the email is verified, without asking the customer first; guest orders placed after verification do not attach by themselves.

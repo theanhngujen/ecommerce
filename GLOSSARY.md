@@ -1,293 +1,367 @@
-# Bán lẻ thời trang nhập khẩu
+# Imported fashion retail
 
-Website bán lẻ của một doanh nghiệp nhập khẩu và trực tiếp bán giày dép, quần áo, đồng hồ, túi xách, nước hoa của các thương hiệu nổi tiếng cho khách tại Việt Nam.
+The retail website of a business that imports and sells shoes, clothing, watches, handbags and perfume from well-known brands directly to customers in Vietnam.
 
-## Danh mục hàng hóa
+Each entry gives the English name used in code and documents, then the Vietnamese name customers and staff see in the UI (`_Vietnamese_`), then names to avoid.
 
-**Nhóm hàng** (Product type):
-Một trong năm loại hàng cố định: giày dép, quần áo, đồng hồ, túi xách, nước hoa. Nhóm hàng quyết định bộ thuộc tính mà sản phẩm phải khai báo.
-_Avoid_: loại hàng, ngành hàng
+## Catalog
 
-**Danh mục** (Category):
-Một nút trong cây phân loại để khách duyệt hàng, luôn nằm trọn trong đúng một nhóm hàng. Gốc cây chính là các nhóm hàng.
-_Avoid_: nhóm hàng (khi nói về nút trong cây)
+**Product type**:
+One of five fixed kinds of goods: shoes, clothing, watches, handbags, perfume. The product type decides which attributes a product must declare.
+_Vietnamese_: Nhóm hàng
+_Avoid_: goods kind, industry
 
-**Bộ sưu tập** (Collection):
-Tập sản phẩm gom thủ công, có thể thuộc nhiều nhóm hàng (ví dụ "Hàng mới về"). Chưa có ở giai đoạn hiện tại.
+**Category**:
+A node in the browsing tree, always entirely inside exactly one product type. The roots of the tree are the product types.
+_Vietnamese_: Danh mục
+_Avoid_: product type (when talking about a tree node)
 
-**Thương hiệu** (Brand):
-Nhà sản xuất hoặc nhãn hàng của sản phẩm, không phải doanh nghiệp bán.
+**Collection**:
+A hand-picked set of products that may span several product types (for example "New arrivals"). Not built yet.
+_Vietnamese_: Bộ sưu tập
 
-**Schema thuộc tính** (Attribute schema):
-Danh sách định nghĩa thuộc tính của một nhóm hàng; mọi danh mục trong nhóm hàng dùng chung, không mở rộng riêng theo danh mục.
+**Brand**:
+The maker or label of a product, not the business that sells it.
+_Vietnamese_: Thương hiệu
 
-**Giới tính** (Gender):
-Thuộc tính cấp sản phẩm có ở mọi nhóm hàng, nhận một trong ba giá trị Nam, Nữ, Unisex. Sản phẩm Unisex thuộc về cả Nam lẫn Nữ khi khách duyệt hoặc lọc.
-_Avoid_: đối tượng, phái
+**Attribute schema**:
+The list of attribute definitions for one product type; every category in the product type shares it, with no per-category extensions.
+_Vietnamese_: Schema thuộc tính
 
-**Thuộc tính cấp sản phẩm** / **Thuộc tính cấp biến thể**:
-Thuộc tính có một giá trị chung cho cả sản phẩm (ví dụ chất liệu), hoặc thuộc tính phân biệt các biến thể với nhau (ví dụ màu, size, dung tích).
+**Gender**:
+A product-level attribute on every product type, taking one of three values: Men, Women, Unisex. A Unisex product belongs to both Men and Women when customers browse or filter.
+_Vietnamese_: Giới tính
+_Avoid_: audience, sex
 
-**Sản phẩm** (Product):
-Một mẫu hàng của một thương hiệu, có chung mô tả, ảnh và thông tin nguồn gốc; khách không mua trực tiếp sản phẩm mà mua một biến thể của nó.
-_Avoid_: mặt hàng, item
+**Product-level attribute** / **Variant-level attribute**:
+An attribute with one value for the whole product (for example material), or an attribute that tells variants apart (for example colour, size, volume).
+_Vietnamese_: Thuộc tính cấp sản phẩm / Thuộc tính cấp biến thể
 
-**Biến thể** (Variant):
-Lựa chọn cụ thể mà khách mua, xác định bởi tổ hợp thuộc tính cấp biến thể, ví dụ giày màu đen size 40 hoặc nước hoa 100 ml.
-_Avoid_: option, phiên bản
+**Product**:
+One model of one brand, with a shared description, images and origin information; customers never buy a product directly, they buy one of its variants.
+_Vietnamese_: Sản phẩm
+_Avoid_: item, article
 
-**Mã mẫu** (Model code):
-Mã do hãng đặt cho một mẫu, ở cấp sản phẩm, ví dụ `SRPD55K1`. Khách có thể tìm theo mã này.
-_Avoid_: mã hàng, mã sản phẩm
+**Variant**:
+The specific choice a customer buys, defined by a combination of variant-level attributes, for example black shoes in size 40 or 100 ml of perfume.
+_Vietnamese_: Biến thể
+_Avoid_: option, version
+
+**Model code**:
+The code the maker gives a model, at product level, for example `SRPD55K1`. Customers can search by it.
+_Vietnamese_: Mã mẫu
+_Avoid_: item code, product code
 
 **SKU**:
-Mã nội bộ do doanh nghiệp đặt cho một biến thể, duy nhất trong toàn hệ thống.
-_Avoid_: mã hàng, mã biến thể
-
-## Giá
-
-**Giá bán** (Price):
-Số tiền khách trả cho một biến thể, tính bằng VND và đã gồm VAT.
-
-**Giá hãng** (Compare-at price):
-Giá bán lẻ chính thức do thương hiệu công bố, hiển thị gạch ngang kèm nhãn "Giá hãng" cạnh giá bán; không bắt buộc và không thấp hơn giá bán. Không phải giá trước khuyến mại.
-_Avoid_: giá gốc, giá niêm yết, giá cũ, giá trước giảm
-
-**Giá vốn** (Cost):
-Số tiền doanh nghiệp bỏ ra để có hàng. Chưa dùng ở giai đoạn hiện tại.
-_Avoid_: giá gốc, giá nhập
-
-## Trạng thái hiển thị
-
-**Ẩn** (Hidden):
-Thương hiệu hoặc danh mục tạm không có trong menu và không có trang riêng; bỏ ẩn được bất cứ lúc nào. Ẩn không ảnh hưởng tới việc sản phẩm có hiện hay không.
-
-**Nháp** / **Đã xuất bản** / **Lưu trữ** (Draft / Published / Archived):
-Vòng đời của sản phẩm. Chỉ sản phẩm đã xuất bản mới hiện với khách; sản phẩm lưu trữ là hàng không còn kinh doanh nhưng giữ nguyên lịch sử. Lưu trữ là cách duy nhất để gỡ một sản phẩm đã xuất bản khỏi website.
-_Avoid_: xóa, ẩn (khi nói về sản phẩm)
-
-**Ngừng bán** (Discontinued):
-Biến thể không còn được bán, dù sản phẩm của nó vẫn đã xuất bản.
-_Avoid_: ngừng hoạt động, inactive, hết hàng
-
-## Kho
-
-**Tồn** (On hand):
-Số lượng thực có trong kho của một biến thể. Chỉ có một kho.
-_Avoid_: tồn kho của sản phẩm (tồn luôn ở cấp biến thể)
-
-**Còn hàng** / **Hết hàng** (In stock / Out of stock):
-Điều khách thấy về một biến thể: còn hàng khi tồn trừ số đang giữ hàng lớn hơn 0. Sản phẩm còn hàng khi có ít nhất một biến thể đang hiện với khách còn hàng. Khách không thấy số lượng.
-_Avoid_: ngừng bán (khi nói về hết hàng)
-
-**Giữ hàng** (Reservation):
-Số lượng của một biến thể đã thuộc về một đơn nhưng chưa rời kho. Giữ hàng không làm giảm tồn; hàng chỉ rời tồn khi bàn giao vận chuyển.
-_Avoid_: đặt giữ, khóa hàng, trừ kho (khi hàng chưa rời kho)
-
-**Xuất bán** (Sale issue):
-Loại biến động trong sổ xuất nhập khi hàng của một đơn rời kho lúc bàn giao vận chuyển.
-_Avoid_: trừ kho, xuất hàng
-
-**Sổ xuất nhập** (Stock ledger):
-Danh sách chỉ ghi thêm mọi lần tồn thay đổi: biến thể, số lượng tăng hoặc giảm, tồn sau thay đổi, loại biến động, người làm và thời điểm.
-_Avoid_: lịch sử kho, thẻ kho
-
-**Phiếu nhập** (Stock receipt):
-Một lần ghi hàng về kho, gồm nhiều dòng SKU và số lượng, kèm nhà cung cấp và ngày hàng về. Không sửa được sau khi ghi.
-_Avoid_: đơn nhập, phiếu nhập hàng (khi nói về đơn đặt hàng với nhà cung cấp)
-
-**Điều chỉnh** (Stock adjustment):
-Thay đổi tồn ngoài nhập kho và bán hàng, luôn kèm một lý do: kiểm kê, hàng hỏng, mất hàng hoặc khác.
-
-**Tồn đầu kỳ** (Opening stock):
-Số tồn ghi lần đầu cho một biến thể khi bắt đầu dùng hệ thống; chỉ ghi được khi biến thể chưa có dòng nào trong sổ xuất nhập.
-
-## Mua hàng
-
-**Giỏ hàng** (Cart):
-Danh sách biến thể và số lượng khách định mua, chỉ nằm ở trình duyệt của khách. Giỏ hàng không giữ hàng và không có giá chốt.
-_Avoid_: đơn nháp
-
-**Đặt mua** (Checkout):
-Lần khách xác nhận giỏ hàng cùng thông tin nhận hàng; hệ thống kiểm lại giá và tồn rồi tạo đơn hàng.
-_Avoid_: thanh toán (khi nói về bước tạo đơn)
-
-**Đơn hàng** (Order):
-Cam kết mua của khách, ghi lại các dòng đơn, địa chỉ nhận hàng, mã giảm giá đã dùng, phí giao, tổng tiền và phiên bản chính sách tại thời điểm đặt mua; sửa giá, mã giảm giá hay chính sách sau đó không làm đơn thay đổi.
-_Avoid_: đơn đặt hàng, giao dịch
-
-**Dòng đơn** (Order line):
-Một biến thể trong đơn hàng với số lượng và giá bán tại thời điểm đặt mua.
-
-**Khách vãng lai** (Guest):
-Khách đặt mua mà không đăng nhập; tra cứu đơn qua link gửi tới email đã nhập.
-
-**Phí giao** (Shipping fee):
-Số tiền giao hàng tính theo tỉnh/thành nhận hàng, ghi vào đơn lúc đặt mua.
-_Avoid_: phí ship, phí vận chuyển
-
-**Trạng thái đơn hàng** / **Trạng thái thanh toán** / **Trạng thái giao hàng**:
-Ba khía cạnh theo dõi độc lập của một đơn. Đã trả đủ không có nghĩa là đã giao; đã bàn giao không có nghĩa là đã giao tới khách.
-
-**Cổng thanh toán** (Payment gateway):
-Dịch vụ bên ngoài nhận tiền của khách cho đơn và báo lại cho hệ thống; hiện là VNPAY (ADR 0010). Local dùng cổng giả lập.
-_Avoid_: ví, ngân hàng (khi nói về cổng)
-
-**Cần đối soát** (Needs reconciliation):
-Đơn có khoản tiền về không khớp với đơn: lệch số tiền, hoặc về khi đơn đã hết hạn hay đã hủy. Hệ thống không tự xử lý; nhân viên quyết định giữ lại hàng hay hoàn tiền.
-_Avoid_: lỗi thanh toán, đơn treo
-
-**Hủy đơn** (Order cancellation):
-Quyết định kết thúc cả một đơn trước khi bàn giao vận chuyển, hoặc sau khi giao thất bại; hàng đang giữ được nhả. Đơn chưa thanh toán thì khách tự hủy, nhân viên hủy hoặc đơn hết thời hạn giữ hàng; đơn đã nhận tiền thì chỉ nhân viên hủy. Không hủy một phần đơn. Không phải hoàn tiền: đơn đã hủy không có nghĩa là khách đã nhận lại tiền.
-_Avoid_: hoàn đơn, xóa đơn
-
-**Hoàn tiền** (Refund):
-Một khoản tiền trả lại cho khách, gắn với một đơn, có số tiền, lý do, phương thức và trạng thái riêng cho tới khi có kết quả. Một đơn có thể có nhiều lần hoàn, mỗi lần có thể chỉ một phần; tổng đã hoàn không vượt số khách đã trả.
-_Avoid_: hoàn đơn, trả tiền (khi nói về hoàn)
-
-**Mất cọc** (Forfeited deposit):
-Phần tiền cọc không được hoàn khi hủy một đơn đặt trước đã cọc; nhân viên quyết định số tiền hoàn theo chính sách đặt trước, hệ thống không tự áp quy tắc.
-_Avoid_: phạt cọc, giữ cọc
-
-**Giao thất bại** (Failed delivery):
-Kiện hàng đã bàn giao nhưng không tới được tay khách. Sau đó đơn được giao lại, hoặc hàng được nhận hoàn về kho rồi đơn bị hủy.
-_Avoid_: hoàn hàng, bom hàng
-
-**Giao lại** (Redelivery):
-Một lần bàn giao vận chuyển mới, có mã vận đơn mới, cho đơn đã giao thất bại.
-
-**Nhận hàng hoàn về** (Return to stock):
-Lúc kho ghi nhận hàng thực nhận lại từ đơn vị vận chuyển, mỗi dòng được nhập lại tồn hoặc ghi hỏng/mất theo kết quả kiểm tra. Không tự hủy đơn hay hoàn tiền.
-_Avoid_: nhập kho (khi nói về hàng hoàn), hoàn hàng
-
-**Mã giảm giá** (Voucher):
-Mã khách tự gõ khi đặt mua hoặc đặt trước để được giảm vào tiền hàng, theo số tiền cố định hoặc theo tỷ lệ có mức giảm tối đa. Mỗi đơn dùng tối đa một mã; nhiều khách dùng chung một mã trong giới hạn lượt. Không giảm phí giao.
-_Avoid_: coupon, khuyến mại (khi nói về mã khách gõ)
-
-**Lượt dùng** (Redemption):
-Một đơn chưa hủy đã dùng một mã giảm giá. Lượt bị chiếm từ lúc tạo đơn và được trả lại khi đơn bị hủy, trước hay sau khi thanh toán; hoàn tiền một phần không trả lượt. Khách được nhận diện theo email hoặc số điện thoại.
-_Avoid_: lần sử dụng, lượt áp
-
-**Phiếu soạn hàng** (Packing slip):
-Trang in cho nhân viên kho lấy đúng SKU và số lượng của một đơn, kèm địa chỉ nhận.
-_Avoid_: phiếu xuất kho
-
-**Bàn giao vận chuyển** (Handover):
-Lúc nhân viên kho giao kiện hàng cho đơn vị vận chuyển và ghi mã vận đơn; hàng rời tồn tại thời điểm này.
-_Avoid_: xuất kho, gửi hàng
-
-**Mã vận đơn** (Tracking number):
-Mã của đơn vị vận chuyển cho một kiện hàng, nhân viên nhập tay.
-_Avoid_: mã đơn
-
-## Đặt trước
-
-**Đợt đặt trước** (Pre-order campaign):
-Một lần doanh nghiệp mở nhận đặt cọc cho một sản phẩm sau khi đã kiểm tra khả năng cung ứng: gồm các biến thể nhận đặt, mức cọc, thời gian giao dự kiến và điều kiện hủy/hoàn. Mỗi đơn đặt trước thuộc đúng một đợt.
-_Avoid_: lô, batch, hàng order
-
-**Đơn đặt trước** (Pre-order):
-Đơn hàng cho một biến thể chưa có trong kho, thuộc một đợt đặt trước; khách trả cọc trước, phần còn lại sau. Chỉ đặt được khi biến thể hết hàng và đang có đợt mở; không nằm trong giỏ hàng.
-_Avoid_: đơn order, đơn chờ hàng
-
-**Đang nhận đặt trước** (Available for pre-order):
-Điều khách thấy về một biến thể hết hàng nhưng thuộc một đợt đặt trước đang mở và còn suất. Hàng đang nhận đặt trước không tính là còn hàng.
-_Avoid_: còn hàng (khi nói về hàng đặt trước), sắp về
-
-**Suất** (Pre-order allocation):
-Số lượng tối đa của một biến thể mà một đợt đặt trước nhận đặt, theo khả năng cung ứng đã kiểm tra.
-_Avoid_: quota, hạn mức
-
-**Tiền cọc** (Deposit):
-Khoản khách trả trước cho đơn đặt trước, tính bằng tỷ lệ của đợt trên tiền hàng của đơn sau giảm giá. Đã cọc không có nghĩa là đã trả đủ.
-_Avoid_: tiền đặt trước, tạm ứng
-
-**Phần còn lại** (Remaining balance):
-Tổng phải trả của đơn đặt trước trừ tiền cọc, gồm cả phí giao. Khách được mời trả khi hàng của đơn đã về đủ và có một thời hạn để trả.
-_Avoid_: tiền thiếu, công nợ
-
-**Hàng đã về** (Arrived):
-Đơn đặt trước đã cọc mà mọi cái đã được giữ hàng từ hàng nhập về; hàng về được chia cho các đơn theo thứ tự cọc. Đơn mới được mời trả phần còn lại từ lúc này.
-_Avoid_: đã nhập, sẵn hàng
-
-## Hậu mãi
-
-**Yêu cầu hỗ trợ** (Support request):
-Một việc khách nhờ cửa hàng xử lý, gồm một chuỗi tin nhắn giữa khách và nhân viên, một người phụ trách và trạng thái xử lý. Mỗi yêu cầu thuộc một loại: hủy đơn, trả hàng, đổi hàng, bảo hành hoặc khác; mọi loại trừ khác luôn gắn với một đơn. Yêu cầu loại khác gắn với một đơn, một tài khoản khách, hoặc chỉ một tên và email liên hệ khi khách vãng lai được chatbot chuyển nhân viên. Khách, nhân viên tạo hộ hay chatbot đều tạo ra cùng một loại yêu cầu.
-_Avoid_: ticket, khiếu nại, phiếu hỗ trợ
-
-**Ghi chú nội bộ** (Internal note):
-Tin trong yêu cầu hỗ trợ chỉ nhân viên thấy.
-
-**Trả hàng** (Return):
-Khách gửi lại một phần hay toàn bộ hàng của đơn đã giao để được hoàn tiền. Hàng về kho được nhập lại tồn hoặc ghi hỏng theo kết quả kiểm tra; tiền đi qua hoàn tiền. Không phải hủy đơn.
-_Avoid_: hoàn hàng, đổi trả (khi chỉ nói về trả)
-
-**Đổi hàng** (Exchange):
-Khách gửi lại hàng đã giao để nhận một biến thể khác của cùng sản phẩm, cùng giá bán, không thu thêm tiền. Muốn đổi sang sản phẩm khác hay giá khác thì trả hàng rồi đặt mua mới.
-_Avoid_: đổi size (khi nói về khái niệm chung)
-
-**Hạn đổi trả** (Return window):
-Số ngày tính từ lúc giao mà khách được trả hay đổi hàng theo chính sách, khác nhau theo nhóm hàng. Quá hạn thì nhân viên được báo, không tự từ chối.
-
-## Nguồn gốc và cam kết
-
-**Thông tin nguồn gốc công bố** (Origin statement):
-Lời doanh nghiệp tự công bố về nguồn gốc sản phẩm, không kèm bằng chứng.
-
-**Chứng từ** (Document):
-Tài liệu nội bộ chứng minh nguồn hàng, như hóa đơn nhập hoặc giấy tờ nhà cung cấp; không bao giờ công khai.
-
-**Cam kết có bằng chứng** (Evidenced commitment):
-Cam kết của doanh nghiệp về một sản phẩm, thuộc một loại cam kết và dựa trên ít nhất một chứng từ. Bảo hành chính hãng là một loại cam kết có bằng chứng; không có cách nào hiện bảo hành mà không có chứng từ.
-_Avoid_: thông tin bảo hành đã xác nhận
-
-**Loại cam kết** (Commitment type):
-Một mục trong danh sách cố định các kiểu cam kết mà doanh nghiệp được phép đưa ra, ví dụ Bảo hành chính hãng, Bảo hành quốc tế, Có hóa đơn nhập khẩu.
-
-## Nội dung
-
-**Trang chính sách** (Policy page):
-Trang nội dung loại chính sách, như đổi trả hoặc bảo hành. Sản phẩm liên kết tới trang chính sách, không liên kết tới một phiên bản cụ thể.
-
-**Phiên bản chính sách** (Policy version):
-Nội dung của một trang chính sách tại một lần xuất bản; được giữ lại để đơn hàng và lời đồng ý của khách tham chiếu đúng nội dung tại thời điểm đó.
-
-## Báo cáo
-
-**Doanh thu** (Revenue):
-Tiền hàng sau giảm giá của các đơn đã giao tới khách, ghi theo ngày giao; trừ phần hoàn tiền của trả hàng theo ngày hoàn xong. Không gồm phí giao, không tách VAT, không gồm mất cọc. Không phải tiền thu.
-_Avoid_: doanh số, tiền bán được
-
-**Tiền thu** (Collections):
-Các khoản cổng thanh toán báo về theo ngày nhận, trừ các khoản hoàn tiền đã xong; chia theo mục đích trả đủ, tiền cọc và phần còn lại. Không bao giờ cộng lẫn với doanh thu.
-_Avoid_: doanh thu (khi nói về tiền đã nhận), dòng tiền
-
-**Hàng trả lại** (Returns deduction):
-Tổng các khoản hoàn tiền của trả hàng đã xong trong kỳ, trừ vào doanh thu; không tách phần phí giao.
-
-**Tồn đầu** / **Tồn cuối** (Period opening / closing stock):
-Tồn của một biến thể lúc bắt đầu và lúc kết thúc khoảng ngày của một báo cáo.
-_Avoid_: tồn đầu kỳ (khi nói về kỳ báo cáo — tồn đầu kỳ là số ghi lần đầu khi bắt đầu dùng hệ thống)
-
-**Đơn đã xác nhận** (Confirmed order):
-Đơn đã từng nhận tiền, trả đủ hoặc đã cọc. Là mẫu số của tỷ lệ hủy.
-_Avoid_: đơn thành công, đơn hợp lệ
-
-**Đơn bỏ dở** (Abandoned order):
-Đơn bị hủy khi chưa nhận đồng nào: hết thời hạn giữ hàng, khách tự hủy hoặc nhân viên hủy. Không tính vào tỷ lệ hủy.
-_Avoid_: đơn hủy (khi nói về đơn chưa trả)
+The internal code the business gives a variant, unique across the whole system.
+_Vietnamese_: SKU
+_Avoid_: item code, variant code
+
+## Prices
+
+**Price**:
+The amount a customer pays for a variant, in VND, VAT included.
+_Vietnamese_: Giá bán
+
+**Compare-at price**:
+The official retail price published by the brand, shown struck through with the label "Giá hãng" next to the price; optional and never lower than the price. It is not the pre-discount price.
+_Vietnamese_: Giá hãng
+_Avoid_: original price, list price, old price, pre-discount price
+
+**Cost**:
+What the business pays to obtain the goods. Not used yet.
+_Vietnamese_: Giá vốn
+_Avoid_: original price, purchase price
+
+## Visibility
+
+**Hidden**:
+A brand or category temporarily left out of the menu and without its own page; it can be unhidden at any time. Hiding does not affect whether products show.
+_Vietnamese_: Ẩn
+
+**Draft** / **Published** / **Archived**:
+The product lifecycle. Only published products are visible to customers; an archived product is no longer sold but keeps its full history. Archiving is the only way to take a published product off the website.
+_Vietnamese_: Nháp / Đã xuất bản / Lưu trữ
+_Avoid_: delete, hide (when talking about products)
+
+**Discontinued**:
+A variant that is no longer sold, even though its product is still published.
+_Vietnamese_: Ngừng bán
+_Avoid_: inactive, out of stock
+
+## Stock
+
+**On hand**:
+The quantity of a variant physically in the warehouse. There is only one warehouse.
+_Vietnamese_: Tồn
+_Avoid_: product stock (stock is always per variant)
+
+**In stock** / **Out of stock**:
+What customers see about a variant: in stock when on hand minus reserved is greater than 0. A product is in stock when at least one of its visible variants is in stock. Customers never see quantities.
+_Vietnamese_: Còn hàng / Hết hàng
+_Avoid_: discontinued (when talking about being out of stock)
+
+**Reservation**:
+The quantity of a variant that already belongs to an order but has not left the warehouse. A reservation does not reduce on hand; goods leave on hand only at handover.
+_Vietnamese_: Giữ hàng
+_Avoid_: hold, lock, deduct stock (while the goods are still in the warehouse)
+
+**Sale issue**:
+The kind of stock ledger movement written when an order's goods leave the warehouse at handover.
+_Vietnamese_: Xuất bán
+_Avoid_: deduct stock, ship out
+
+**Stock ledger**:
+An append-only list of every change to on hand: variant, quantity up or down, on hand after the change, movement kind, who did it and when.
+_Vietnamese_: Sổ xuất nhập
+_Avoid_: stock history, stock card
+
+**Stock receipt**:
+One recording of goods arriving at the warehouse, with several SKU and quantity lines, the supplier and the arrival date. It cannot be edited once recorded.
+_Vietnamese_: Phiếu nhập
+_Avoid_: purchase order (that is the order placed with the supplier)
+
+**Stock adjustment**:
+A change to on hand outside receipts and sales, always with a reason: stock count, damaged, lost or other.
+_Vietnamese_: Điều chỉnh
+
+**Opening stock**:
+The first on-hand figure recorded for a variant when the business starts using the system; it can be recorded only while the variant has no stock ledger line.
+_Vietnamese_: Tồn đầu kỳ
+
+## Purchasing
+
+**Cart**:
+The variants and quantities a customer intends to buy, kept only in the customer's browser. A cart reserves nothing and fixes no price.
+_Vietnamese_: Giỏ hàng
+_Avoid_: draft order
+
+**Checkout**:
+The moment a customer confirms the cart together with delivery details; the system rechecks prices and stock and then creates the order.
+_Vietnamese_: Đặt mua
+_Avoid_: payment (when talking about creating the order)
+
+**Order**:
+A customer's commitment to buy, recording the order lines, delivery address, voucher used, shipping fee, totals and the policy versions in force at checkout; later changes to prices, vouchers or policies never change the order.
+_Vietnamese_: Đơn hàng
+_Avoid_: purchase order, transaction
+
+**Order line**:
+One variant in an order, with its quantity and its price at checkout.
+_Vietnamese_: Dòng đơn
+
+**Guest**:
+A customer who checks out without signing in; they look up the order through the link sent to the email they entered.
+_Vietnamese_: Khách vãng lai
+
+**Shipping fee**:
+The delivery charge, set by the delivery province, recorded on the order at checkout.
+_Vietnamese_: Phí giao
+_Avoid_: ship fee, freight
+
+**Order status** / **Payment status** / **Fulfillment status**:
+Three independently tracked aspects of an order. Paid in full does not mean delivered; handed over does not mean delivered to the customer.
+_Vietnamese_: Trạng thái đơn hàng / Trạng thái thanh toán / Trạng thái giao hàng
+
+**Payment gateway**:
+The external service that takes the customer's money for an order and reports back to the system; currently VNPAY (ADR 0010). Local development uses the payment simulator.
+_Vietnamese_: Cổng thanh toán
+_Avoid_: wallet, bank (when talking about the gateway)
+
+**Needs reconciliation**:
+An order with money received that does not match it: a different amount, or money that arrives after the order expired or was cancelled. The system does not resolve it; staff decide whether to keep the goods or refund.
+_Vietnamese_: Cần đối soát
+_Avoid_: payment error, stuck order
+
+**Order cancellation**:
+The decision to end a whole order before handover, or after a failed delivery; reserved goods are released. An unpaid order is cancelled by the customer, by staff or by its reservation expiring; an order that has received money is cancelled only by staff. Orders are never partly cancelled. It is not a refund: a cancelled order does not mean the customer has their money back.
+_Vietnamese_: Hủy đơn
+_Avoid_: order reversal, delete order
+
+**Refund**:
+Money paid back to the customer, tied to one order, with its own amount, reason, method and status until it has an outcome. An order can have several refunds, each possibly partial; the total refunded never exceeds what the customer paid.
+_Vietnamese_: Hoàn tiền
+_Avoid_: order reversal, payout (when talking about refunds)
+
+**Forfeited deposit**:
+The part of a deposit that is not refunded when a paid pre-order is cancelled; staff decide the refund amount under the pre-order policy, the system applies no rule of its own.
+_Vietnamese_: Mất cọc
+_Avoid_: deposit penalty, kept deposit
+
+**Failed delivery**:
+A parcel that was handed over but did not reach the customer. Afterwards the order is redelivered, or the goods are returned to stock and the order is cancelled.
+_Vietnamese_: Giao thất bại
+_Avoid_: returned goods, bombed order
+
+**Redelivery**:
+A new handover, with a new tracking number, for an order whose delivery failed.
+_Vietnamese_: Giao lại
+
+**Return to stock**:
+The moment the warehouse records the goods actually received back from the carrier; each line is put back on hand or written off as damaged or lost according to inspection. It neither cancels the order nor refunds.
+_Vietnamese_: Nhận hàng hoàn về
+_Avoid_: stock receipt (when talking about returned goods), goods return
+
+**Voucher**:
+A code the customer types at checkout or pre-order to get a discount on the goods, a fixed amount or a percentage with a cap. At most one voucher per order; many customers can share one code within its usage limit. It never discounts the shipping fee.
+_Vietnamese_: Mã giảm giá
+_Avoid_: coupon, promotion (when talking about a typed code)
+
+**Redemption**:
+One non-cancelled order that used a voucher. The redemption is taken when the order is created and given back when the order is cancelled, before or after payment; a partial refund does not give it back. Customers are identified by email or phone number.
+_Vietnamese_: Lượt dùng
+_Avoid_: usage, application
+
+**Packing slip**:
+A printed page for warehouse staff to pick the right SKUs and quantities for one order, with the delivery address.
+_Vietnamese_: Phiếu soạn hàng
+_Avoid_: issue note
+
+**Handover**:
+The moment warehouse staff give the parcel to the carrier and record the tracking number; goods leave on hand at this moment.
+_Vietnamese_: Bàn giao vận chuyển
+_Avoid_: ship out, dispatch
+
+**Tracking number**:
+The carrier's code for one parcel, typed in by staff.
+_Vietnamese_: Mã vận đơn
+_Avoid_: order code
+
+## Pre-orders
+
+**Pre-order campaign**:
+One opening of deposits for a product after the business has checked supply: the variants accepted, the deposit rate, the expected delivery window and the cancellation/refund terms. Every pre-order belongs to exactly one campaign.
+_Vietnamese_: Đợt đặt trước
+_Avoid_: lot, batch, order-in
+
+**Pre-order**:
+An order for a variant not yet in the warehouse, belonging to a pre-order campaign; the customer pays a deposit first and the remaining balance later. Possible only when the variant is out of stock and a campaign is open; never in the cart.
+_Vietnamese_: Đơn đặt trước
+_Avoid_: back order, waiting order
+
+**Available for pre-order**:
+What customers see about an out-of-stock variant that belongs to an open pre-order campaign with allocation left. Available for pre-order does not count as in stock.
+_Vietnamese_: Đang nhận đặt trước
+_Avoid_: in stock (for pre-order goods), coming soon
+
+**Pre-order allocation**:
+The maximum quantity of a variant a pre-order campaign accepts, based on the checked supply.
+_Vietnamese_: Suất
+_Avoid_: quota, limit
+
+**Deposit**:
+What the customer pays up front for a pre-order, computed as the campaign's rate of the order's goods total after discount. Deposit paid does not mean paid in full.
+_Vietnamese_: Tiền cọc
+_Avoid_: advance, down payment
+
+**Remaining balance**:
+A pre-order's total minus its deposit, shipping fee included. The customer is invited to pay it once all the order's goods have arrived, within a deadline.
+_Vietnamese_: Phần còn lại
+_Avoid_: shortfall, debt
+
+**Arrived**:
+A paid-deposit pre-order whose every unit has been reserved from received stock; arriving goods are allocated to pre-orders in deposit order. From this moment the customer is invited to pay the remaining balance.
+_Vietnamese_: Hàng đã về
+_Avoid_: received, ready stock
+
+## After-sales
+
+**Support request**:
+Something the customer asks the shop to handle, made of a thread of messages between customer and staff, an assignee and a status. Each request has a type: cancellation, return, exchange, warranty or other; every type except other is always tied to an order. A request of type other is tied to an order, a customer account, or only a contact name and email when the chatbot hands a guest over to staff. Customers, staff creating one on the customer's behalf, and the chatbot all create the same kind of request.
+_Vietnamese_: Yêu cầu hỗ trợ
+_Avoid_: ticket, complaint
+
+**Internal note**:
+A message in a support request that only staff see.
+_Vietnamese_: Ghi chú nội bộ
+
+**Return**:
+The customer sends back some or all of the goods of a delivered order to get a refund. Goods arriving back are put on hand or written off as damaged according to inspection; the money goes through a refund. It is not a cancellation.
+_Vietnamese_: Trả hàng
+_Avoid_: goods return, exchange (when talking only about returns)
+
+**Exchange**:
+The customer sends back delivered goods to receive another variant of the same product, at the same price, with nothing extra to pay. Switching to another product or price means a return and then a new checkout.
+_Vietnamese_: Đổi hàng
+_Avoid_: size swap (as the general concept)
+
+**Return window**:
+The number of days from delivery during which the customer may return or exchange goods under the policy, set per product type. Past the window staff are warned; the request is not rejected automatically.
+_Vietnamese_: Hạn đổi trả
+
+## Origin and commitments
+
+**Origin statement**:
+What the business itself declares about a product's origin, without evidence.
+_Vietnamese_: Thông tin nguồn gốc công bố
+
+**Document**:
+An internal document proving where goods came from, such as an import invoice or supplier papers; never made public.
+_Vietnamese_: Chứng từ
+
+**Evidenced commitment**:
+A commitment the business makes about a product, of one commitment type and backed by at least one document. Official warranty is one kind of evidenced commitment; there is no way to show a warranty without a document.
+_Vietnamese_: Cam kết có bằng chứng
+_Avoid_: confirmed warranty information
+
+**Commitment type**:
+One entry in the fixed list of commitments the business may make, for example Official warranty, International warranty, Import invoice available.
+_Vietnamese_: Loại cam kết
+
+## Content
+
+**Policy page**:
+A content page of the policy type, such as returns or warranty. Products link to the policy page, not to a specific version of it.
+_Vietnamese_: Trang chính sách
+
+**Policy version**:
+The content of a policy page at one publication; kept so that orders and customer consents refer to exactly the text in force at that time.
+_Vietnamese_: Phiên bản chính sách
+
+## Reports
+
+**Revenue**:
+The goods total after discount of orders delivered to the customer, recorded on the delivery date; minus refunds for returns on the date the refund succeeds. Excludes shipping fees, does not separate VAT, excludes forfeited deposits. It is not collections.
+_Vietnamese_: Doanh thu
+_Avoid_: sales, turnover
+
+**Collections**:
+The amounts the payment gateway reports, by date received, minus refunds that have succeeded; split by purpose into full payment, deposit and remaining balance. Never added to revenue.
+_Vietnamese_: Tiền thu
+_Avoid_: revenue (when talking about money received), cash flow
+
+**Returns deduction**:
+The total of succeeded refunds for returns in the period, deducted from revenue; the shipping fee part is not separated.
+_Vietnamese_: Hàng trả lại
+
+**Period opening stock** / **Period closing stock**:
+A variant's on hand at the start and at the end of a report's date range.
+_Vietnamese_: Tồn đầu / Tồn cuối
+_Avoid_: opening stock (when talking about a report period: opening stock is the first figure recorded when the system goes live)
+
+**Confirmed order**:
+An order that has received money at some point, paid in full or deposit paid. The denominator of the cancellation rate.
+_Vietnamese_: Đơn đã xác nhận
+_Avoid_: successful order, valid order
+
+**Abandoned order**:
+An order cancelled before receiving any money: reservation expired, cancelled by the customer or by staff. Not counted in the cancellation rate.
+_Vietnamese_: Đơn bỏ dở
+_Avoid_: cancelled order (when talking about unpaid orders)
 
 ## Chatbot
 
-**Chatbot** (Chatbot):
-Trợ lý tự động trên website giúp khách tìm và chọn sản phẩm, đọc bảng size và hiểu chính sách. Chỉ dùng những gì khách đã thấy được trên web; không đọc đơn, không đổi dữ liệu, chỉ tạo được yêu cầu hỗ trợ khi chuyển nhân viên.
-_Avoid_: AI, bot tư vấn, nhân viên ảo
+**Chatbot**:
+The automated assistant on the website that helps customers find and choose products, read size charts and understand policies. It uses only what customers can already see on the website; it does not read orders, does not change data, and can only create a support request when handing over to staff.
+_Vietnamese_: Chatbot
+_Avoid_: AI, sales bot, virtual assistant
 
-**Cuộc trò chuyện** (Conversation):
-Chuỗi tin giữa một khách và chatbot trong một khung chat. Không phải yêu cầu hỗ trợ; khi được chuyển nhân viên, yêu cầu hỗ trợ tạo ra mang theo bản chép cuộc trò chuyện.
-_Avoid_: phiên chat, ticket
+**Conversation**:
+The thread of messages between one customer and the chatbot in one chat window. It is not a support request; on handoff, the support request created carries a transcript of the conversation.
+_Vietnamese_: Cuộc trò chuyện
+_Avoid_: chat session, ticket
 
-**Chuyển nhân viên** (Handoff):
-Chatbot tạo một yêu cầu hỗ trợ thay khách, khi khách muốn gặp người hoặc chatbot không có căn cứ để trả lời.
-_Avoid_: chuyển tiếp, escalate
+**Handoff**:
+The chatbot creates a support request on the customer's behalf, when the customer wants a person or the chatbot has no grounds to answer.
+_Vietnamese_: Chuyển nhân viên
+_Avoid_: forward, escalate

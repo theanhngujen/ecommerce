@@ -1,40 +1,40 @@
-# 07: Trả phần còn lại
+# 07: Paying the remaining balance
 
 **What to build:**
-- Đơn đặt trước đã về hàng có nút "Trả phần còn lại" trên trang đơn (qua token và trong tài khoản). Khách trả qua VNPAY; thành công thì đơn đã trả đủ và vào danh sách cần soạn như đơn hàng sẵn. Trả không thành công thì thử lại được, đơn không bị hủy.
+- A pre-order whose goods have arrived has a "Trả phần còn lại" (pay remaining balance) button on the order page (by token and in the account). The customer pays through VNPAY; on success the order is paid in full and joins the packing list like an in-stock order. A failed payment can be retried, the order is not cancelled.
 
 **Blocked by:** 06
 
 **Status:** resolved
 
-- [x] `POST /api/orders/:code/pay-remainder?token=…` và `POST /api/account/orders/:code/pay-remainder`: chỉ khi đơn `deposit_paid` và đã về hàng, ngoài ra 409. Mỗi lần gọi tạo một link `remainder` mới, số tiền bằng phần còn lại, hạn 15 phút. Link hết hạn không đổi đơn
-- [x] Hàm ghi nhận: giao dịch `remainder` đúng bằng phần còn lại cho đơn `deposit_paid` đã về hàng → `paid`, xóa cờ quá hạn nếu có, email "đã nhận thanh toán" của M3. Trả khi hàng chưa về hay khi đã `paid` → đối soát (`extra_payment`); lệch tiền → `amount_mismatch`
-- [x] Giới hạn tần suất cho `pay-remainder` theo IP (dùng `enforceRateLimits`)
-- [x] Soạn, bàn giao, giao của đơn `preorder` đã `paid` dùng lại M3 (trừ `on_hand` và `reserved`, ghi sổ `sale`)
-- [x] Web: nút trên `OrderView`, trang kết quả dùng lại M3
-- [x] Test qua HTTP: trước khi về hàng 409; link đúng số tiền; trả thành công → `paid` và soạn được; trả hai lần → đối soát; lệch tiền → đối soát; link hết hạn không đổi đơn; bàn giao đơn đặt trước trừ đúng tồn và đang giữ
+- [x] `POST /api/orders/:code/pay-remainder?token=…` and `POST /api/account/orders/:code/pay-remainder`: only when the order is `deposit_paid` and its goods have arrived, otherwise 409. Each call creates a new `remainder` link for the remaining balance, with a 15-minute expiry. An expired link leaves the order unchanged
+- [x] The recording function: a `remainder` transaction exactly equal to the remaining balance for a `deposit_paid` order whose goods have arrived → `paid`, clears the overdue flag if set, M3's "payment received" email. Paying before the goods arrived or when already `paid` → reconciliation (`extra_payment`); a mismatched amount → `amount_mismatch`
+- [x] A per-IP rate limit for `pay-remainder` (using `enforceRateLimits`)
+- [x] Packing, handover and delivery of a `paid` `preorder` order reuse M3 (subtracting `on_hand` and `reserved`, recording `sale`)
+- [x] Web: the button on `OrderView`, the result page reuses M3
+- [x] HTTP tests: before the goods arrive 409; the link has the right amount; a successful payment → `paid` and packable; paying twice → reconciliation; a mismatched amount → reconciliation; an expired link leaves the order unchanged; handing over a pre-order subtracts the right stock and reserved
 
-Spec: mục "Thanh toán".
+Spec: "Payments" section.
 
-**Quyết định khi triển khai (2026-11-16):**
-- Không có migration.
+**Implementation decisions (2026-11-16):**
+- No migration.
 - `createRemainderLink` (`api/src/preorders/remainder.ts`):
-  - khóa đơn `FOR UPDATE`; chỉ đơn đặt trước `processing` + `deposit_paid` có `arrived_at` mới được tạo link, ngoài ra 409 ("không có phần còn lại cần trả" hay "hàng chưa về đủ");
-  - mỗi lần gọi tạo một link `remainder` mới qua `createOrderPaymentLink`, số tiền = tổng − cọc, hạn `RESERVATION_MINUTES` (15) phút;
-  - link hết hạn không có job nào xử lý, đơn giữ nguyên.
-  - Chỗ ticket 01 để lại (mã `vnp_TxnRef` chỉ phân biệt tới giây): hai lần bấm trong cùng một giây làm trùng unique `payment_link.gateway_reference`, nên bắt lỗi đó và trả 409 "Vừa tạo link thanh toán, vui lòng thử lại sau vài giây".
-- Route:
-  - `POST /api/orders/:code/pay-remainder?token=…`: người cầm link tra cứu trả được, như hủy đơn chờ thanh toán; trả `token: null`;
-  - `POST /api/account/orders/:code/pay-remainder`: đơn của khách khác là 404. Route này **cấp thêm một token tra cứu** (chỉ lưu hash) và trả trong response, để trang kết quả `/don-hang/:code?ket-qua=1` (vốn đọc token từ sessionStorage) mở được đơn khi cổng đưa khách về.
-  Cả hai dùng giới hạn mới `payRemainderPerIp` (10 lần/giờ/IP, số tạm).
-- `recordPayment` tách hàm `awaitedPayment(order)`: khoản đơn đang chờ là `full` (đơn hàng sẵn chờ thanh toán), `deposit` (đơn đặt trước chờ cọc) hoặc `remainder` (đơn đặt trước đã cọc và đã về hàng, số tiền = tổng − cọc).
-  - Tổng các giao dịch đúng mục đích bằng đúng số phải nhận thì tiến một bước; phần còn lại → `paid`, sự kiện `paid`, email "đã nhận thanh toán" của M3.
-  - Lý do đối soát: đơn đang chờ đúng mục đích của giao dịch mà tiền chưa khớp → `amount_mismatch`; đơn không chờ khoản nào (trả phần còn lại khi hàng chưa về, hay trả lần hai) → `extra_payment`; đơn đã hủy → `paid_after_cancel`. Các trường hợp của M3 cho kết quả như cũ.
-- "Xóa cờ quá hạn nếu có": ticket 08 mới thêm cờ quá hạn, nên ticket 08 sẽ nối việc xóa cờ vào nhánh `paid` này.
-- Soạn, bàn giao và giao đơn đặt trước đã `paid` dùng lại M3 mà không phải sửa gì: bàn giao nhả `reserved_quantity` (ticket 06), test kiểm tồn, số đang giữ và dòng sổ `sale`.
+  - locks the order `FOR UPDATE`; only `processing` + `deposit_paid` pre-orders with `arrived_at` can get a link, otherwise 409 ("không có phần còn lại cần trả", nothing left to pay, or "hàng chưa về đủ", goods not fully arrived);
+  - each call creates a new `remainder` link through `createOrderPaymentLink`, amount = total − deposit, expiring after `RESERVATION_MINUTES` (15) minutes;
+  - no job handles expired links, the order stays as it is.
+  - What ticket 01 left (the `vnp_TxnRef` id is only unique to the second): two clicks in the same second collide on the unique `payment_link.gateway_reference`, so that error is caught and returns 409 "Vừa tạo link thanh toán, vui lòng thử lại sau vài giây" (a payment link was just created, please retry in a few seconds).
+- Routes:
+  - `POST /api/orders/:code/pay-remainder?token=…`: whoever holds the lookup link can pay, like cancelling an order awaiting payment; returns `token: null`;
+  - `POST /api/account/orders/:code/pay-remainder`: another customer's order is 404. This route **issues an extra lookup token** (only its hash stored) and returns it in the response, so the result page `/don-hang/:code?ket-qua=1` (which reads the token from sessionStorage) can open the order when the gateway sends the customer back.
+  Both use the new limit `payRemainderPerIp` (10 per hour per IP, provisional).
+- `recordPayment` extracts `awaitedPayment(order)`: the payment the order is waiting for is `full` (an in-stock order awaiting payment), `deposit` (a pre-order awaiting deposit) or `remainder` (a deposit-paid pre-order whose goods have arrived, amount = total − deposit).
+  - When the total of transactions with the right purpose equals exactly the amount due, the order moves one step; the remaining balance → `paid`, the `paid` event, M3's "payment received" email.
+  - Reconciliation reasons: the order awaits the transaction's purpose but the amount does not match → `amount_mismatch`; the order awaits nothing (remaining balance paid before the goods arrived, or paid twice) → `extra_payment`; a cancelled order → `paid_after_cancel`. M3's cases give the same results as before.
+- "Clear the overdue flag if set": the overdue flag only arrives in ticket 08, so ticket 08 will hook clearing the flag into this `paid` branch.
+- Packing, handover and delivery of `paid` pre-orders reuse M3 with no change: handover releases `reserved_quantity` (ticket 06), and the test checks stock, the held quantity and the `sale` ledger line.
 - Web:
-  - `OrderView` có khối "Hàng đã về. Vui lòng trả phần còn lại … trước …" với nút "Trả phần còn lại" (emit `payRemainder`, prop `payingRemainder`); dòng "Hàng đã về đủ lúc …" thay cho hạn trả ở cuối trang;
-  - trang đơn qua token gọi route token rồi nhớ token; trang đơn trong tài khoản gọi route tài khoản rồi nhớ token được cấp; cả hai chuyển tới `checkoutUrl`;
-  - trang kết quả hiện "Chưa nhận được thanh toán … Kiểm tra lại" cả khi đơn đã về hàng mà chưa nhận phần còn lại.
-- Test: `api/test/preorder-remainder.test.ts` (8 test). Toàn bộ bộ test API (47 file, 514 test) và test web (12) qua.
-- **Chưa xem bằng trình duyệt.**
+  - `OrderView` has a block "Hàng đã về. Vui lòng trả phần còn lại … trước …" (goods arrived; please pay the remaining … before …) with a "Trả phần còn lại" button (emit `payRemainder`, prop `payingRemainder`); a line "Hàng đã về đủ lúc …" (all goods arrived at …) replaces the deadline at the bottom of the page;
+  - the token order page calls the token route then remembers the token; the account order page calls the account route then remembers the issued token; both redirect to `checkoutUrl`;
+  - the result page shows "Chưa nhận được thanh toán … Kiểm tra lại" (payment not yet received … check again) also when the goods have arrived but the remaining balance has not been received.
+- Tests: `api/test/preorder-remainder.test.ts` (8 tests). The whole API suite (47 files, 514 tests) and web tests (12) pass.
+- **Not yet viewed in a browser.**

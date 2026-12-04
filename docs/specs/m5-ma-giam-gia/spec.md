@@ -1,163 +1,163 @@
-# Spec: M5 — Mã giảm giá
+# Spec: M5 — Vouchers
 
 **Status:** resolved
 
-Nguồn: `docs/project-overview.md` (mục 4, 5.3, 6.2, 11), Out of Scope của spec M3 (`docs/specs/m3-mua-hang/spec.md`) và M4 (`docs/specs/m4-dat-truoc/spec.md`), và buổi làm rõ requirement ngày 2026-11-16 (28 câu, người dùng chấp nhận mọi đề xuất). Đây là mốc thứ năm trong lộ trình M0 → M8 của giai đoạn 1 (mở bán). Quyết định kiến trúc có liên quan: `docs/adr/0012-dat-truoc-nam-ngoai-gio-hang.md` (ưu đãi cho đơn đặt trước tính một lần trên đơn). Mốc này không có ADR mới.
+Sources: `docs/project-overview.md` (sections 4, 5.3, 6.2, 11), the Out of Scope of spec M3 (`docs/specs/m3-mua-hang/spec.md`) and M4 (`docs/specs/m4-dat-truoc/spec.md`), and the requirements session of 2026-11-16 (28 questions, the user accepted every proposal). This is the fifth milestone in the M0 → M8 roadmap of phase 1 (launch). Related architecture decision: `docs/adr/0012-dat-truoc-nam-ngoai-gio-hang.md` (a pre-order's benefit is applied once on the order). This milestone has no new ADR.
 
 ## Problem Statement
 
-Sau M4, khách mua được hàng sẵn và đặt trước, nhưng doanh nghiệp không có cách nào giảm giá cho một nhóm khách. Muốn chạy ưu đãi dịp lễ, tặng khách quen, hay xin lỗi khách vì giao trễ, nhân viên chỉ có thể sửa giá bán, mà sửa giá thì áp cho mọi người, mất dấu ai được giảm và không giới hạn được số lượt. Khách nhận mã qua mạng xã hội cũng không có chỗ nào để nhập.
+After M4, customers can buy in-stock goods and pre-order, but the business has no way to discount for a group of customers. To run a holiday promotion, reward regular customers, or apologise for a late delivery, staff can only change prices, and a price change applies to everyone, loses track of who got a discount and cannot limit uses. Customers receiving a code on social media have nowhere to enter it.
 
 ## Solution
 
-Nhân viên bán hàng tạo **mã giảm giá** (ví dụ `TET2027`): giảm một số tiền cố định hoặc một tỷ lệ có mức giảm tối đa, kèm thời hạn, đơn tối thiểu, phạm vi (toàn bộ, theo thương hiệu hoặc danh mục), hình thức bán (hàng sẵn, đặt trước hoặc cả hai), tổng số lượt và số lượt mỗi khách. Khách gõ mã ở trang đặt mua hoặc trang đặt trước, thấy ngay số tiền được giảm và tổng mới, hoặc lý do mã không dùng được. Lúc xác nhận, hệ thống kiểm lại mọi điều kiện. Mã vừa hết hiệu lực thì khách được báo và tự chọn đặt tiếp không mã hay thôi.
+Sales staff create a **voucher** (for example `TET2027`): a fixed amount off or a percentage with a maximum discount, with a validity period, a minimum order, a scope (everything, by brand or by category), ways of selling (in-stock, pre-order or both), total uses and uses per customer. Customers type the code on the checkout or pre-order page and immediately see the discount and the new total, or the reason the code cannot be used. At confirmation the system rechecks every condition. If the code has just expired, the customer is told and chooses whether to continue without it or stop.
 
-Phần giảm chỉ trừ vào tiền hàng, không trừ phí giao, và được chụp vào đơn. Với đơn đặt trước, tiền cọc tính trên tiền hàng sau giảm, nên phần giảm chia theo tỷ lệ giữa cọc và phần còn lại. Mỗi đơn chiếm một **lượt dùng** từ lúc tạo, và trả lại lượt nếu đơn bị hủy trước khi thanh toán.
+The discount applies only to the merchandise subtotal, not the shipping fee, and is captured on the order. For pre-orders, the deposit is computed on the subtotal after discount, so the discount is split proportionally between the deposit and the remaining balance. Each order takes a **redemption** from the moment it is created, and gives it back if the order is cancelled before payment.
 
-Mốc này **chưa xử lý quyền lợi mã giảm giá khi hủy hay hoàn đơn đã thanh toán** (M6).
+This milestone **does not yet handle voucher benefits when cancelling or refunding a paid order** (M6).
 
 ## User Stories
 
-### Khách hàng
+### Customers
 
-1. Là khách hàng, tôi muốn gõ mã giảm giá ở trang đặt mua, để được giảm cho đơn hàng sẵn.
-2. Là khách hàng, tôi muốn gõ mã giảm giá ở trang đặt trước, để được giảm cho đơn đặt trước.
-3. Là khách hàng, tôi muốn gõ mã không phân biệt chữ hoa chữ thường, để không bị từ chối vì gõ sai kiểu chữ.
-4. Là khách hàng, sau khi áp mã tôi muốn thấy số tiền được giảm, phí giao (có thể đổi vì ngưỡng miễn phí giao tính trên tiền hàng sau giảm) và tổng mới, để biết mình trả bao nhiêu.
-5. Là khách hàng, khi mã không dùng được, tôi muốn thấy đúng lý do (không tồn tại, chưa tới hạn, đã hết hạn, đã hết lượt, tôi đã dùng mã này, chưa đạt đơn tối thiểu, không áp cho sản phẩm hay hình thức bán này), để biết phải làm gì.
-6. Là khách hàng, tôi muốn gỡ mã đã áp, để đặt mà không dùng mã.
-7. Là khách hàng, khi mã vừa hết hiệu lực lúc tôi bấm xác nhận, tôi muốn được báo kèm tổng tiền khi không có mã, và tự chọn đặt tiếp hay thôi, để hệ thống không tự thu khác điều tôi đã thấy.
-8. Là khách đặt trước, tôi muốn thấy tiền cọc và phần còn lại đã tính theo tiền hàng sau giảm, để biết phần giảm được chia thế nào.
-9. Là khách hàng, tôi muốn thấy dòng mã giảm giá và số tiền giảm trong email xác nhận và trang đơn hàng.
-10. Là khách đặt trước, tôi muốn phần giảm vẫn còn nguyên khi tôi trả phần còn lại, kể cả khi mã đã hết hạn từ lâu.
-11. Là khách hàng, nếu tôi hủy đơn chưa thanh toán hoặc để đơn hết hạn, tôi muốn dùng lại được mã đó cho đơn sau.
+1. As a customer, I want to type a voucher on the checkout page, to get a discount on an in-stock order.
+2. As a customer, I want to type a voucher on the pre-order page, to get a discount on a pre-order.
+3. As a customer, I want codes to be case-insensitive, so I am not rejected for the wrong case.
+4. As a customer, after applying a code I want to see the discount, the shipping fee (which may change because the free-shipping threshold uses the subtotal after discount) and the new total, to know what I pay.
+5. As a customer, when a code cannot be used, I want to see the exact reason (does not exist, not started, expired, used up, I already used it, below the minimum order, does not apply to this product or way of selling), to know what to do.
+6. As a customer, I want to remove an applied code, to order without it.
+7. As a customer, when the code expires just as I click confirm, I want to be told along with the total without the code, and choose whether to continue or stop, so the system never charges something different from what I saw.
+8. As a pre-order customer, I want to see the deposit and remaining balance computed from the subtotal after discount, to know how the discount is split.
+9. As a customer, I want to see the voucher line and the discount in the confirmation email and on the order page.
+10. As a pre-order customer, I want the discount to stay intact when I pay the remaining balance, even if the code expired long ago.
+11. As a customer, if I cancel an unpaid order or let it expire, I want to be able to use the code again for my next order.
 
-### Nhân viên bán hàng
+### Sales staff
 
-12. Là nhân viên bán hàng, tôi muốn tạo mã giảm số tiền cố định hoặc giảm theo tỷ lệ có mức tối đa, để chạy ưu đãi.
-13. Là nhân viên bán hàng, tôi muốn đặt thời điểm bắt đầu và kết thúc cho mã, để ưu đãi tự bắt đầu và tự hết.
-14. Là nhân viên bán hàng, tôi muốn đặt đơn tối thiểu, để chỉ đơn đủ lớn mới được giảm.
-15. Là nhân viên bán hàng, tôi muốn giới hạn mã theo thương hiệu hoặc danh mục, để ưu đãi chỉ áp cho nhóm hàng tôi muốn đẩy.
-16. Là nhân viên bán hàng, tôi muốn chọn mã áp cho hàng sẵn, đặt trước hay cả hai.
-17. Là nhân viên bán hàng, tôi muốn đặt tổng số lượt và số lượt mỗi khách, để giới hạn chi phí ưu đãi; đặt tổng 1 lượt để làm mã xin lỗi cho một khách.
-18. Là nhân viên bán hàng, tôi muốn hệ thống chặn mức giảm vượt 50%, để không vô tình vi phạm quy định khuyến mại.
-19. Là nhân viên bán hàng, tôi muốn xem danh sách mã kèm số lượt đã dùng trên tổng lượt và trạng thái (sắp tới, đang chạy, hết hạn, đã tắt).
-20. Là nhân viên bán hàng, tôi muốn xem chi tiết một mã kèm danh sách đơn đã dùng nó.
-21. Là nhân viên bán hàng, tôi muốn tắt một mã ngay, để dừng ưu đãi bị lộ hay bị lạm dụng, mà không ảnh hưởng đơn đã đặt.
-22. Là nhân viên bán hàng, tôi muốn kéo dài thời hạn hoặc tăng tổng lượt của mã đang chạy.
-23. Là nhân viên bán hàng, tôi muốn các điều kiện chính bị khóa khi mã đã có lượt dùng, để khách đã dùng và khách sau được đối xử như nhau.
+12. As sales staff, I want to create codes for a fixed amount off or a percentage with a maximum, to run promotions.
+13. As sales staff, I want to set start and end times for a code, so promotions start and end by themselves.
+14. As sales staff, I want to set a minimum order, so only large enough orders get the discount.
+15. As sales staff, I want to limit a code by brand or category, so the promotion applies only to the goods I want to push.
+16. As sales staff, I want to choose whether a code applies to in-stock, pre-order or both.
+17. As sales staff, I want to set total uses and uses per customer, to cap the promotion's cost; a total of 1 use makes an apology code for one customer.
+18. As sales staff, I want the system to block discounts above 50%, so we do not accidentally break promotion regulations.
+19. As sales staff, I want to see the list of codes with uses so far over total uses and status (upcoming, running, expired, disabled).
+20. As sales staff, I want to see a code's detail with the list of orders that used it.
+21. As sales staff, I want to disable a code immediately, to stop a leaked or abused promotion, without affecting orders already placed.
+22. As sales staff, I want to extend the end time or raise the total uses of a running code.
+23. As sales staff, I want the main conditions locked once a code has been redeemed, so earlier and later customers are treated alike.
 
-### Kế toán, chủ doanh nghiệp
+### Accountant, business owner
 
-24. Là nhân viên, tôi muốn lọc danh sách đơn theo mã giảm giá.
-25. Là kế toán, tôi muốn chi tiết đơn hiện mã, tiền giảm và tiền hàng sau giảm, để xuất hóa đơn đúng.
-26. Là kế toán, khi khôi phục một đơn từ danh sách cần đối soát, tôi muốn đơn giữ nguyên phần giảm khách đã được hưởng, kể cả khi mã đã hết lượt.
-27. Là chủ doanh nghiệp, tôi muốn mọi thao tác tạo, sửa, tắt mã có trong audit log.
-28. Là chủ doanh nghiệp, tôi muốn chỉ owner và nhân viên bán hàng tạo hay sửa được mã.
+24. As staff, I want to filter the order list by voucher.
+25. As the accountant, I want order detail to show the code, the discount and the subtotal after discount, to issue the right invoice.
+26. As the accountant, when restoring an order from the Needs reconciliation list, I want the order to keep the discount the customer received, even if the code is used up.
+27. As the business owner, I want every create, edit and disable action on codes in the audit log.
+28. As the business owner, I want only the owner and sales staff to create or edit codes.
 
 ## Implementation Decisions
 
-### Mã giảm giá
+### Vouchers
 
-- Bảng mã giảm giá: mã (chữ và số, 4–20 ký tự, lưu chữ hoa, duy nhất toàn hệ thống kể cả mã đã tắt), mô tả nội bộ, loại (`fixed`, `percent`), giá trị (VND với `fixed`; số nguyên 1–50 với `percent`), mức giảm tối đa (VND, bắt buộc với `percent`, không có với `fixed`), đơn tối thiểu (VND, mặc định 0), thời điểm bắt đầu, thời điểm kết thúc (bắt buộc, sau bắt đầu), hình thức bán (`standard`, `preorder` hoặc cả hai), tổng lượt (để trống là không giới hạn), lượt mỗi khách (≥ 1, mặc định 1), thời điểm tắt (`disabled_at`, có thể trống), người tạo, thời điểm tạo.
-- Phạm vi: hai bảng nối tùy chọn, danh sách thương hiệu và danh sách danh mục của mã. Cả hai trống là toàn bộ. Dòng đơn **thuộc phạm vi** khi thương hiệu của sản phẩm nằm trong danh sách thương hiệu (nếu có) **và** danh mục của sản phẩm là một danh mục trong danh sách hoặc con cháu của nó (nếu có).
-- Mã **đang chạy** khi chưa tắt và hiện tại nằm trong [bắt đầu, kết thúc). Trạng thái hiển thị cho nhân viên: sắp tới, đang chạy, hết hạn, đã tắt. Mã không bị xóa, chỉ bị tắt. Đã tắt thì không bật lại; muốn chạy tiếp thì tạo mã khác.
-- Sửa mã: khi chưa có lượt dùng nào thì sửa được mọi trường trừ chuỗi mã. Khi đã có ít nhất một lượt dùng thì chỉ sửa được mô tả, thời điểm kết thúc, tổng lượt (không thấp hơn số đã dùng, 409 nếu thấp hơn) và tắt. Các trường khác trả 409.
-- **Số lượt đã dùng** của mã bằng số đơn chưa `cancelled` có mã đó. **Số lượt của một khách** bằng số đơn như vậy có email trùng (chữ thường) **hoặc** số điện thoại trùng. Cả hai tính khi cần, không lưu bộ đếm, giống cách tính suất của M4.
+- The voucher table: code (letters and digits, 4–20 characters, stored uppercase, unique across the system including disabled codes), internal description, kind (`fixed`, `percent`), value (VND for `fixed`; an integer 1–50 for `percent`), maximum discount (VND, required for `percent`, absent for `fixed`), minimum order (VND, default 0), start time, end time (required, after the start), ways of selling (`standard`, `preorder` or both), total uses (empty means unlimited), uses per customer (≥ 1, default 1), disabled time (`disabled_at`, may be empty), creator, creation time.
+- Scope: two optional join tables, the code's list of brands and list of categories. Both empty means everything. An order line is **in scope** when its product's brand is in the brand list (if any) **and** its product's category is in the category list or a descendant of one (if any).
+- A code is **running** when not disabled and now lies in [start, end). Status shown to staff: upcoming, running, expired, disabled. Codes are never deleted, only disabled. A disabled code cannot be re-enabled; to keep going, create another code.
+- Editing a code: with no redemptions yet, every field except the code string is editable. With at least one redemption, only the description, end time, total uses (not below the number used, 409 if lower) and disabling. Other fields return 409.
+- **Uses so far** of a code is the number of non-`cancelled` orders with that code. **A customer's uses** is the number of such orders with a matching email (lowercase) **or** matching phone number. Both are computed when needed, with no stored counter, like M4's allocations.
 
-### Tính giảm
+### Computing the discount
 
-Cho một danh sách dòng đơn (hàng sẵn) hoặc một dòng (đặt trước), một hàm thuần tính:
+Given a list of order lines (in-stock) or one line (pre-order), a pure function computes:
 
-1. **Tiền hàng thuộc phạm vi** = tổng (giá × số lượng) của các dòng thuộc phạm vi. Bằng 0 thì lý do `not_applicable`.
-2. Tiền hàng thuộc phạm vi < đơn tối thiểu thì lý do `below_minimum` (kèm số còn thiếu).
-3. Tiền giảm: `fixed` thì bằng giá trị; `percent` thì bằng tiền hàng thuộc phạm vi × tỷ lệ / 100, **làm tròn xuống tới 1.000 VND**, rồi lấy min với mức giảm tối đa.
-4. Áp trần: tiền giảm ≤ **50%** tiền hàng thuộc phạm vi (làm tròn xuống tới 1.000 VND). Mức giảm `fixed` lớn hơn trần thì vẫn áp, nhưng chỉ được giảm tới trần.
-5. Chia xuống từng dòng thuộc phạm vi theo tỷ lệ tiền hàng của dòng, làm tròn xuống tới đồng; phần lẻ dồn vào dòng có tiền hàng lớn nhất (bằng nhau thì dòng đầu).
+1. **In-scope subtotal** = the sum of (price × quantity) of in-scope lines. Zero gives the reason `not_applicable`.
+2. In-scope subtotal < minimum order gives the reason `below_minimum` (with the shortfall).
+3. The discount: `fixed` is the value; `percent` is in-scope subtotal × rate / 100, **rounded down to 1,000 VND**, then the min with the maximum discount.
+4. Cap: discount ≤ **50%** of the in-scope subtotal (rounded down to 1,000 VND). A `fixed` value above the cap still applies, but only up to the cap.
+5. Split across in-scope lines in proportion to each line's amount, rounded down to the dong; the remainder goes to the line with the largest amount (ties go to the first line).
 
-Hàm này được test riêng như một module sâu: vào là các dòng, mã và phạm vi đã nạp; ra là tiền giảm, tiền giảm từng dòng, hoặc lý do.
+This function is tested on its own as a deep module: in go the lines, the code and the loaded scope; out come the discount and per-line discounts, or a reason.
 
-### Mô hình đơn
+### The order model
 
-- Đơn thêm: id mã giảm giá (có thể trống), chuỗi mã, loại, giá trị và mức tối đa của mã lúc đặt, và **tiền giảm** (`discount`, VND, mặc định 0). Check: `0 <= discount <= subtotal`, và `total = subtotal - discount + shipping_fee` (thay check cũ `total = subtotal + shipping_fee`). Migration đặt `discount = 0` cho đơn cũ.
-- Dòng đơn thêm **tiền giảm của dòng** (`discount`, mặc định 0). Tổng tiền giảm các dòng phải bằng tiền giảm của đơn; check được ở tầng ứng dụng khi tạo đơn và trong test.
-- Các giá trị trên chụp lúc tạo đơn và không đổi về sau, kể cả khi mã bị sửa hay tắt.
-- **Phí giao:** ngưỡng miễn phí giao so với `subtotal - discount`.
-- **Đơn đặt trước:** tiền cọc = làm tròn lên tới 1.000 VND của ((`subtotal - discount`) × tỷ lệ / 100). Check `0 < deposit_amount <= subtotal - discount`. Phần còn lại = `total - deposit_amount` như M4.
+- Orders gain: the voucher id (may be empty), the code string, kind, value and maximum of the code at order time, and the **discount** (`discount`, VND, default 0). Checks: `0 <= discount <= subtotal`, and `total = subtotal - discount + shipping_fee` (replacing the old check `total = subtotal + shipping_fee`). The migration sets `discount = 0` for old orders.
+- Order lines gain a **line discount** (`discount`, default 0). The line discounts must sum to the order's discount; checked at the application layer when creating the order and in tests.
+- These values are captured at order creation and never change, even if the code is edited or disabled.
+- **Shipping fee:** the free-shipping threshold is compared with `subtotal - discount`.
+- **Pre-orders:** deposit = ((`subtotal - discount`) × rate / 100) rounded up to 1,000 VND. Check `0 < deposit_amount <= subtotal - discount`. Remaining balance = `total - deposit_amount` as in M4.
 
-### Đặt mua và đặt trước
+### Checkout and pre-order
 
-- `POST /api/checkout/quote` và `POST /api/preorders/quote` nhận thêm `voucherCode` (tùy chọn), và email, số điện thoại (tùy chọn, để kiểm lượt mỗi khách). Trả thêm `voucher`: hoặc `{ applied: true, code, discount, lines }` khi áp được, hoặc `{ applied: false, code, reason, shortfall? }` khi không (`shortfall` là tiền hàng còn thiếu khi chưa đạt đơn tối thiểu). Tiền giảm làm tròn ra 0 thì coi như mã không áp dụng (`not_applicable`), để đơn không chiếm lượt mà không được giảm. Báo giá luôn trả tổng **khi không có mã** lẫn tổng **khi có mã** (nếu áp được), để trang hiện được cả hai. Lượt mỗi khách chỉ kiểm khi có email hoặc số điện thoại. Không ghi gì.
-- Lý do: `not_found`, `not_started`, `expired`, `disabled` (hiện cho khách như hết hạn), `exhausted`, `customer_limit`, `below_minimum`, `not_applicable`, `sale_type`; lúc đặt có thêm `changed` (tiền giảm khác số khách đã thấy). 409 khi đặt trước kèm thêm tiền cọc khi không dùng mã (`depositAmountWithoutVoucher`).
-- `POST /api/checkout` và `POST /api/preorders` nhận thêm `voucherCode` và `discount` khách đã thấy. Trong transaction tạo đơn, **sau khi** khóa biến thể (và dòng đợt) như M3/M4:
-  1. khóa dòng mã giảm giá `FOR UPDATE` (hai khách không cùng lấy được lượt cuối);
-  2. kiểm toàn bộ điều kiện, tính lại tiền giảm;
-  3. mã không còn dùng được, hoặc tiền giảm khác số khách đã thấy, thì 409 với `details` gồm lý do, tiền giảm mới (nếu có) và tổng khi không có mã; không ghi gì;
-  4. tạo đơn với phần giảm đã chụp; số tiền của link thanh toán là `total` (hàng sẵn) hoặc tiền cọc (đặt trước) đã tính sau giảm.
-- Đổi giá trong lúc khách đặt (409 của M3/M4) vẫn như cũ; trang báo giá lại sẽ tính lại tiền giảm.
-- Giới hạn tần suất: báo giá có `voucherCode` dùng thêm một bucket theo IP, 10 lần mỗi phút (`http/rate-limit.ts`); vượt thì 429. Kiểm mã chỉ đi qua hai endpoint báo giá, không có endpoint riêng.
+- `POST /api/checkout/quote` and `POST /api/preorders/quote` also accept `voucherCode` (optional), plus email and phone (optional, to check uses per customer). They also return `voucher`: either `{ applied: true, code, discount, lines }` when it applies, or `{ applied: false, code, reason, shortfall? }` when it does not (`shortfall` is the merchandise amount missing to reach the minimum order). A discount that rounds to 0 counts as not applicable (`not_applicable`), so the order does not take a use without getting a discount. Quotes always return the total **without the code** and the total **with the code** (if it applies), so the page can show both. Uses per customer are checked only when an email or phone is given. Writes nothing.
+- Reasons: `not_found`, `not_started`, `expired`, `disabled` (shown to customers as expired), `exhausted`, `customer_limit`, `below_minimum`, `not_applicable`, `sale_type`; at order time also `changed` (the discount differs from what the customer saw). The pre-order 409 also carries the deposit without the code (`depositAmountWithoutVoucher`).
+- `POST /api/checkout` and `POST /api/preorders` also accept `voucherCode` and the `discount` the customer saw. In the order creation transaction, **after** locking variants (and campaign rows) as in M3/M4:
+  1. lock the voucher row `FOR UPDATE` (two customers cannot both take the last use);
+  2. check every condition and recompute the discount;
+  3. if the code is no longer usable, or the discount differs from what the customer saw, return 409 with `details` holding the reason, the new discount (if any) and the total without the code; write nothing;
+  4. create the order with the captured discount; the payment link's amount is the `total` (in-stock) or the deposit (pre-order), computed after the discount.
+- Price changes during checkout (the M3/M4 409) work as before; re-quoting on the page recomputes the discount.
+- Rate limit: quotes with a `voucherCode` use an extra per-IP bucket, 10 per minute (`http/rate-limit.ts`); beyond that, 429. Codes are checked only through the two quote endpoints, with no dedicated endpoint.
 
-### Hủy, hết hạn, đối soát
+### Cancellation, expiry, reconciliation
 
-- Hủy hoặc hết hạn đơn chưa thanh toán (M3/M4): không làm gì thêm. Lượt tự trống vì đơn đã `cancelled`.
-- Khôi phục đơn từ danh sách cần đối soát (`restoreOrder`): đơn giữ nguyên phần giảm đã chụp, **không kiểm lại mã** (hạn, tắt, tổng lượt, lượt mỗi khách). Nếu việc khôi phục làm số lượt vượt tổng lượt, sự kiện đơn và audit log ghi rõ `voucher_over_limit`.
-- So khớp số tiền của IPN dùng `total` hoặc tiền cọc, phần còn lại đã tính sau giảm; không có nhánh mới.
+- Cancelling or expiring an unpaid order (M3/M4): nothing extra. The use frees itself because the order is `cancelled`.
+- Restoring an order from the Needs reconciliation list (`restoreOrder`): the order keeps its captured discount, **with no recheck of the code** (validity, disabled, total uses, uses per customer). If restoring pushes uses beyond the total, the order event and the audit log record `voucher_over_limit`.
+- IPN amount matching uses the `total` or the deposit and remaining balance computed after the discount; no new branch.
 
-### Quyền
+### Permissions
 
-- Quyền mới `voucher.manage` (owner, sales): tạo, sửa, tắt mã.
-- Xem danh sách và chi tiết mã: `voucher.manage` hoặc `order.view` (để kế toán xem được).
-- Mọi thao tác ghi đi qua `audited()`: `voucher.create`, `voucher.update` (trước và sau), `voucher.disable`.
+- A new permission `voucher.manage` (owner, sales): create, edit, disable codes.
+- Viewing the code list and detail: `voucher.manage` or `order.view` (so the accountant can view).
+- Every write goes through `audited()`: `voucher.create`, `voucher.update` (before and after), `voucher.disable`.
 
-### API quản trị
+### Admin API
 
-- Mã: danh sách (lọc theo trạng thái, tìm theo mã, phân trang `PageQuery`, kèm số lượt đã dùng), chi tiết (kèm phạm vi và danh sách đơn đã dùng, phân trang), tạo, sửa, tắt.
-- Danh sách đơn thêm bộ lọc theo mã giảm giá.
-- Chi tiết đơn trả thêm mã, tiền giảm, tiền hàng sau giảm và tiền giảm từng dòng.
+- Codes: list (filter by status, search by code, `PageQuery` paging, with uses so far), detail (with scope and the paged list of orders that used it), create, edit, disable.
+- The order list gains a filter by voucher.
+- Order detail also returns the code, the discount, the subtotal after discount and the per-line discounts.
 
 ### Email
 
-Các email đã có (đã nhận thanh toán, đã nhận cọc, hàng đã về, nhắc trả phần còn lại) hiện thêm dòng mã giảm giá và tiền giảm khi đơn có mã. Không có email mới.
+The existing emails (payment received, deposit received, goods arrived, remaining balance reminder) also show the voucher line and the discount when the order has a code. No new emails.
 
 ### Web
 
-- Khách: trang đặt mua và trang đặt trước có ô "Mã giảm giá" với nút Áp dụng và Gỡ; hiện lý do khi mã không dùng được; bảng tiền thêm dòng "Mã giảm giá `XXX` −số tiền", phí giao và tổng cập nhật theo; khi xác nhận nhận 409 về mã thì hộp thoại hiện lý do, tổng khi không có mã, và hai nút "Đặt không dùng mã" và "Quay lại". Trang đơn hàng (token và tài khoản) hiện dòng mã giảm giá. Giỏ hàng không có ô nhập mã. Không có trang liệt kê mã.
-- Admin: mục Mã giảm giá (danh sách, form tạo/sửa với phần trường bị khóa khi đã có lượt dùng, chi tiết kèm đơn đã dùng, nút tắt). Form chọn thương hiệu và danh mục dùng lại các bộ chọn sẵn có. Chi tiết đơn hiện mã và tiền giảm. Danh sách đơn có bộ lọc theo mã. Menu khai quyền qua `ADMIN_MENU_ITEMS`. Phiếu soạn hàng không đổi.
-- `scripts/demo-seed.ts`: khi chạy local thì tạo thêm một mã mẫu đang chạy (ví dụ `DEMO10`: giảm 10%, tối đa 500.000, cả hai hình thức bán). Không tạo mã khi seed vào bản deploy.
+- Customers: the checkout and pre-order pages have a "Mã giảm giá" (voucher) field with Apply and Remove buttons; the reason shows when a code cannot be used; the money table gains a line "Mã giảm giá `XXX` −amount", and the shipping fee and total update accordingly; when confirmation gets a voucher 409, a dialog shows the reason, the total without the code, and two buttons "Đặt không dùng mã" (order without the code) and "Quay lại" (go back). The order page (token and account) shows the voucher line. The cart has no code field. There is no page listing codes.
+- Admin: a Vouchers section (list, a create/edit form with fields locked once redeemed, detail with the orders that used it, a disable button). The form's brand and category pickers reuse existing pickers. Order detail shows the code and the discount. The order list has a filter by code. The menu declares permissions through `ADMIN_MENU_ITEMS`. The packing slip does not change.
+- `scripts/demo-seed.ts`: when run locally, also creates a running sample code (for example `DEMO10`: 10% off, at most 500,000, both ways of selling). No code is created when seeding a deployment.
 
 ## Testing Decisions
 
-- Test kiểm hành vi bên ngoài qua HTTP như M3/M4, trên Postgres thật, cổng thanh toán giả trong bộ nhớ, và job gọi thẳng với `now` ở tương lai. Riêng hàm tính giảm có unit test riêng vì là logic thuần nhiều nhánh. Prior art: `checkout.test.ts`, `preorders.test.ts`, `preorder-deposit.test.ts`, `reconciliation.test.ts`, `shipping-fee.test.ts`, `rate-limit.test.ts`.
-- E2E: nhân viên tạo mã → khách áp mã ở trang đặt mua, thấy tổng mới → giả lập thanh toán → trang đơn hiện tiền giảm. Thêm một luồng đặt trước có mã, kiểm tiền cọc và phần còn lại.
-- Các hành vi bắt buộc có test:
-  - **Tính giảm:** `fixed` và `percent`; làm tròn xuống 1.000; mức tối đa; trần 50% với cả `fixed` lớn; đơn tối thiểu tính trên tiền hàng thuộc phạm vi; phạm vi theo thương hiệu, theo danh mục gồm con cháu, và cả hai; không dòng nào thuộc phạm vi; chia xuống dòng có tổng đúng bằng tiền giảm, phần lẻ vào dòng lớn nhất.
-  - **Quản trị mã:** tạo, sửa, tắt; mã trùng (khác hoa thường) thì 409; tỷ lệ > 50 hoặc thiếu mức tối đa thì 400; sửa trường bị khóa khi đã có lượt thì 409; giảm tổng lượt dưới số đã dùng thì 409; thiếu `voucher.manage` thì 403; `order.view` xem được nhưng không sửa được; audit log có trước và sau.
-  - **Báo giá:** mỗi lý do trả đúng; lượt mỗi khách chỉ kiểm khi có email hoặc số điện thoại; phí giao đổi khi tiền hàng sau giảm xuống dưới ngưỡng miễn phí; vượt 10 lần mỗi phút thì 429.
-  - **Tạo đơn:** đơn và dòng đơn chụp đúng phần giảm; `total` và số tiền link đúng; mã hết hạn, đã tắt, hết lượt, khách đã dùng, tiền giảm khác số khách thấy đều 409 kèm `details` và không ghi gì; nhiều khách tranh lượt cuối song song thì đúng một đơn có mã; lượt mỗi khách nhận diện qua email khác hoa thường và qua số điện thoại.
-  - **Đặt trước:** tiền cọc tính trên tiền hàng sau giảm, làm tròn lên 1.000; phần còn lại đúng; mã chỉ áp `standard` thì `sale_type`; trả phần còn lại sau khi mã hết hạn vẫn giữ phần giảm.
-  - **Lượt:** hủy và hết hạn đơn chưa trả thì lượt trống lại; IPN lặp không làm đổi lượt hay tiền giảm.
-  - **Đối soát:** khôi phục đơn khi mã đã hết lượt thì thành công, giữ phần giảm, có `voucher_over_limit` trong audit.
-  - **Migration:** đơn cũ có `discount = 0` và vẫn thỏa check mới.
+- Tests check external behaviour through HTTP as in M3/M4, on a real Postgres, with an in-memory fake payment gateway and jobs called directly with a future `now`. The discount function alone has its own unit tests, being pure logic with many branches. Prior art: `checkout.test.ts`, `preorders.test.ts`, `preorder-deposit.test.ts`, `reconciliation.test.ts`, `shipping-fee.test.ts`, `rate-limit.test.ts`.
+- E2E: staff create a code → the customer applies it on the checkout page and sees the new total → simulated payment → the order page shows the discount. Plus a pre-order flow with a code, checking the deposit and remaining balance.
+- Behaviours that must be tested:
+  - **Discount computation:** `fixed` and `percent`; rounding down to 1,000; the maximum; the 50% cap including a large `fixed`; the minimum order on the in-scope subtotal; scope by brand, by category including descendants, and both; no line in scope; the per-line split sums exactly to the discount, the remainder on the largest line.
+  - **Code administration:** create, edit, disable; a duplicate code (different case) gives 409; a rate > 50 or a missing maximum gives 400; editing a locked field after redemptions gives 409; lowering total uses below the number used gives 409; without `voucher.manage`, 403; `order.view` can view but not edit; the audit log has before and after.
+  - **Quotes:** each reason is returned correctly; uses per customer are checked only with an email or phone; the shipping fee changes when the subtotal after discount drops below the free-shipping threshold; more than 10 per minute gives 429.
+  - **Order creation:** the order and its lines capture the right discount; the `total` and link amount are right; expired, disabled, used-up, already-used-by-customer and changed-discount codes all give 409 with `details` and write nothing; several customers racing for the last use concurrently give exactly one order with the code; uses per customer are recognised by email in a different case and by phone.
+  - **Pre-orders:** the deposit is computed on the subtotal after discount, rounded up to 1,000; the remaining balance is right; a code limited to `standard` gives `sale_type`; paying the remaining balance after the code expired keeps the discount.
+  - **Uses:** cancelling and expiring unpaid orders free the use; a repeated IPN changes neither uses nor the discount.
+  - **Reconciliation:** restoring an order when the code is used up succeeds, keeps the discount, with `voucher_over_limit` in the audit.
+  - **Migration:** old orders have `discount = 0` and still satisfy the new check.
 
 ## Out of Scope
 
-- Quyền lợi mã giảm giá khi hủy hoặc hoàn đơn đã thanh toán, gồm việc trả lại lượt và số tiền hoàn (M6).
-- Chương trình khuyến mại tự áp không cần gõ mã; giảm giá theo sản phẩm hiển thị trên trang sản phẩm.
-- Mã miễn phí giao, hoặc giảm vào phí giao.
-- Nhiều mã trên một đơn, cộng dồn mã.
-- Mã riêng sinh hàng loạt cho từng khách; gửi mã qua email.
-- Phạm vi theo từng sản phẩm hay biến thể, và danh sách loại trừ.
-- Mã chỉ cho khách có tài khoản, cho khách mới, hay theo hạng khách.
-- Trang liệt kê mã cho khách; nhập mã ở giỏ hàng.
-- Bật lại mã đã tắt; xóa mã.
-- Kết hợp điểm thưởng (giai đoạn 2). Báo cáo hiệu quả mã (M7).
+- Voucher benefits when cancelling or refunding a paid order, including giving back the use and the refund amount (M6).
+- Automatic promotions without a code; per-product discounts shown on product pages.
+- Free-shipping codes, or discounts on the shipping fee.
+- Several codes on one order, stacking codes.
+- Individual codes generated in bulk per customer; sending codes by email.
+- Scope by individual product or variant, and exclusion lists.
+- Codes only for account holders, for new customers, or by customer tier.
+- A page listing codes for customers; entering codes in the cart.
+- Re-enabling disabled codes; deleting codes.
+- Combining with loyalty points (phase 2). Voucher effectiveness reports (M7).
 
 ## Further Notes
 
-- GLOSSARY có mục mới **Mã giảm giá** và **Lượt dùng**; định nghĩa **Đơn hàng** thêm mã giảm giá đã dùng; **Tiền cọc** tính trên tiền hàng sau giảm.
-- Buổi làm rõ 2026-11-16 chốt: chỉ mã khách gõ, gọi là mã giảm giá; giảm số tiền cố định hoặc tỷ lệ có mức tối đa; chỉ giảm vào tiền hàng; một mã mỗi đơn; mã dùng chung có tổng lượt và lượt mỗi khách; áp cho cả hàng sẵn và đặt trước theo cấu hình; trần 50%; quyền `voucher.manage` cho owner và sales; phạm vi theo thương hiệu, danh mục; ngưỡng miễn phí giao tính sau giảm; phần giảm của đơn đặt trước chia theo tỷ lệ giữa cọc và phần còn lại; lượt chiếm khi tạo đơn, trả khi hủy trước thanh toán; khách nhận diện theo email hoặc số điện thoại; chụp vào đơn và khóa điều kiện khi đã có lượt; 409 khi mã hết hiệu lực lúc xác nhận; mã 4–20 ký tự không phân biệt hoa thường, không có trang liệt kê; giới hạn 10 lần kiểm mỗi phút theo IP; khôi phục đơn giữ phần giảm dù vượt lượt; không cần ADR mới.
-- **Đã chốt (2026-11-23, người dùng thay chủ doanh nghiệp): giữ nguyên các số và nội dung dưới đây.**
-  1. Trần giảm 50% theo Nghị định 81/2018, và việc chương trình mã giảm giá có phải thông báo với Sở Công Thương hay không.
-  2. Ngưỡng miễn phí giao tính trên tiền hàng sau giảm.
-  3. Cách chia phần giảm giữa tiền cọc và phần còn lại của đơn đặt trước; nội dung này cần ghi vào trang chính sách đặt trước.
-- Các con số tạm: mã 4–20 ký tự, 10 lần kiểm mỗi phút theo IP, mặc định 1 lượt mỗi khách.
+- The GLOSSARY has new entries **Voucher** and **Redemption**; the **Order** definition adds the voucher used; the **Deposit** is computed on the subtotal after discount.
+- The 2026-11-16 session settled: only codes customers type, called vouchers; a fixed amount off or a percentage with a maximum; discounts only on merchandise; one code per order; shared codes with total uses and uses per customer; applying to in-stock and pre-orders per configuration; a 50% cap; the `voucher.manage` permission for owner and sales; scope by brand, category; the free-shipping threshold computed after discount; a pre-order's discount split proportionally between deposit and remaining balance; uses taken at order creation, given back on cancellation before payment; customers recognised by email or phone; captured on the order, with conditions locked once redeemed; 409 when the code becomes invalid at confirmation; codes of 4–20 characters, case-insensitive, with no listing page; a limit of 10 code checks per minute per IP; restored orders keep the discount even beyond the use limit; no new ADR needed.
+- **Confirmed (2026-11-23, the user deciding for the business owner): keep the figures and content below as they are.**
+  1. The 50% discount cap under Decree 81/2018, and whether voucher programmes must be notified to the Department of Industry and Trade.
+  2. The free-shipping threshold computed on the subtotal after discount.
+  3. How a pre-order's discount is split between the deposit and the remaining balance; this must be written into the pre-order policy page.
+- Provisional figures: codes of 4–20 characters, 10 code checks per minute per IP, 1 use per customer by default.

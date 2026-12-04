@@ -1,13 +1,13 @@
-# Đặt trước nằm ngoài giỏ hàng; mỗi đơn đặt trước một biến thể
+# Pre-orders stay outside the cart; each pre-order holds one variant
 
-Khách đặt trước bằng nút "Đặt trước" trên trang sản phẩm. Nút này dẫn thẳng tới trang đặt trước của đúng một biến thể (1–5 cái) và tạo ra một đơn đặt trước có một dòng đơn, thanh toán cọc một lần. Giỏ hàng chỉ chứa hàng sẵn, như M3. Tài liệu tổng quan (mục 5.3) đề xuất cho giỏ chứa cả hai loại rồi tách thành nhiều đơn. Chúng tôi không làm vậy, vì một lần đặt mua sinh nhiều đơn sẽ kéo theo nhiều việc: thanh toán nhiều lần, hoặc thêm một "phiên thanh toán" đứng trên nhiều đơn trong khi VNPAY gắn một giao dịch với một `vnp_TxnRef`; phải chia phí giao và voucher sao cho không nhân đôi quyền lợi; và phải chốt chính sách gộp giao. Mỗi đơn đặt trước cũng thuộc đúng một đợt, nên có đúng một lời hẹn giao.
+Customers pre-order with the "Đặt trước" (pre-order) button on the product page. The button leads straight to the pre-order page for exactly one variant (1–5 units) and creates a pre-order with one order line, with the deposit paid in one go. The cart holds only in-stock goods, as in M3. The project overview (section 5.3) proposed letting the cart hold both kinds and then splitting into several orders. We do not do that, because one checkout producing several orders brings a lot with it: several payments, or a "payment session" spanning several orders while VNPAY ties one transaction to one `vnp_TxnRef`; splitting the shipping fee and the voucher so no benefit is doubled; and settling a combined-delivery policy. Each pre-order also belongs to exactly one pre-order campaign, so it has exactly one delivery promise.
 
 ## Considered Options
 
-- Giỏ lẫn lộn, tách thành đơn hàng sẵn và đơn đặt trước, thanh toán lần lượt: khách phải qua cổng hai lần, bỏ dở giữa chừng thì còn một đơn treo.
-- Giỏ lẫn lộn, tách đơn nhưng gom một lần thanh toán: cần thực thể thanh toán đứng trên đơn, phân bổ tiền về từng đơn, và đối soát khi tiền lệch.
+- Mixed cart, split into an in-stock order and a pre-order, paid one after the other: the customer goes through the gateway twice, and abandoning halfway leaves a dangling order.
+- Mixed cart, split orders but one combined payment: needs a payment entity above the orders, allocation of incoming money to each order, and reconciliation when amounts mismatch.
 
 ## Consequences
 
-- Muốn đặt trước hai size hay hai sản phẩm thì khách phải đặt hai lần. Nếu cần giỏ lẫn lộn sau này, nâng lên phương án tách đơn và thanh toán lần lượt.
-- Khi M5 có voucher, ưu đãi áp cho đơn đặt trước tính một lần trên đơn, không áp riêng cho cọc và phần còn lại.
+- To pre-order two sizes or two products, the customer has to pre-order twice. If a mixed cart is needed later, move to the split-orders, pay-one-after-the-other option.
+- When M5 adds vouchers, the benefit on a pre-order is applied once on the order, not separately to the deposit and the remaining balance.

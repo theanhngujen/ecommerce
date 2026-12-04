@@ -1,45 +1,45 @@
-# 01: Tồn theo biến thể, điều chỉnh và sổ xuất nhập
+# 01: Stock per variant, adjustments and the stock ledger
 
 **What to build:**
-- Mỗi biến thể có số tồn trong một kho duy nhất. Mọi thay đổi tồn để lại một dòng trong sổ xuất nhập chỉ ghi thêm: ai làm, lúc nào, vì sao, tăng hay giảm bao nhiêu và tồn sau thay đổi.
-- Nhân viên có quyền `stock.adjust` điều chỉnh tồn của một biến thể với một lý do: kiểm kê (nhập số đếm thực tế), hàng hỏng hoặc mất hàng (nhập số giảm), khác (số tăng hoặc giảm, bắt buộc ghi chú).
-- Nhân viên xem danh sách tồn và sổ xuất nhập trên trang quản trị; trang soạn sản phẩm hiện tồn của từng biến thể.
+- Each variant has an on hand quantity in a single warehouse. Every stock change leaves a line in an append-only stock ledger: who, when, why, how much up or down and the on hand after the change.
+- Staff with the `stock.adjust` permission adjust one variant's stock with a reason: stocktake (enter the actual count), damaged or lost (enter the decrease), other (an increase or decrease, note mandatory).
+- Staff view the stock list and the stock ledger in the admin; the product editor shows each variant's stock.
 
-**Blocked by:** không có (dựa trên M0+M1)
+**Blocked by:** none (builds on M0+M1)
 
 **Status:** resolved
 
-- [x] Migration: cột `on_hand INTEGER NOT NULL DEFAULT 0` trên `product_variant` với check `on_hand >= 0`; bảng `stock_movement` (biến thể, `seq`, loại `receipt | adjustment | opening`, `quantity` khác 0 có dấu, `on_hand_after`, lý do điều chỉnh, ghi chú, nhân viên, thời điểm) append-only bằng trigger chặn UPDATE, DELETE, TRUNCATE. Enum lý do `stocktake | damaged | lost | other`. Có thể tạo sẵn cột tham chiếu phiếu nhập để ticket 02 dùng, hoặc để ticket 02 thêm
-- [x] Permission `stock.adjust` trong `@ecommerce/shared`, gán cho `warehouse` (owner có tất cả)
-- [x] Một hàm duy nhất trong module kho để thay đổi tồn: khóa các dòng biến thể `FOR UPDATE` theo thứ tự id, cập nhật `on_hand`, ghi dòng sổ, chạy trong transaction của `audited()`. Các ticket sau và M3, M6 dùng lại hàm này
-- [x] `POST /api/admin/stock/adjustments` (cần `stock.adjust`):
-  - `stocktake` nhận `countedQuantity >= 0` và tự tính chênh lệch; số đếm bằng tồn hiện tại thì không ghi sổ, không audit, trả 200 với trạng thái hiện tại;
-  - `damaged`, `lost` nhận `quantity` nguyên dương là số giảm;
-  - `other` nhận `quantity` khác 0 có dấu, `note` bắt buộc;
-  - mọi request gửi `expectedOnHand`; tồn hiện tại khác số này thì 409 `CONFLICT` kèm số tồn mới, không ghi gì;
-  - kết quả làm tồn âm thì 409 có lỗi theo trường;
-  - áp được cho mọi biến thể, kể cả của sản phẩm nháp hay lưu trữ và biến thể ngừng bán;
-  - audit `stock.adjust` (SKU, tồn trước và sau, lý do, ghi chú)
-- [x] `GET /api/admin/stock` (cần `catalog.edit`, `price.edit` hoặc `stock.adjust`): danh sách biến thể kèm sản phẩm, thương hiệu, nhóm hàng, trạng thái và `onHand`; tìm theo SKU hoặc tên sản phẩm, lọc theo nhóm hàng, thương hiệu, trạng thái biến thể; sắp xếp theo tồn tăng/giảm hoặc theo tên; phân trang
-- [x] `GET /api/admin/stock/movements` (cùng quyền xem): lọc theo biến thể, loại, khoảng thời gian; mới nhất trước; phân trang
-- [x] `AdminProductDetail` trả thêm `onHand` cho từng biến thể
-- [x] Schema input/output ở `shared/src/stock.ts`
-- [x] Trang quản trị: nhóm menu **Kho** với trang Tồn kho (danh sách, lọc, nút điều chỉnh mở form theo biến thể, form giữ `expectedOnHand` lúc mở) và trang Sổ xuất nhập; trang soạn sản phẩm hiện tồn từng biến thể (chỉ đọc) kèm liên kết sang sổ của biến thể đó. Menu theo quyền. Nhãn tiếng Việt cho hành động `stock.adjust` trong `web/app/utils/auditLabels.ts`
-- [x] Có test qua HTTP cho các trường hợp:
-  - kiểm kê tính đúng chênh lệch và `on_hand_after`; kiểm kê bằng tồn hiện tại thì không có dòng sổ và audit;
-  - hỏng/mất giảm đúng; `other` thiếu ghi chú bị từ chối;
-  - làm tồn âm bị 409; `expectedOnHand` lệch bị 409 và không ghi gì;
-  - hai lần giảm song song trên cùng biến thể không làm tồn âm;
-  - không có `stock.adjust` thì 403; có `catalog.edit` hoặc `price.edit` thì xem được tồn và sổ;
-  - không có cách sửa hay xóa dòng sổ;
-  - lọc sổ theo biến thể, loại, thời gian
+- [x] Migration: an `on_hand INTEGER NOT NULL DEFAULT 0` column on `product_variant` with check `on_hand >= 0`; a `stock_movement` table (variant, `seq`, kind `receipt | adjustment | opening`, non-zero signed `quantity`, `on_hand_after`, adjustment reason, note, staff member, timestamp), append-only through a trigger blocking UPDATE, DELETE, TRUNCATE. Reason enum `stocktake | damaged | lost | other`. A stock receipt reference column may be created now for ticket 02, or left for ticket 02 to add
+- [x] The `stock.adjust` permission in `@ecommerce/shared`, granted to `warehouse` (the owner has everything)
+- [x] A single function in the stock module changes stock: it locks variant rows `FOR UPDATE` in id order, updates `on_hand`, writes the ledger line, inside the `audited()` transaction. Later tickets and M3, M6 reuse this function
+- [x] `POST /api/admin/stock/adjustments` (needs `stock.adjust`):
+  - `stocktake` takes `countedQuantity >= 0` and computes the difference; a count equal to current on hand writes no ledger line and no audit, returning 200 with the current state;
+  - `damaged`, `lost` take a positive integer `quantity` as the decrease;
+  - `other` takes a non-zero signed `quantity`, `note` mandatory;
+  - every request sends `expectedOnHand`; if current on hand differs, 409 `CONFLICT` with the new on hand, writing nothing;
+  - a result making on hand negative gives 409 with a per-field error;
+  - works for every variant, including those of draft or archived products and discontinued variants;
+  - audit `stock.adjust` (SKU, on hand before and after, reason, note)
+- [x] `GET /api/admin/stock` (needs `catalog.edit`, `price.edit` or `stock.adjust`): variants with product, brand, product type, status and `onHand`; search by SKU or product name, filter by product type, brand, variant status; sort by on hand ascending/descending or by name; paged
+- [x] `GET /api/admin/stock/movements` (same view permission): filter by variant, kind, time range; newest first; paged
+- [x] `AdminProductDetail` also returns `onHand` for each variant
+- [x] Input/output schemas in `shared/src/stock.ts`
+- [x] Admin: a **Kho** (Warehouse) menu group with a Stock page (list, filters, an adjust button opening a per-variant form that keeps `expectedOnHand` from when it opened) and a Stock ledger page; the product editor shows each variant's stock (read-only) with a link to that variant's ledger. Menu by permission. A Vietnamese label for the `stock.adjust` action in `web/app/utils/auditLabels.ts`
+- [x] HTTP tests for:
+  - a stocktake computes the right difference and `on_hand_after`; a stocktake equal to current on hand writes no ledger line or audit;
+  - damaged/lost decrease correctly; `other` without a note is rejected;
+  - going negative gives 409; a mismatched `expectedOnHand` gives 409 and writes nothing;
+  - two concurrent decreases on the same variant do not make on hand negative;
+  - without `stock.adjust`, 403; with `catalog.edit` or `price.edit`, stock and the ledger are viewable;
+  - there is no way to edit or delete ledger lines;
+  - filtering the ledger by variant, kind, time
 
-**Quyết định khi triển khai (2026-10-29):**
-- Module kho: `changeStock(tx, actorId, variantIds, plan)` trong `api/src/stock/stock.ts`. Hàm khóa các biến thể `FOR UPDATE` theo id, gọi `plan(locked)` để quyết định các `StockChange` dựa trên tồn đã khóa, rồi cập nhật `on_hand` và ghi `stock_movement`; tồn âm thì ném 409 theo `change.path`. Phiếu nhập (02), tồn đầu kỳ (05) và các mốc sau đi qua hàm này.
-- Migration `20261029000100_stock_ledger`. Chưa có cột tham chiếu phiếu nhập; ticket 02 thêm. Check constraint: `quantity <> 0`, `on_hand_after >= 0`, và lý do có khi và chỉ khi loại là `adjustment`.
-- `POST /api/admin/stock/adjustments` trả `StockItem` của biến thể: 201 khi có ghi sổ, 200 khi không đổi gì (kiểm kê bằng tồn hiện tại). Tồn đã đổi so với `expectedOnHand` trả 409 có lỗi theo trường `expectedOnHand`, thông báo nêu số tồn mới.
-- `AdminVariant` giữ nguyên; chỉ `AdminProductDetail.variants[]` có thêm `onHand`, để các response sửa biến thể không đổi.
-- Role `warehouse` có thêm `stock.adjust`; test `/me` của role warehouse được cập nhật.
-- Trang quản trị: `/admin/stock` (tồn, lọc, form điều chỉnh có xem trước tồn sau khi lưu) và `/admin/stock/movements` (nhận `?variantId=`). Menu `admin.vue` giờ chọn mục active theo đường dẫn khớp dài nhất, để `/admin/stock/movements` không sáng cả mục Tồn kho.
-- Chưa xem bằng mắt các trang Kho trong app đang chạy.
-- Sau code review (2026-10-29): body lỗi chung (`ApiErrorBody`) có thêm `error.details` tùy chọn; 409 khi tồn đã đổi trả `details: { onHand }`, form điều chỉnh nhận số tồn mới và xóa số đã nhập. Cách nhập số theo lý do (`ADJUSTMENT_INPUT`, `adjustmentDelta`) và bộ quyền xem tồn (`STOCK_VIEW_PERMISSIONS`) chuyển vào `shared/src/stock.ts`, API và web cùng dùng.
+**Implementation decisions (2026-10-29):**
+- Stock module: `changeStock(tx, actorId, variantIds, plan)` in `api/src/stock/stock.ts`. The function locks the variants `FOR UPDATE` by id, calls `plan(locked)` to decide the `StockChange`s from the locked on hand, then updates `on_hand` and writes `stock_movement`; negative on hand throws 409 at `change.path`. Stock receipts (02), opening stock (05) and later milestones go through this function.
+- Migration `20261029000100_stock_ledger`. No stock receipt reference column yet; ticket 02 adds it. Check constraints: `quantity <> 0`, `on_hand_after >= 0`, and a reason if and only if the kind is `adjustment`.
+- `POST /api/admin/stock/adjustments` returns the variant's `StockItem`: 201 when a ledger line is written, 200 when nothing changed (a stocktake equal to current on hand). On hand changed relative to `expectedOnHand` returns 409 with an error on the `expectedOnHand` field, the message giving the new on hand.
+- `AdminVariant` is unchanged; only `AdminProductDetail.variants[]` gains `onHand`, so variant edit responses do not change.
+- The `warehouse` role gains `stock.adjust`; the `/me` test for the warehouse role was updated.
+- Admin: `/admin/stock` (stock, filters, an adjustment form previewing on hand after saving) and `/admin/stock/movements` (accepts `?variantId=`). The `admin.vue` menu now picks the active item by the longest matching path, so `/admin/stock/movements` does not also light up the Stock item.
+- The Warehouse pages have not been looked at in the running app yet.
+- After code review (2026-10-29): the shared error body (`ApiErrorBody`) gains an optional `error.details`; the 409 for changed on hand returns `details: { onHand }`, and the adjustment form takes the new on hand and clears the entered figure. How figures are entered per reason (`ADJUSTMENT_INPUT`, `adjustmentDelta`) and the stock view permission set (`STOCK_VIEW_PERMISSIONS`) moved into `shared/src/stock.ts`, shared by API and web.

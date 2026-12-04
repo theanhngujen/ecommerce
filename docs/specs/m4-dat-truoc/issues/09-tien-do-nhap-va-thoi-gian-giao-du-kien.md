@@ -1,25 +1,25 @@
-# 09: Thời gian giao dự kiến thay đổi thì báo khách
+# 09: Telling customers when the expected delivery time changes
 
 **What to build:**
-- Khi nhân viên đổi thời gian giao dự kiến của đợt, mọi khách đã cọc mà chưa về hàng nhận email nêu thời gian cũ và mới. Trang đơn của khách luôn hiện thời gian giao dự kiến hiện tại của đợt, cạnh thời gian lúc đặt.
+- When staff change a campaign's expected delivery time, every deposit-paid customer whose goods have not arrived gets an email stating the old and new times. The customer order page always shows the campaign's current expected delivery time, next to the time at order.
 
 **Blocked by:** 05
 
 **Status:** resolved
 
-- [x] Sửa đợt (ticket 02) mà đổi "từ ngày" hoặc "đến ngày" → trong cùng transaction, xếp email cho mỗi đơn của đợt đang `deposit_paid` và chưa `arrived_at`. Sự kiện đơn ghi thời gian cũ và mới
-- [x] Các thay đổi khác (suất, hạn đóng, trạng thái nhập hàng, ghi chú) không gửi email
-- [x] Trang đơn (khách và admin): thời gian giao dự kiến hiện tại của đợt, và thời gian lúc đặt nếu khác
-- [x] Test qua HTTP: đổi thời gian thì gửi đúng một email cho mỗi đơn đã cọc chưa về; đơn chờ cọc, đơn đã về, đơn hủy không nhận; sửa trường khác thì không gửi; lưu lại cùng thời gian không gửi
+- [x] Editing a campaign (ticket 02) that changes "from date" or "to date" → in the same transaction, queue an email for each order of the campaign that is `deposit_paid` without `arrived_at`. The order event records the old and new times
+- [x] Other changes (allocations, closing deadline, supply status, note) send no email
+- [x] The order page (customer and admin): the campaign's current expected delivery time, and the time at order if different
+- [x] HTTP tests: changing the time sends exactly one email per deposit-paid order not yet arrived; orders awaiting deposit, arrived orders, cancelled orders get none; editing another field sends nothing; saving the same time sends nothing
 
-Spec: mục "Đợt đặt trước", "Email".
+Spec: "Pre-order campaigns", "Email" sections.
 
-**Quyết định khi triển khai (2026-11-16):**
-- Không có migration.
-- `notifyDeliveryChange(tx, mail, campaignId, { before, after, staffId })` (`api/src/preorders/delivery.ts`), gọi trong transaction sửa đợt (`PATCH /api/admin/preorder-campaigns/:id`) khi `deliveryFrom` hay `deliveryTo` thật sự đổi:
-  - đơn được báo: thuộc đợt, `processing` + `deposit_paid`, chưa `arrived_at`;
-  - với mỗi đơn: sự kiện `delivery_changed` (actor là nhân viên, `data.before` / `data.after`), email "Thời gian giao dự kiến của đơn đặt trước #… đã thay đổi" (trước đây / hiện tại, link trang đơn có token mới; bản nháp chờ chủ doanh nghiệp duyệt).
-  Gửi lại đúng ngày cũ thì không tính là đổi (cơ chế "không đổi gì thì không ghi gì" của ticket 02), nên không gửi thư. Audit `preorder.campaign.update` có thêm `notifiedOrders` khi có đơn được báo. `adminPreorderCampaignRoutes` nhận thêm `mail`.
-- Đơn vẫn giữ lời hẹn lúc đặt (`deliveryFrom`/`deliveryTo`). `ORDER_VIEW_INCLUDE` thêm `preorderCampaign` (hai ngày giao), và `OrderPreorder` có thêm `currentDeliveryFrom`/`currentDeliveryTo` là thời gian hiện tại của đợt. Trang đơn của khách hiện thời gian hiện tại, kèm "(đã đổi; lúc đặt là …)" khi khác; trang đơn admin có dòng giao dự kiến tương tự.
-- **Sửa lỗi gửi thư có từ M3** (`api/src/jobs/jobs.ts`): nhiều thư xếp trong cùng một transaction chỉ sinh một NOTIFY (Postgres gộp các NOTIFY giống nhau), worker `send-email` lấy một thư rồi chờ lượt hỏi định kỳ, mặc định 30 giây với queue có notify. Lỗi này ảnh hưởng cả phiếu nhập làm nhiều đơn về đủ cùng lúc (ticket 06). Sửa bằng `notifyPollingIntervalSeconds: 2` cho worker này; vẫn lấy từng thư một, để thư lỗi chỉ thử lại chính nó. Test của ticket này phát hiện lỗi (chờ 10 giây vẫn thiếu thư thứ hai) và giờ là test hồi quy cho nó.
-- Test: `api/test/preorder-delivery.test.ts` (3 test) dựng một đợt có đủ loại đơn: đã về hàng, hai đơn đã cọc đang chờ, chờ cọc, đã hủy. Toàn bộ bộ test API (49 file, 522 test) và test web (12) qua.
+**Implementation decisions (2026-11-16):**
+- No migration.
+- `notifyDeliveryChange(tx, mail, campaignId, { before, after, staffId })` (`api/src/preorders/delivery.ts`), called in the campaign edit transaction (`PATCH /api/admin/preorder-campaigns/:id`) when `deliveryFrom` or `deliveryTo` actually changes:
+  - orders notified: in the campaign, `processing` + `deposit_paid`, no `arrived_at`;
+  - for each order: a `delivery_changed` event (actor is the staff member, `data.before` / `data.after`), the email "Thời gian giao dự kiến của đơn đặt trước #… đã thay đổi" (the expected delivery time of pre-order #… has changed; before / now, order page link with a fresh token; a draft awaiting the business owner's approval).
+  Resending the same dates does not count as a change (ticket 02's "nothing changed, nothing written" mechanism), so no email is sent. The `preorder.campaign.update` audit also has `notifiedOrders` when orders were notified. `adminPreorderCampaignRoutes` also takes `mail`.
+- The order keeps the promise made at order time (`deliveryFrom`/`deliveryTo`). `ORDER_VIEW_INCLUDE` adds `preorderCampaign` (the two delivery dates), and `OrderPreorder` gains `currentDeliveryFrom`/`currentDeliveryTo`, the campaign's current time. The customer order page shows the current time, with "(đã đổi; lúc đặt là …)" (changed; at order it was …) when different; the admin order page has a similar expected delivery line.
+- **Fixed an email bug dating from M3** (`api/src/jobs/jobs.ts`): several emails enqueued in one transaction produce only one NOTIFY (Postgres merges identical NOTIFYs), so the `send-email` worker took one email then waited for the periodic poll, 30 seconds by default for a queue with notify. This also affected stock receipts that complete several orders at once (ticket 06). Fixed with `notifyPollingIntervalSeconds: 2` for this worker; it still takes emails one at a time, so a failing email retries only itself. This ticket's test found the bug (after 10 seconds the second email was still missing) and is now its regression test.
+- Tests: `api/test/preorder-delivery.test.ts` (3 tests) builds a campaign with every kind of order: arrived, two deposit-paid waiting orders, awaiting deposit, cancelled. The whole API suite (49 files, 522 tests) and web tests (12) pass.

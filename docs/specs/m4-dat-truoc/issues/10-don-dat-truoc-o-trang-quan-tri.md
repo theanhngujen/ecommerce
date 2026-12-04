@@ -1,37 +1,37 @@
-# 10: Đơn đặt trước ở trang quản trị và "Đặt trước cần xử lý"
+# 10: Pre-orders in the admin and "Pre-orders needing attention"
 
 **What to build:**
-- Nhân viên lọc đơn theo loại và theo đợt, xem chi tiết đợt kèm danh sách đơn theo thứ tự cọc, và có danh sách "Đặt trước cần xử lý" gồm đơn quá hạn trả phần còn lại và đợt gặp sự cố có đơn đã cọc. Dashboard hiện số mục cần xử lý.
+- Staff filter orders by kind and campaign, view campaign detail with the list of orders in deposit order, and have a "Đặt trước cần xử lý" (pre-orders needing attention) list with orders whose remaining balance is overdue and campaigns with an issue that have deposit-paid orders. The dashboard shows the number of items needing attention.
 
 **Blocked by:** 08, 09
 
 **Status:** resolved
 
-- [x] Danh sách đơn thêm bộ lọc: loại đơn, đợt, "quá hạn trả phần còn lại"
-- [x] Chi tiết đợt: từng biến thể có suất, đã cọc, chờ cọc, đã về; danh sách đơn theo `deposit_paid_at`, kèm trạng thái và số đã về
-- [x] Chi tiết đơn: khối đặt trước (đợt, tiền cọc, phần còn lại, số đã về, hạn trả, quá hạn) và giao dịch theo mục đích
-- [x] `GET` "Đặt trước cần xử lý" (`order.view`): đơn quá hạn và đợt `issue` có đơn `deposit_paid`. Trang admin tương ứng
-- [x] Dashboard: số mục cần xử lý, hiện theo quyền
-- [x] Test qua HTTP: các bộ lọc; số liệu của chi tiết đợt khớp với đơn dựng sẵn; danh sách cần xử lý có và không có đúng các mục; 403 khi thiếu `order.view`
+- [x] The order list gains filters: order kind, campaign, "remaining balance overdue"
+- [x] Campaign detail: each variant has allocations, deposits paid, awaiting deposit, arrived; the list of orders by `deposit_paid_at`, with status and arrived quantity
+- [x] Order detail: a pre-order block (campaign, deposit, remaining balance, arrived quantity, deadline, overdue) and transactions by purpose
+- [x] `GET` "Pre-orders needing attention" (`order.view`): overdue orders and `issue` campaigns with `deposit_paid` orders. A matching admin page
+- [x] Dashboard: the number of items needing attention, shown by permission
+- [x] HTTP tests: the filters; campaign detail figures match the prepared orders; the attention list includes and excludes exactly the right items; 403 without `order.view`
 
-Spec: mục "API quản trị", "Web".
+Spec: "Admin API", "Web" sections.
 
-**Quyết định khi triển khai (2026-11-16):**
-- Không có migration.
-- `AdminOrderQuery` có thêm `kind` (`standard` / `preorder` / `all`, mặc định `all`, nên hàng chờ soạn mặc định vẫn có cả đơn đặt trước đã trả đủ), `campaignId` và `remainderOverdue` (`z.stringbool()`: `true` là còn cờ quá hạn, `false` là không có cờ).
-- Chi tiết đợt (`loadCampaign`):
-  - mỗi biến thể có thêm `deposited` (đơn `deposit_paid` hay `paid`), `pendingDeposit` (đơn chờ cọc), `arrived` (đơn đã về đủ thì tính đủ số lượng, chưa về thì tính `reserved_quantity`). Tất cả tính bằng một câu SQL `campaignStats` trên đơn chưa hủy; danh sách đợt cũng dùng hàm này;
-  - có thêm `orders`: đơn chưa hủy của đợt, xếp theo `deposit_paid_at` (đơn chờ cọc sau cùng) rồi mã đơn, đúng thứ tự chia hàng về; mỗi đơn có trạng thái, số đã về, lúc cọc, hạn trả, cờ quá hạn. Không phân trang (một đợt là một lần nhập hàng).
-  `usedAllocations` vẫn giữ cho phần khóa suất (ticket 02, 04, 05).
-- `OrderPreorder.campaignId`. Trang đơn admin có link tới đợt; bảng giao dịch có cột "Khoản" (`PAYMENT_PURPOSE_LABELS`: trả đủ / tiền cọc / phần còn lại).
-- `GET /api/admin/preorder-campaigns/attention` (`order.view`, đặt trước `/:id`), trả `PreorderAttention`:
-  - `overdueOrders`: đơn đặt trước `processing` + `deposit_paid` còn cờ quá hạn, xếp theo hạn trả;
-  - `issueCampaigns`: đợt `supply_status = issue` còn đơn đã cọc chưa trả đủ (kể cả đơn đã về hàng), kèm số đơn đó (`depositedOrders`). Ban đầu chỉ tính đơn chưa về hàng; review 2026-11-16 chỉ ra lệch so với spec "đợt đang `issue` có đơn đã cọc", nên đã sửa;
-  - `total` cho dashboard.
+**Implementation decisions (2026-11-16):**
+- No migration.
+- `AdminOrderQuery` gains `kind` (`standard` / `preorder` / `all`, default `all`, so the packing queue still includes fully paid pre-orders by default), `campaignId` and `remainderOverdue` (`z.stringbool()`: `true` means the overdue flag is set, `false` means no flag).
+- Campaign detail (`loadCampaign`):
+  - each variant gains `deposited` (orders `deposit_paid` or `paid`), `pendingDeposit` (orders awaiting deposit), `arrived` (fully arrived orders count their full quantity, others count `reserved_quantity`). All computed with one SQL query `campaignStats` over non-cancelled orders; the campaign list uses it too;
+  - gains `orders`: the campaign's non-cancelled orders, sorted by `deposit_paid_at` (orders awaiting deposit last) then order number, exactly the allocation order; each order has its status, arrived quantity, deposit time, deadline, overdue flag. Not paged (one campaign is one shipment).
+  `usedAllocations` stays for the allocation locking (tickets 02, 04, 05).
+- `OrderPreorder.campaignId`. The admin order page links to the campaign; the transactions table has a "Khoản" (payment) column (`PAYMENT_PURPOSE_LABELS`: paid in full / deposit / remaining balance).
+- `GET /api/admin/preorder-campaigns/attention` (`order.view`, declared before `/:id`), returning `PreorderAttention`:
+  - `overdueOrders`: `processing` + `deposit_paid` pre-orders still flagged overdue, sorted by deadline;
+  - `issueCampaigns`: campaigns with `supply_status = issue` that still have deposit-paid orders not paid in full (including arrived orders), with the number of such orders (`depositedOrders`). At first only orders not yet arrived were counted; the 2026-11-16 review pointed out the gap with the spec's "a campaign at `issue` with deposit-paid orders", so it was fixed;
+  - `total` for the dashboard.
 - Web:
-  - trang Đơn hàng có bộ lọc loại đơn, ô "Quá hạn trả phần còn lại", nhận `?campaignId=` và `?remainderOverdue=true` từ link, và nhãn "Đặt trước" dưới mã đơn;
-  - chi tiết đợt có thêm ba cột số liệu và bảng "Đơn theo thứ tự cọc", kèm link sang trang Đơn hàng đã lọc theo đợt;
-  - trang mới `/admin/preorders/attention`, mục menu "Đặt trước cần xử lý" (`order.view`);
-  - dashboard có thêm số đếm "Đặt trước cần xử lý", lọc theo quyền của trang đó qua `ADMIN_MENU_ITEMS` như hai số đếm có sẵn.
-- Test: `api/test/preorder-admin.test.ts` (6 test). Toàn bộ bộ test API (50 file, 528 test) và test web (12) qua.
-- **Chưa xem bằng trình duyệt.** Ticket 11 (E2E) sẽ đi qua các trang này.
+  - the Orders page has an order kind filter, a "Quá hạn trả phần còn lại" (remaining balance overdue) checkbox, accepts `?campaignId=` and `?remainderOverdue=true` from links, and has a "Đặt trước" label under the order number;
+  - campaign detail gains three figure columns and an "Đơn theo thứ tự cọc" (orders in deposit order) table, with a link to the Orders page filtered by campaign;
+  - a new page `/admin/preorders/attention`, menu entry "Đặt trước cần xử lý" (`order.view`);
+  - the dashboard gains a "Đặt trước cần xử lý" count, filtered by that page's permission through `ADMIN_MENU_ITEMS` like the two existing counts.
+- Tests: `api/test/preorder-admin.test.ts` (6 tests). The whole API suite (50 files, 528 tests) and web tests (12) pass.
+- **Not yet viewed in a browser.** Ticket 11 (E2E) will go through these pages.

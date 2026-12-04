@@ -1,34 +1,34 @@
-# 02: Nhân viên đăng nhập và phiên JWT
+# 02: Staff sign-in and JWT sessions
 
 **What to build:**
-- Owner đầu tiên được tạo bằng lệnh seed hoặc CLI lúc cài đặt.
-- Nhân viên đăng nhập tại `/admin/login` và vào một trang quản trị trống, chỉ hiển thị tên của mình.
-- Phiên giữ được qua các lần tải lại trang nhờ refresh token. Phiên tự hết hạn sau 12 giờ. Đăng xuất được.
-- Cùng API đó dùng được cho app mobile sau này: refresh token gửi qua body thay vì cookie.
+- The first owner is created by a seed command or CLI at installation.
+- Staff sign in at `/admin/login` and reach an empty admin page showing only their name.
+- The session survives page reloads thanks to the refresh token. The session expires by itself after 12 hours. Signing out works.
+- The same API works for a future mobile app: the refresh token is sent in the body instead of a cookie.
 
-Ticket này dựng lõi xác thực dùng chung. Ticket 05 tái sử dụng lõi này cho miền khách.
+This ticket builds the shared authentication core. Ticket 05 reuses this core for the customer domain.
 
-**Blocked by:** 01 (Khung chạy được end-to-end)
+**Blocked by:** 01 (End-to-end walking skeleton)
 
 **Status:** resolved
 
-- [x] Bảng `staff` riêng, mật khẩu băm bằng argon2id, có sẵn chỗ cho 2FA nhưng chưa bật; không có endpoint tự đăng ký
-- [x] Lệnh seed/CLI tạo owner đầu tiên, chạy lại không tạo trùng
-- [x] Access token sống 15 phút, audience staff, payload không chứa permission
-- [x] Refresh token sống 12 giờ, lưu dạng hash, có family; mỗi lần refresh cấp token mới và vô hiệu token cũ
-- [x] Dùng lại một refresh token đã dùng thì cả family bị thu hồi, và các refresh sau đó của family đều bị từ chối
-- [x] `X-Client: web`: refresh token nằm trong cookie httpOnly, Secure, SameSite=Strict, path chỉ là endpoint refresh. `X-Client: mobile`: refresh token gửi và nhận qua body
-- [x] Đăng xuất thu hồi refresh token hiện tại
-- [x] Middleware của `/api/admin/*` chỉ chấp nhận access token còn hạn có audience staff
-- [x] Sai email hoặc mật khẩu trả cùng một thông báo, không tiết lộ email có tồn tại hay không
-- [x] Trang `/admin` (SPA) có màn hình đăng nhập, giữ access token trong bộ nhớ, tự refresh khi hết hạn, có nút đăng xuất
-- [x] Có test qua HTTP cho: đăng nhập, refresh có rotation, dùng lại token thì thu hồi family, cả hai kênh web và mobile, đăng xuất
+- [x] A separate `staff` table, passwords hashed with argon2id, room for 2FA but not enabled; no self sign-up endpoint
+- [x] A seed/CLI command creates the first owner, running it again creates no duplicate
+- [x] Access tokens live 15 minutes, audience staff, the payload holds no permissions
+- [x] Refresh tokens live 12 hours, stored hashed, with a family; each refresh issues a new token and invalidates the old one
+- [x] Reusing an already used refresh token revokes the whole family, and every later refresh of that family is rejected
+- [x] `X-Client: web`: the refresh token is in an httpOnly, Secure, SameSite=Strict cookie whose path is only the refresh endpoint. `X-Client: mobile`: the refresh token is sent and received in the body
+- [x] Signing out revokes the current refresh token
+- [x] The `/api/admin/*` middleware only accepts valid access tokens with the staff audience
+- [x] A wrong email or password returns the same message, not revealing whether the email exists
+- [x] The `/admin` page (SPA) has a sign-in screen, keeps the access token in memory, refreshes by itself on expiry, has a sign-out button
+- [x] HTTP tests for: sign-in, refresh with rotation, reuse revoking the family, both the web and mobile channels, sign-out
 
 ## Comments
 
-**2026-10-21:** Hoàn thành ở commit `ff21930`. Đã kiểm tra bằng chạy thật:
-- `pnpm lint`, `pnpm typecheck`, `pnpm test` ở gốc repo đều xanh (25 test, trong đó 16 test xác thực qua HTTP).
-- `docker compose up --build`: `pnpm seed:owner` chạy hai lần chỉ tạo một owner; qua Caddy, đăng nhập kênh web đặt cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/admin/auth/refresh`, refresh trả 200, đăng xuất trả 204 rồi refresh bị 401. Màn hình `/admin/login` và trang `/admin` (tự refresh khi tải lại, đăng xuất) đã được kiểm tra trên trình duyệt.
-- Hạn phiên 12 giờ là tuyệt đối từ lúc đăng nhập: token mới khi rotation kế thừa hạn của family. Hai mốc 15 phút và 12 giờ không có test tự động vì app chưa nhận đồng hồ tiêm vào.
-- Đăng xuất là `DELETE /api/admin/auth/refresh`, để cookie chỉ gửi tới endpoint refresh vẫn tới được.
-- Để lại cho ticket sau: thu hồi mọi refresh token khi khóa tài khoản hoặc đổi role (03), khi đổi mật khẩu và rate limit đăng nhập (06). Mở hai tab quản trị cùng tải lại một lúc sẽ bị coi là dùng lại refresh token và thu hồi cả family; cần quyết định có thêm khoảng ân hạn ngắn hay không.
+**2026-10-21:** Completed in commit `ff21930`. Checked by actually running:
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` at the repo root are all green (25 tests, 16 of them authentication tests over HTTP).
+- `docker compose up --build`: running `pnpm seed:owner` twice creates only one owner; through Caddy, web-channel sign-in sets the cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/admin/auth/refresh`, refresh returns 200, sign-out returns 204 and then refresh gets 401. The `/admin/login` screen and the `/admin` page (refreshing on reload, signing out) were checked in a browser.
+- The 12 hour session limit is absolute from sign-in: new tokens from rotation inherit the family's expiry. The 15 minute and 12 hour limits have no automated tests since the app does not take an injected clock yet.
+- Sign-out is `DELETE /api/admin/auth/refresh`, so the cookie, sent only to the refresh endpoint, still reaches it.
+- Left for later tickets: revoking all refresh tokens when locking the account or changing roles (03), on password change and sign-in rate limiting (06). Two admin tabs reloading at the same moment count as reusing a refresh token and revoke the whole family; whether to add a short grace period still needs deciding.

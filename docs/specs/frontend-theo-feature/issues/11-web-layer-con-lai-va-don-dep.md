@@ -1,7 +1,7 @@
-# 11: Web: layer `account`, `support`, `content`, `chatbot` và dọn dẹp
+# 11: Web: the `account`, `support`, `content`, `chatbot` layers and cleanup
 
 **What to build:**
-- Chuyển nốt các trang khách; `web/app/` chỉ còn khung.
+- Move the remaining customer pages; `web/app/` keeps only the shell.
 
 **Blocked by:** 10
 
@@ -10,35 +10,35 @@
 - [x] `account`: `dang-ky`, `dang-nhap`, `quen-mat-khau`, `dat-lai-mat-khau`, `xac-minh-email`, `tai-khoan/index`; useCustomerSession.
 - [x] `support`: `yeu-cau/[code]`, `tai-khoan/yeu-cau/[code]`; SupportRequests, SupportThread; supportClient.
 - [x] `content`: `trang/[slug]`.
-- [x] `chatbot`: ChatWidget, chat. Test `chat.test.ts` đổi import.
-- [x] `web/app/` chỉ còn `app.vue`, `error.vue`, `layouts/default.vue`, `assets/`. Bỏ khai báo `components.dirs` trong `nuxt.config.ts` nếu không cần nữa.
-- [x] Sửa mục "Web" trong `CODING_STANDARDS.md`: quy tắc layer, quy tắc trang không gọi API, ranh giới feature.
-- [x] Typecheck, lint, test, `pnpm smoke`, `pnpm e2e` xanh.
+- [x] `chatbot`: ChatWidget, chat. The `chat.test.ts` test changes its import.
+- [x] `web/app/` keeps only `app.vue`, `error.vue`, `layouts/default.vue`, `assets/`. Drop the `components.dirs` declaration in `nuxt.config.ts` if no longer needed.
+- [x] Update the "Web" section of `CODING_STANDARDS.md`: layer rules, the no-API-calls-in-pages rule, feature boundaries.
+- [x] Typecheck, lint, tests, `pnpm smoke`, `pnpm e2e` green.
 
 Spec: `docs/specs/frontend-theo-feature/spec.md`.
 
-**Quyết định khi triển khai (2026-11-29):**
+**Implementation decisions (2026-11-29):**
 - `account`:
-  - `accountApi` (quên mật khẩu, đặt lại mật khẩu, xác minh email, gửi lại thư xác minh) và `useAccountApi()`, `useEmailVerification(token)` (giữ key `verify-email`, chạy lúc render phía server).
-  - `useCustomerSession` nằm ở layer này. Mọi layer khác dùng nó qua auto-import để lấy `accountFetch`, `optionalAuthFetch`.
-- `support`: `supportClient.ts` vốn đã là lớp gọi API của support (client theo tài khoản, link đơn, link liên hệ), nên giữ nguyên tên và nội dung, chỉ dời vào layer.
+  - `accountApi` (forgotten password, password reset, email verification, resending the verification email) and `useAccountApi()`, `useEmailVerification(token)` (keeping the `verify-email` key, running during server render).
+  - `useCustomerSession` lives in this layer. Every other layer uses it through auto-import to get `accountFetch` and `optionalAuthFetch`.
+- `support`: `supportClient.ts` already was support's API layer (clients for the account, the order link, the contact link), so it keeps its name and content and only moves into the layer.
 - `content`:
-  - `contentApi` (`page`, `footer`) và `useContentPage(slug)`, `useSiteFooter()` (giữ key `page-<slug>`, `site-footer`).
-  - Chân trang trong `layouts/default.vue` giờ dùng `useSiteFooter()`; menu đã dùng `useSiteMenu()` từ ticket 09. Layout không còn gọi `$fetch`.
-- `chatbot`: `chatApi` (`status`, `conversation`, `send`, `handoff`) và `useChatApi()`. Chuyển cho nhân viên đi qua `optionalAuthFetch`, để yêu cầu gắn vào tài khoản khi khách đã đăng nhập.
-- `components.dirs` chỉ còn thư mục component của web-kit. Component trong `layers/*/app/components` do Nuxt tự quét.
-- Mục "Web" của `CODING_STANDARDS.md` thêm quy tắc layer của web khách:
-  - khuôn thư mục của một layer;
-  - trang không gọi API, `<feature>Api.ts` nhận hàm fetch;
-  - tên export phải là duy nhất;
-  - không dùng hàm trong `utils/` của layer khác;
-  - không dùng `~/` trong layer.
+  - `contentApi` (`page`, `footer`) and `useContentPage(slug)`, `useSiteFooter()` (keeping the keys `page-<slug>`, `site-footer`).
+  - The footer in `layouts/default.vue` now uses `useSiteFooter()`; the menu has used `useSiteMenu()` since ticket 09. The layout no longer calls `$fetch`.
+- `chatbot`: `chatApi` (`status`, `conversation`, `send`, `handoff`) and `useChatApi()`. Handoff goes through `optionalAuthFetch`, so the request is attached to the account when the customer is signed in.
+- `components.dirs` keeps only web-kit's component folder. Components in `layers/*/app/components` are scanned by Nuxt itself.
+- The "Web" section of `CODING_STANDARDS.md` adds the customer web's layer rules:
+  - a layer's folder pattern;
+  - pages do not call the API, `<feature>Api.ts` takes a fetch function;
+  - export names must be unique;
+  - no functions from another layer's `utils/`;
+  - no `~/` inside a layer.
 
-  README cập nhật mô tả `web/`.
-- Test:
-  - `chat.test.ts` đổi import.
-  - `accountContentChatApi.test.ts` (5 test): kiểu fetch của từng lệnh, mã hóa slug, chân trang gọi song song hai API, chatbot chuyển cho nhân viên qua `optionalAuth`.
-- Kiểm local:
-  - Test web 34/34; typecheck, lint xanh; `nuxt build` qua.
+  The README updates the description of `web/`.
+- Tests:
+  - `chat.test.ts` changed its import.
+  - `accountContentChatApi.test.ts` (5 tests): the fetch kind of each call, slug encoding, the footer calling two APIs in parallel, chatbot handoff through `optionalAuth`.
+- Checked locally:
+  - Web tests 34/34; typecheck, lint green; `nuxt build` passes.
   - `pnpm smoke` 35/35.
-  - `pnpm e2e` 14/14 (gồm support và chatbot).
+  - `pnpm e2e` 14/14 (including support and chatbot).

@@ -1,46 +1,46 @@
-# Spec: Frontend theo feature, admin là SPA riêng
+# Spec: A feature-based frontend, with the admin as a separate SPA
 
 **Status:** resolved
 
-Quyết định ghi ở ADR 0019, chủ dự án chọn ngày 2026-11-28. Đây là refactor lớn: không đổi URL, không đổi hợp đồng HTTP, không đổi API, không có migration.
+The decision is recorded in ADR 0019, chosen by the project owner on 2026-11-28. This is a large refactor: no URL changes, no HTTP contract changes, no API changes, no migration.
 
 ## Problem Statement
 
-`web/app` xếp code theo loại file:
-- `components/` có 19 component của khách xen với component dùng chung; `components/admin/` có 18 component quản trị.
-- `utils/` có 23 file và `composables/` có 7 file thuộc đủ mọi miền, từ giỏ hàng, nhãn đơn hàng tới menu admin.
-- 57 trong số 67 trang tự gọi API (`useAsyncData`, `adminFetch`) và tự parse response ngay trong trang.
-- Admin (khoảng 12.700 dòng, 39 trang) và trang khách (khoảng 5.800 dòng) nằm chung một app Nuxt. Admin chỉ chạy ở trình duyệt (`ssr: false`).
+`web/app` groups code by file type:
+- `components/` has 19 customer components mixed with shared ones; `components/admin/` has 18 admin components.
+- `utils/` has 23 files and `composables/` has 7 files belonging to every domain, from the cart and order labels to the admin menu.
+- 57 of 67 pages call the API themselves (`useAsyncData`, `adminFetch`) and parse responses right in the page.
+- The admin (about 12,700 lines, 39 pages) and the customer pages (about 5,800 lines) share one Nuxt app. The admin runs only in the browser (`ssr: false`).
 
-Muốn sửa một chức năng thì phải lục ba bốn thư mục. Backend đã có khuôn module (ADR 0018), còn frontend thì chưa có khuôn nào.
+Changing one feature means digging through three or four folders. The backend has a module pattern (ADR 0018); the frontend has none.
 
 ## Solution
 
-### Cấu trúc thư mục
+### Folder structure
 
 ```
-web-kit/                         # @ecommerce/web-kit: code dùng chung cho web và admin
+web-kit/                         # @ecommerce/web-kit: code shared by web and admin
 ├── src/
-│   ├── session/tokenSession.ts  # createTokenSession (ofetch + vue ref, không phụ thuộc Nuxt)
+│   ├── session/tokenSession.ts  # createTokenSession (ofetch + vue ref, no Nuxt dependency)
 │   ├── errors/apiErrorMessage.ts
 │   ├── format/                  # dates, catalogFormat, renderMarkdown
 │   ├── labels/                  # orderLabels, supportLabels, commitmentKind
 │   ├── components/              # SupportAttachments, SupportImagePicker, SupportLinesPicker
 │   └── index.ts
-└── tailwind-preset.ts           # màu, font, container: web và admin cùng dùng
+└── tailwind-preset.ts           # colours, fonts, container: shared by web and admin
 
-web/                             # Nuxt: chỉ còn trang khách
-├── app/                         # khung: app.vue, error.vue, layouts/default.vue, assets
+web/                             # Nuxt: customer pages only
+├── app/                         # shell: app.vue, error.vue, layouts/default.vue, assets
 ├── layers/
-│   ├── shared/app/              # useSeo, seo, pageError: chỉ dùng trong web
+│   ├── shared/app/              # useSeo, seo, pageError: used only in web
 │   └── <feature>/
-│       ├── nuxt.config.ts       # defineNuxtConfig({}); layer không khai gì thêm
+│       ├── nuxt.config.ts       # defineNuxtConfig({}); the layer declares nothing else
 │       └── app/
-│           ├── pages/           # đường dẫn giữ nguyên như hiện tại
+│           ├── pages/           # paths unchanged
 │           ├── components/
-│           ├── composables/     # use<Việc>(): bọc useAsyncData + gọi api, trả dữ liệu đã parse
-│           └── utils/           # <feature>Api.ts: hàm gọi API thuần; nhãn, tính toán riêng của feature
-├── server/routes/               # robots.txt, sitemap.xml (giữ nguyên)
+│           ├── composables/     # use<Task>(): wraps useAsyncData + api calls, returns parsed data
+│           └── utils/           # <feature>Api.ts: plain API functions; the feature's own labels and calculations
+├── server/routes/               # robots.txt, sitemap.xml (unchanged)
 └── nuxt.config.ts
 
 admin/                           # @ecommerce/admin: Vue 3 + Vite + vue-router, base `/admin/`
@@ -50,27 +50,27 @@ admin/                           # @ecommerce/admin: Vue 3 + Vite + vue-router, 
 │   ├── main.ts
 │   ├── App.vue
 │   ├── app/
-│   │   ├── router.ts            # gộp routes của mọi feature; đường dẫn giữ tiền tố /admin
-│   │   ├── guard.ts             # thay middleware admin-auth
+│   │   ├── router.ts            # merges every feature's routes; paths keep the /admin prefix
+│   │   ├── guard.ts             # replaces the admin-auth middleware
 │   │   ├── AdminLayout.vue
 │   │   ├── NotFoundPage.vue
-│   │   └── home/                # trang tổng quan /admin: HomePage.vue + homeApi.ts
+│   │   └── home/                # the /admin overview page: HomePage.vue + homeApi.ts
 │   ├── shared/                  # useAdminSession (adminFetch), permissions, menu.ts (ADMIN_PAGE_PERMISSIONS),
-│   │                            # component UI dùng chung trong admin
-│   ├── assets/                  # main.css (tokens của web-kit + Tailwind), admin.css
+│   │                            # UI components shared within the admin
+│   ├── assets/                  # main.css (web-kit tokens + Tailwind), admin.css
 │   └── features/<feature>/
-│       ├── routes.ts            # RouteRecordRaw[]; meta.permission thay definePageMeta
-│       ├── api.ts               # gọi /api/admin/..., parse bằng schema shared
-│       ├── pages/               # <Tên>Page.vue
+│       ├── routes.ts            # RouteRecordRaw[]; meta.permission replaces definePageMeta
+│       ├── api.ts               # calls /api/admin/..., parses with shared schemas
+│       ├── pages/               # <Name>Page.vue
 │       ├── components/
 │       ├── composables/
-│       └── index.ts             # export routes và phần feature khác được dùng
+│       └── index.ts             # exports routes and what other features may use
 └── test/
 ```
 
-### Bảng feature
+### Feature table
 
-Có 12 feature. Feature nào không có phần khách hoặc không có phần admin thì bỏ trống phía đó.
+There are 12 features. A feature with no customer side or no admin side leaves that side empty.
 
 | Feature | Web (layer) | Admin (feature) |
 |---|---|---|
@@ -80,54 +80,54 @@ Có 12 feature. Feature nào không có phần khách hoặc không có phần a
 | `order` | `don-hang/[code]`, `tai-khoan/don-hang/[code]`; OrderView, AccountOrders; orderToken | `orders/*`; FulfillmentPanel, ExceptionsPanel, CancelPaidForm |
 | `payment` | `thanh-toan-gia-lap` | `reconciliation`; ReconciliationPanel, RefundPanel |
 | `preorder` | `dat-truoc/[variantId]` | `preorders/*`; PreorderCampaignForm |
-| `stock` | không có | `stock/*` |
+| `stock` | none | `stock/*` |
 | `support` | `yeu-cau/[code]`, `tai-khoan/yeu-cau/[code]`; SupportRequests, SupportThread; supportClient | `support/*`, `return-windows`; SupportReturnPanel, SupportWarrantyPanel |
 | `account` | `dang-ky`, `dang-nhap`, `quen-mat-khau`, `dat-lai-mat-khau`, `xac-minh-email`, `tai-khoan/index`; useCustomerSession | `login`, `staff`, `audit` |
 | `content` | `trang/[slug]` | `pages/*`, `legal-info` |
-| `report` | không có | `reports/*` (cả `reports.vue`); ReportExportButton, useReportPeriod |
+| `report` | none | `reports/*` (including `reports.vue`); ReportExportButton, useReportPeriod |
 | `chatbot` | ChatWidget; chat | `chatbot/*` |
 
-Đặt ở `web-kit`: tokenSession, apiErrorMessage, dates, catalogFormat, renderMarkdown, orderLabels, supportLabels, commitmentKind, productType (PRODUCT_TYPE_LABELS, ticket 03), và ba component Support* mà cả hai phía cùng dùng. Các file chỉ admin dùng (preorderLabels, stockLabels, voucherLabels, auditLabels, contentPageKind) ở lại `web/app/utils` tới khi feature admin tương ứng được chuyển (ticket 03–07), rồi vào feature đó.
+In `web-kit`: tokenSession, apiErrorMessage, dates, catalogFormat, renderMarkdown, orderLabels, supportLabels, commitmentKind, productType (PRODUCT_TYPE_LABELS, ticket 03), and the three Support* components both sides use. Files used only by the admin (preorderLabels, stockLabels, voucherLabels, auditLabels, contentPageKind) stay in `web/app/utils` until the matching admin feature moves (tickets 03–07), then go into that feature.
 
-### Quy tắc
+### Rules
 
-1. **Trang không gọi API.** Không có `$fetch`, `useAsyncData`, `adminFetch` hay `X.parse(...)` trong file trang. Trang gọi composable hoặc hàm `api` của feature mình.
-2. **Ranh giới feature.** Admin: một feature chỉ import `features/<khác>/index.ts`, không import file bên trong; ESLint (`no-restricted-imports`) chặn điều này. Web: Nuxt auto-import mọi layer chung một không gian tên, nên tên export phải là duy nhất. Layer chỉ dùng component và composable của layer khác, không dùng hàm trong `utils/` của layer khác.
-3. **Gọi API ở web khách:** SSR gọi qua `useAsyncData` với `apiBase` (giữ quy tắc hiện tại trong CODING_STANDARDS). Hàm trong `<feature>Api.ts` nhận base URL hoặc hàm fetch, nên test được mà không cần Nuxt.
-4. **Quyền ở admin:** route khai `meta: { permission }`, guard trong `router.ts` kiểm tra quyền (giữ hành vi của middleware cũ: chưa đăng nhập thì thử refresh rồi mới về `/admin/login`; thiếu quyền thì về `/admin`). Link, nút và số liệu dẫn sang trang khác vẫn lọc bằng `canOpen` dựa trên `ADMIN_PAGE_PERMISSIONS`.
-5. **Không đổi HTML khách nhận và không đổi giao diện admin.** Chuyển code giữ nguyên markup và class Tailwind.
-6. **Comment tiếng Anh, ngắn** (quy ước của repo).
+1. **Pages do not call the API.** No `$fetch`, `useAsyncData`, `adminFetch` or `X.parse(...)` in page files. Pages call their feature's composables or `api` functions.
+2. **Feature boundaries.** Admin: a feature imports only `features/<other>/index.ts`, never internal files; ESLint (`no-restricted-imports`) blocks this. Web: Nuxt auto-imports every layer into one namespace, so export names must be unique. A layer uses only another layer's components and composables, never functions in another layer's `utils/`.
+3. **API calls in the customer web:** SSR calls go through `useAsyncData` with `apiBase` (keeping the current CODING_STANDARDS rule). Functions in `<feature>Api.ts` take a base URL or a fetch function, so they are testable without Nuxt.
+4. **Admin permissions:** routes declare `meta: { permission }`, and the guard in `router.ts` checks it (keeping the old middleware's behaviour: when not signed in, try refresh before going to `/admin/login`; when lacking permission, go to `/admin`). Links, buttons and figures leading to other pages are still filtered by `canOpen` based on `ADMIN_PAGE_PERMISSIONS`.
+5. **No change to the HTML customers receive and no change to the admin's look.** Moved code keeps its markup and Tailwind classes.
+6. **Comments in short English** (repo convention).
 
-### Deploy và chạy local
+### Deployment and local runs
 
-- **Netlify (ADR 0011):** build command build cả `@ecommerce/web` lẫn `@ecommerce/admin`, rồi chép `admin/dist` vào `web/dist/admin`. Redirect `/admin/*` → `/admin/index.html` (200) đặt sau redirect `/api/*`. Header `cache-control: no-store` và `x-robots-tag: noindex, nofollow` cho `/admin/*` chuyển từ `routeRules` sang `[[headers]]`; riêng `/admin/assets/*` (file có hash) được phép cache.
-- **Docker/Caddy:** thêm service `admin` (build tĩnh, phục vụ bằng `caddy file_server`). `Caddyfile` thêm `handle /admin*` → `admin:80`, đặt trước `handle` mặc định.
-- **Dev:** `pnpm --filter @ecommerce/admin dev` chạy Vite với proxy `/api` sang API local, nên cookie vẫn cùng origin.
-- **CI:** `pnpm typecheck`, `pnpm lint` và `pnpm test` (đều chạy theo `-r`) tự gồm admin và web-kit. Job unit test thêm `pnpm --filter @ecommerce/admin test`. Bước build cho E2E dựng thêm admin.
+- **Netlify (ADR 0011):** the build command builds both `@ecommerce/web` and `@ecommerce/admin`, then copies `admin/dist` into `web/dist/admin`. The redirect `/admin/*` → `/admin/index.html` (200) goes after the `/api/*` redirect. The `cache-control: no-store` and `x-robots-tag: noindex, nofollow` headers for `/admin/*` move from `routeRules` to `[[headers]]`; only `/admin/assets/*` (hashed files) may be cached.
+- **Docker/Caddy:** add an `admin` service (static build, served by `caddy file_server`). The `Caddyfile` adds `handle /admin*` → `admin:80`, before the default `handle`.
+- **Dev:** `pnpm --filter @ecommerce/admin dev` runs Vite with an `/api` proxy to the local API, so cookies stay same-origin.
+- **CI:** `pnpm typecheck`, `pnpm lint` and `pnpm test` (all run with `-r`) include the admin and web-kit automatically. The unit test job adds `pnpm --filter @ecommerce/admin test`. The E2E build step also builds the admin.
 
 ## Implementation Decisions
 
-- Admin dựng trọn trên nhánh trong lúc web vẫn phục vụ `/admin` cũ. Chỉ ticket chuyển hẳn (08) mới đổi routing và xóa admin khỏi Nuxt, nên mọi commit trên nhánh vẫn chạy được.
-- Admin dùng cùng phiên bản Vue, Tailwind 3, `lucide-vue-next` như web. Không thêm thư viện state (Pinia): session vẫn là biến cấp module như hiện tại.
-- `useAdminSession` không gọi `navigateTo` nữa mà nhận `router`. Lỗi 401 vẫn đưa về `/admin/login`.
-- `<title>` của admin đặt trong `router.afterEach` theo `meta.title`, nếu trang hiện có đặt tiêu đề.
+- The admin is built in full on the branch while the web still serves the old `/admin`. Only the cutover ticket (08) changes routing and removes the admin from Nuxt, so every commit on the branch still runs.
+- The admin uses the same Vue version, Tailwind 3 and `lucide-vue-next` as the web. No state library (Pinia): the session stays a module-level variable as now.
+- `useAdminSession` no longer calls `navigateTo` but takes a `router`. A 401 still leads to `/admin/login`.
+- The admin's `<title>` is set in `router.afterEach` from `meta.title`, where the current page sets a title.
 
 ## Testing Decisions
 
-- Lưới an toàn là E2E (8 spec Playwright) và `scripts/smoke.ts`. URL không đổi nên không sửa test; ticket nào làm test đỏ thì sửa code, không sửa test.
-- Vitest của web (`cart`, `chat`, `seo`) chuyển theo file nguồn: chỉ đổi đường dẫn import.
-- Thêm unit test cho guard của admin (chưa đăng nhập, refresh thành công, thiếu quyền) và cho `canOpen`.
-- Mỗi ticket chạy typecheck, lint, unit test; mở thử bằng trình duyệt những trang vừa chuyển. E2E đầy đủ chạy ở ticket 08 và trên CI.
+- The safety net is E2E (8 Playwright specs) and `scripts/smoke.ts`. URLs do not change, so tests are not changed; when a ticket turns a test red, fix the code, not the test.
+- The web's Vitest tests (`cart`, `chat`, `seo`) move with their source files: only import paths change.
+- Add unit tests for the admin guard (not signed in, refresh succeeds, missing permission) and for `canOpen`.
+- Each ticket runs typecheck, lint, unit tests; open the moved pages in a browser. Full E2E runs in ticket 08 and in CI.
 
 ## Out of Scope
 
-- Đổi giao diện, đổi UX, thêm tính năng.
-- Đổi API, đổi cookie, CORS.
-- Store toàn cục (Pinia), thư viện data fetching (TanStack Query).
-- Generator sinh feature (có thể làm sau nếu cần).
-- Chuyển web khách sang SPA.
+- Changing the look, the UX, or adding features.
+- Changing the API, cookies, CORS.
+- A global store (Pinia), a data fetching library (TanStack Query).
+- A feature generator (can be done later if needed).
+- Turning the customer web into an SPA.
 
 ## Further Notes
 
-- Thứ tự ticket: 01 web-kit → 02 khung admin → 03–07 chuyển các feature admin (song song được) → 08 chuyển hẳn → 09 khung layer + catalog → 10, 11 các layer còn lại và dọn dẹp.
-- Sau khi xong: sửa mục "Web" trong `CODING_STANDARDS.md` (bỏ quy tắc `components/admin/`, thêm quy tắc layer/feature), `docs/deploy.md`, README.
+- Ticket order: 01 web-kit → 02 admin shell → 03–07 move the admin features (in parallel) → 08 cutover → 09 layer shell + catalog → 10, 11 the remaining layers and cleanup.
+- Afterwards: update the "Web" section of `CODING_STANDARDS.md` (drop the `components/admin/` rule, add the layer/feature rules), `docs/deploy.md`, the README.

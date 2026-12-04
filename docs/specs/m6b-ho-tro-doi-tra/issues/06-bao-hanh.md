@@ -1,54 +1,54 @@
-# 06: Bảo hành
+# 06: Warranty
 
 **What to build:**
-- Khách báo lỗi một dòng đơn đã giao, kèm mô tả và ảnh.
-- Nhân viên thấy sản phẩm có cam kết bảo hành hay không. Nhân viên ghi các mốc: nhận hàng của khách → gửi hãng hay sửa → trả lại khách (mã vận đơn), và kết quả.
-- Kết quả "đổi mới" hay "hoàn tiền" tạo yêu cầu đổi hoặc trả nối tiếp.
+- Customers report a fault on a delivered order line, with a description and images.
+- Staff see whether the product has a warranty commitment. Staff record milestones: customer's item received → sent to the brand or repaired → returned to the customer (tracking number), and the outcome.
+- The outcome "replaced" or "refunded" creates a follow-up exchange or return request.
 
 **Blocked by:** 05
 
 **Status:** resolved
 
-- [x] Migration: các cột mốc bảo hành, kết quả (`repaired`, `replaced`, `rejected`, `refunded`) và ghi chú kết quả trên `support_request`, kèm check thứ tự mốc.
-- [x] Tạo yêu cầu `warranty`: một dòng của đơn `completed`, số lượng, mô tả. Chi tiết có `hasWarrantyCommitment`: sản phẩm của dòng có cam kết loại `warranty` (ADR 0005).
-- [x] Ghi mốc (`support.handle`), đúng thứ tự, sai thì 409. Không mốc nào đụng tới tồn.
-- [x] Kết quả (`support.handle`):
-  - `repaired` cần đã trả lại khách;
-  - `rejected` cần lý do;
-  - `replaced` tạo yêu cầu `exchange` cùng biến thể, đã chấp nhận, nối với yêu cầu bảo hành (hàng cũ coi như đã nhận ở mốc bảo hành; kho chỉ còn bàn giao);
-  - `refunded` tạo yêu cầu `return` đã chấp nhận, nối với yêu cầu bảo hành.
+- [x] Migration: warranty milestone columns, the outcome (`repaired`, `replaced`, `rejected`, `refunded`) and an outcome note on `support_request`, with a milestone order check.
+- [x] Creating a `warranty` request: one line of a `completed` order, quantity, description. Detail has `hasWarrantyCommitment`: the line's product has a commitment of type `warranty` (ADR 0005).
+- [x] Recording milestones (`support.handle`), in order, otherwise 409. No milestone touches stock.
+- [x] Outcome (`support.handle`):
+  - `repaired` requires the item returned to the customer;
+  - `rejected` requires a reason;
+  - `replaced` creates an `exchange` request for the same variant, already accepted, linked to the warranty request (the old item counts as received at the warranty milestone; the warehouse only has to hand over);
+  - `refunded` creates an accepted `return` request, linked to the warranty request.
 
-  Yêu cầu bảo hành thành `resolved` (hoặc `rejected`).
+  The warranty request becomes `resolved` (or `rejected`).
 - [x] Web:
-  - khách: form bảo hành, mốc và kết quả ở trang yêu cầu;
-  - admin: khối bảo hành (cảnh báo không có cam kết, các mốc, kết quả; xác nhận trước khi tạo yêu cầu nối tiếp).
-- [x] Test:
-  - cảnh báo không có cam kết;
-  - mốc sai thứ tự thì 409;
-  - tồn không đổi qua các mốc;
-  - `replaced` và `refunded` tạo yêu cầu nối tiếp đúng trạng thái;
-  - `rejected` không có lý do thì 400.
+  - customers: a warranty form, milestones and outcome on the request page;
+  - admin: a warranty block (no-commitment warning, milestones, outcome; confirmation before creating a follow-up request).
+- [x] Tests:
+  - the no-commitment warning;
+  - milestones out of order give 409;
+  - stock unchanged across milestones;
+  - `replaced` and `refunded` create follow-up requests in the right state;
+  - `rejected` without a reason gives 400.
 
-Spec: mục "Quy tắc" (bảo hành), ADR 0005.
+Spec: "Rules" section (warranty), ADR 0005.
 
-**Quyết định khi triển khai (2026-11-18):**
+**Implementation decisions (2026-11-18):**
 - Migration `20261117001100_support_warranty`:
   - enum `warranty_outcome`;
-  - các cột `warranty_received_at`, `warranty_sent_at`, `warranty_returned_at`, `warranty_return_carrier`, `warranty_return_tracking_number`, `warranty_outcome`, `warranty_outcome_note` trên `support_request`;
-  - `support_request_warranty_check`: mốc theo thứ tự; trả lại khách có đủ vận chuyển; `repaired` cần đã trả lại; `rejected` cần ghi chú; `replaced`/`refunded` cần đã nhận hàng; chỉ loại `warranty`;
-  - bỏ điều kiện "biến thể đổi khác biến thể đang giữ" khỏi `support_request_line_exchange_check`, vì đổi mới theo bảo hành đổi đúng biến thể cũ. Khách tự đổi vẫn bị `assertExchangeable` chặn.
-- Logic ở `api/src/support/warranty.ts`.
-- Tạo yêu cầu `warranty`: đơn `completed` + `delivered`; đúng một dòng (theo biến thể gốc), số lượng ≤ số của dòng; mô tả là tin đầu tiên. Ghi biến thể khách đang giữ như trả/đổi. Bảo hành không chiếm số còn trả/đổi được của dòng.
-- Không cần bước chấp nhận trước khi ghi mốc. `/decide` vẫn dùng được cho bảo hành nếu nhân viên muốn gửi hướng dẫn trước.
-- Mốc (`POST …/:code/warranty-milestone`, `support.handle`): `received` → `sent` → `returned` (đơn vị vận chuyển + mã vận đơn). Sai thứ tự, ghi lại mốc đã có, đã có kết quả hay yêu cầu đã kết thúc thì 409. Mỗi mốc thêm tin cho khách; mốc đầu chuyển `new` → `in_progress`; `returned` gửi email kèm mã vận đơn. Audit `support.warranty_milestone`. Không đụng tới tồn.
-- Kết quả (`POST …/:code/warranty-outcome`, `support.handle`, một lần): khóa đơn trước rồi mới khóa yêu cầu.
-  - `repaired` cần đã trả lại khách;
-  - `rejected` cần `note` (400), yêu cầu `rejected`;
-  - `replaced`/`refunded` cần đã nhận hàng; tạo yêu cầu `exchange` (cùng biến thể khách đang giữ, giữ hàng ngay; thiếu thì 409 và không tạo gì) hay `return` (lý do `defective`). Yêu cầu nối tiếp do nhân viên tạo, `previousRequestId` trỏ về bảo hành, đã chấp nhận, đã nhận hàng (hàng cũ ghi hỏng, không nhập lại tồn), `in_progress`, chụp hạn đổi trả, không tính vào giới hạn yêu cầu đang mở. Dòng phải còn trả/đổi được, không thì 409.
-  - Yêu cầu bảo hành `resolved` (hay `rejected`); tin và email kèm mã yêu cầu nối tiếp. Audit `support.warranty_outcome`.
-- View: `warranty` (mốc, vận chuyển trả lại, kết quả, ghi chú) và `followUps` (mã, loại) cho khách và nhân viên; `hasWarrantyCommitment` cho nhân viên (route điền: sản phẩm của dòng có cam kết loại `warranty`).
+  - columns `warranty_received_at`, `warranty_sent_at`, `warranty_returned_at`, `warranty_return_carrier`, `warranty_return_tracking_number`, `warranty_outcome`, `warranty_outcome_note` on `support_request`;
+  - `support_request_warranty_check`: milestones in order; the return to the customer has full shipping details; `repaired` requires returned; `rejected` requires a note; `replaced`/`refunded` require received; only for type `warranty`;
+  - drops the condition "the exchange variant differs from the held variant" from `support_request_line_exchange_check`, since a warranty replacement exchanges to exactly the old variant. Customer-initiated exchanges are still blocked by `assertExchangeable`.
+- The logic lives in `api/src/support/warranty.ts`.
+- Creating a `warranty` request: the order is `completed` + `delivered`; exactly one line (by original variant), quantity ≤ the line's; the description is the first message. Records the variant the customer holds as for returns/exchanges. Warranty does not occupy the line's returnable/exchangeable quantity.
+- No acceptance step is needed before recording milestones. `/decide` still works for warranty if staff want to send instructions first.
+- Milestones (`POST …/:code/warranty-milestone`, `support.handle`): `received` → `sent` → `returned` (carrier + tracking number). Out of order, recording an existing milestone again, an outcome already set or a finished request gives 409. Each milestone adds a message for the customer; the first milestone moves `new` → `in_progress`; `returned` sends an email with the tracking number. Audit `support.warranty_milestone`. Stock is never touched.
+- Outcome (`POST …/:code/warranty-outcome`, `support.handle`, once): locks the order before the request.
+  - `repaired` requires the item returned to the customer;
+  - `rejected` requires `note` (400), the request becomes `rejected`;
+  - `replaced`/`refunded` require received; creates an `exchange` request (the same variant the customer holds, holding goods immediately; when short, 409 and nothing is created) or a `return` request (reason `defective`). The follow-up request is staff-created, `previousRequestId` points to the warranty request, already accepted, goods already received (the old item written off as damaged, not back into stock), `in_progress`, return window captured, not counted against the open request limit. The line must still be returnable/exchangeable, otherwise 409.
+  - The warranty request becomes `resolved` (or `rejected`); a message and an email with the follow-up request number. Audit `support.warranty_outcome`.
+- Views: `warranty` (milestones, return shipping, outcome, note) and `followUps` (number, type) for customers and staff; `hasWarrantyCommitment` for staff (filled in by the route: the line's product has a commitment of type `warranty`).
 - Web:
-  - khách: loại "Báo lỗi, bảo hành" trong form khi đơn đã giao (chọn sản phẩm, số lượng); trang yêu cầu hiện mốc, mã vận đơn, kết quả và yêu cầu nối tiếp;
-  - admin: `AdminSupportWarrantyPanel` (cảnh báo không có cam kết, mốc, form gửi trả, kết quả chỉ hiện lựa chọn hợp lệ ở mốc hiện tại, xác nhận trước khi ghi, link yêu cầu nối tiếp); nhãn audit.
+  - customers: the type "Báo lỗi, bảo hành" (report a fault, warranty) in the form when the order has been delivered (choose product, quantity); the request page shows milestones, tracking number, outcome and follow-up requests;
+  - admin: `AdminSupportWarrantyPanel` (no-commitment warning, milestones, return shipment form, an outcome showing only the choices valid at the current milestone, confirmation before recording, links to follow-up requests); audit labels.
 - Test `api/test/support-warranty.test.ts` (6).
-- Kết quả: 6 test mới qua; cả bộ test API 695/695. Chưa chạy thử giao diện trên trình duyệt; E2E ở ticket 07.
+- Results: 6 new tests pass; the whole API suite 695/695. The UI has not been tried in a browser; E2E is in ticket 07.

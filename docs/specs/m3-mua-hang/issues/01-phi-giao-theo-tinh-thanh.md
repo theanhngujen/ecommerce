@@ -1,67 +1,67 @@
-# 01: Phí giao theo tỉnh/thành
+# 01: Shipping fees by province
 
 **What to build:**
-- Chủ doanh nghiệp cấu hình phí giao ở trang quản trị: một mức mặc định, các mức riêng theo tỉnh/thành, ngưỡng miễn phí giao.
-- Có danh mục hành chính mới (34 tỉnh/thành, phường/xã) dùng chung cho API và web.
-- Có endpoint báo giá cho trang giỏ và trang đặt mua: nhận giỏ và tỉnh/thành, trả giá từng dòng, phí giao, tổng; không ghi gì.
+- The owner configures shipping fees in the admin: a default fee, per-province fees, a free shipping threshold.
+- A new administrative catalogue (34 provinces, wards) shared by the API and web.
+- A quote endpoint for the cart and checkout pages: takes the cart and province, returns each line's price, the shipping fee, the total; writes nothing.
 
 **Blocked by:** —
 
 **Status:** resolved
 
-- [x] `@ecommerce/shared` có danh mục hành chính tĩnh (mã và tên tỉnh/thành, phường/xã theo danh mục áp dụng từ 01/07/2025, không có cấp quận/huyện) và hàm kiểm một cặp tỉnh/thành – phường/xã hợp lệ. Comment đầu file ghi nguồn dữ liệu
-- [x] Bảng cấu hình phí giao: mức mặc định, mức riêng theo mã tỉnh/thành, ngưỡng miễn phí giao (để trống là không miễn phí); VND, số nguyên ≥ 0. Migration SQL viết tay, `schema.prisma` đồng bộ
-- [x] API quản trị đọc và sửa cấu hình phí giao: quyền `price.edit`, đi qua `audited()` với hành động `shipping.fee.update` (before/after). Sửa mà không đổi gì thì không ghi audit, trả 200
-- [x] Hàm tính phí giao thuần: mức riêng của tỉnh thắng mức mặc định; tổng tiền hàng từ ngưỡng trở lên thì phí bằng 0
-- [x] `POST /api/checkout/quote`: nhận giỏ (variant id, số lượng) và mã tỉnh/thành (tùy chọn; thiếu thì không tính phí giao). Trả về:
-  - từng dòng: giá hiện tại, còn hàng hay không, ngừng bán hay không;
-  - cờ giao đường bộ khi có sản phẩm `ground_shipping_only`;
-  - phí giao, tổng tiền hàng, tổng phải trả.
+- [x] `@ecommerce/shared` has a static administrative catalogue (codes and names of provinces and wards per the catalogue in force from 01/07/2025, no district level) and a function checking that a province–ward pair is valid. The file's header comment names the data source
+- [x] A shipping fee settings table: default fee, per-province-code fees, free shipping threshold (empty means no free shipping); VND, integers ≥ 0. Hand-written SQL migration, `schema.prisma` in sync
+- [x] Admin API to read and edit the shipping fee settings: permission `price.edit`, goes through `audited()` with action `shipping.fee.update` (before/after). An edit that changes nothing writes no audit and returns 200
+- [x] A pure shipping fee function: the province's own fee beats the default; a goods subtotal at or above the threshold makes the fee 0
+- [x] `POST /api/checkout/quote`: takes the cart (variant id, quantity) and a province code (optional; without it no shipping fee is computed). Returns:
+  - per line: current price, in stock or not, discontinued or not;
+  - a ground shipping flag when there is a `ground_shipping_only` product;
+  - shipping fee, goods subtotal, total due.
 
-  Chỉ đọc từ snapshot đã xuất bản (CODING_STANDARDS "Dữ liệu công khai").
-- [x] Chưa cấu hình mức mặc định thì `quote` trả 503 "Cửa hàng chưa sẵn sàng nhận đơn"
-- [x] Web lấy danh mục hành chính bằng `GET /api/shipping/regions` hoặc import thẳng từ shared. Chọn một cách, ghi vào quyết định
-- [x] Trang admin "Phí giao" nằm trong nhóm menu phù hợp của `ADMIN_MENU_GROUPS`, khai quyền `price.edit`
-- [x] Có test qua HTTP:
-  - mức riêng thắng mặc định;
-  - đạt ngưỡng thì miễn phí;
-  - chưa có mức mặc định thì 503;
-  - thiếu `price.edit` thì 403;
-  - sửa cấu hình ghi audit;
-  - mã tỉnh/thành sai bị từ chối theo trường
+  Reads only from the published snapshot (CODING_STANDARDS "Public data").
+- [x] Without a default fee configured, `quote` returns 503 "Cửa hàng chưa sẵn sàng nhận đơn" (the shop is not ready to take orders yet)
+- [x] The web gets the administrative catalogue through `GET /api/shipping/regions` or imports it straight from shared. Pick one and record it in the decisions
+- [x] The admin page "Phí giao" (shipping fees) sits in the right menu group of `ADMIN_MENU_GROUPS`, declaring permission `price.edit`
+- [x] HTTP tests:
+  - the province fee beats the default;
+  - reaching the threshold makes shipping free;
+  - no default fee means 503;
+  - without `price.edit`, 403;
+  - editing the settings writes an audit;
+  - a wrong province code is rejected by field
 
-**Quyết định cần ghi khi triển khai:** phí giao dùng quyền `price.edit` có sẵn, vì phí giao là một loại giá khách trả (spec "Phí giao").
+**Decision to record when implementing:** shipping fees use the existing `price.edit` permission, since a shipping fee is a kind of price the customer pays (spec "Shipping fees").
 
-**Quyết định khi triển khai (2026-11-02):**
-- Quyền: phí giao dùng `price.edit` có sẵn (đọc và sửa), vì phí giao là một loại giá khách trả. Không thêm quyền mới.
-- Nguồn danh mục hành chính: bộ dữ liệu mở `thanglequoc/vietnamese-provinces-database` (MIT), file `json/full_json_generated_data_vn_units.json` ở commit `15723a576946472d44ed3e81f2b89f652fd76885` (bản v5.2.0, sinh ngày 20/09/2026), dựng từ danh mục mã đơn vị hành chính của Cục Thống kê. 34 tỉnh/thành, 3321 phường/xã/đặc khu, mã tỉnh 2 chữ số, mã phường/xã 5 chữ số. Bộ này đã cập nhật đến nghị quyết 388/NQ-UBTVQH16, nên có các thay đổi sau 01/07/2025 (ví dụ Quảng Ninh, Bắc Ninh, Đồng Nai thành thành phố).
-- Script sinh: `scripts/generate-regions.ts` (`pnpm generate-regions <file json> <commit>`, rồi chạy Prettier). Comment đầu script ghi lệnh tải file. Script sinh hai file `shared/src/provinces.generated.ts` và `shared/src/wards.generated.ts`; comment đầu mỗi file ghi nguồn và commit.
-- Tách gói: tỉnh/thành nằm trong export chính (`PROVINCES`, schema `ProvinceCode`, `provinceName`). Phường/xã (khoảng 120 KB) nằm ở entry riêng `@ecommerce/shared/wards` (`wardsOf`, `wardName`, `isValidWard`), để các trang không nạp chúng. Ticket 03: web import động `await import('@ecommerce/shared/wards')` ở trang đặt mua; API import thẳng để kiểm cặp tỉnh/thành – phường/xã.
-- Web dùng danh mục bằng cách import thẳng từ shared. Không có `GET /api/shipping/regions`.
-- Bảng: `shipping_fee_setting` có tối đa một dòng (check `id`), gồm `default_fee` và `free_shipping_threshold` (có thể null). Không có dòng nghĩa là chưa cấu hình. Bảng `shipping_fee_province` (khóa `province_code`, có `fee`). Đều là INTEGER, check `>= 0`. Migration `20261102000100_shipping_fees`.
-- API quản trị: `GET` và `PUT /api/admin/shipping-fees`. `PUT` thay toàn bộ cấu hình (`ShippingFeeConfigRequest`: `defaultFee` bắt buộc, `freeShippingThreshold` có thể null, `provinceFees[]` không lặp tỉnh). Lệnh ghi khóa bằng `pg_advisory_xact_lock`. Audit dùng `shipping.fee.update` với `entityType`/`entityId` là `shipping_fee`, before/after là `ShippingFeeConfig`. Sửa mà không đổi gì thì trả 200 và không ghi.
-- Tên dùng chung cho ticket 02/03, đặt trong shared:
-  - `CartLine` (`variantId`, `quantity` 1–5) và `CartLines` (1–50 dòng, mỗi biến thể một dòng; dòng lặp bị từ chối theo trường), cùng `MAX_QUANTITY_PER_VARIANT = 5` và `MAX_CART_LINES`;
-  - `CheckoutQuoteRequest` (`lines`, `provinceCode` tùy chọn) và `CheckoutQuote` (`lines: QuoteLine[]`, `groundShippingOnly`, `subtotal`, `freeShippingThreshold`, `shippingFee`, `total`);
-  - `ShippingFeeConfig`, `ShippingFeeConfigRequest`, hàm thuần `shippingFeeFor(config, provinceCode, subtotal)`.
-- Phía API, ticket 03 dùng lại:
-  - `requireShippingFeeConfig(db)` (ném 503 "Cửa hàng chưa sẵn sàng nhận đơn") và `readShippingFeeConfig` trong `api/src/shipping/shipping-fees.ts`;
-  - `cartVariants(db, ids)` trong `api/src/checkout/live-variants.ts`, đọc biến thể từ phiên bản đang xuất bản;
-  - router `checkoutRoutes(prisma, storage)` trong `api/src/routes/checkout.ts`, gắn ở `/api/checkout`. Ticket 03 thêm `POST /` vào router này.
-- Mỗi `QuoteLine` có:
+**Implementation decisions (2026-11-02):**
+- Permission: shipping fees use the existing `price.edit` (read and edit), since a shipping fee is a kind of price the customer pays. No new permission.
+- Administrative catalogue source: the open dataset `thanglequoc/vietnamese-provinces-database` (MIT), file `json/full_json_generated_data_vn_units.json` at commit `15723a576946472d44ed3e81f2b89f652fd76885` (v5.2.0, generated 20/09/2026), built from the General Statistics Office's catalogue of administrative unit codes. 34 provinces, 3321 wards/communes/special zones, 2-digit province codes, 5-digit ward codes. The dataset is updated through resolution 388/NQ-UBTVQH16, so it includes changes after 01/07/2025 (e.g. Quảng Ninh, Bắc Ninh, Đồng Nai becoming cities).
+- Generator script: `scripts/generate-regions.ts` (`pnpm generate-regions <json file> <commit>`, then run Prettier). The script's header comment gives the download command. It generates `shared/src/provinces.generated.ts` and `shared/src/wards.generated.ts`; each file's header comment names the source and commit.
+- Bundle split: provinces live in the main export (`PROVINCES`, schema `ProvinceCode`, `provinceName`). Wards (about 120 KB) live in a separate entry `@ecommerce/shared/wards` (`wardsOf`, `wardName`, `isValidWard`), so pages do not load them. Ticket 03: the web imports them dynamically with `await import('@ecommerce/shared/wards')` on the checkout page; the API imports them directly to check province–ward pairs.
+- The web uses the catalogue by importing it straight from shared. There is no `GET /api/shipping/regions`.
+- Tables: `shipping_fee_setting` holds at most one row (check on `id`), with `default_fee` and `free_shipping_threshold` (nullable). No row means not configured. Table `shipping_fee_province` (key `province_code`, with `fee`). All INTEGER, check `>= 0`. Migration `20261102000100_shipping_fees`.
+- Admin API: `GET` and `PUT /api/admin/shipping-fees`. `PUT` replaces the whole configuration (`ShippingFeeConfigRequest`: `defaultFee` required, `freeShippingThreshold` nullable, `provinceFees[]` without repeated provinces). Writes are locked with `pg_advisory_xact_lock`. The audit uses `shipping.fee.update` with `entityType`/`entityId` `shipping_fee`, before/after being `ShippingFeeConfig`. An edit that changes nothing returns 200 and writes nothing.
+- Shared names for tickets 02/03, in shared:
+  - `CartLine` (`variantId`, `quantity` 1–5) and `CartLines` (1–50 lines, one line per variant; repeated lines are rejected by field), with `MAX_QUANTITY_PER_VARIANT = 5` and `MAX_CART_LINES`;
+  - `CheckoutQuoteRequest` (`lines`, optional `provinceCode`) and `CheckoutQuote` (`lines: QuoteLine[]`, `groundShippingOnly`, `subtotal`, `freeShippingThreshold`, `shippingFee`, `total`);
+  - `ShippingFeeConfig`, `ShippingFeeConfigRequest`, the pure function `shippingFeeFor(config, provinceCode, subtotal)`.
+- On the API side, ticket 03 reuses:
+  - `requireShippingFeeConfig(db)` (throws 503 "Cửa hàng chưa sẵn sàng nhận đơn") and `readShippingFeeConfig` in `api/src/shipping/shipping-fees.ts`;
+  - `cartVariants(db, ids)` in `api/src/checkout/live-variants.ts`, reading variants from the published version;
+  - the router `checkoutRoutes(prisma, storage)` in `api/src/routes/checkout.ts`, mounted at `/api/checkout`. Ticket 03 adds `POST /` to this router.
+- Each `QuoteLine` has:
   - `variantId`, `quantity`;
-  - `product {slug,name}`: null khi sản phẩm không còn xuất bản;
-  - `sku`, `attributes`, `image` (ảnh của biến thể, không có thì ảnh đầu);
+  - `product {slug,name}`: null when the product is no longer published;
+  - `sku`, `attributes`, `image` (the variant's image, otherwise the first image);
   - `price`, `compareAtPrice`, `lineTotal`;
   - `discontinued`, `inStock`.
 
-  Dòng ngừng bán có `discontinued: true` và giá null. Dòng bị coi là ngừng bán khi: biến thể không có trong snapshot đang xuất bản, sản phẩm thôi xuất bản, id không tồn tại, hoặc biến thể đang ở trạng thái `discontinued` dù chưa xuất bản lại. Trường hợp cuối là chỗ duy nhất đọc ngoài snapshot, ngoài tồn kho, theo spec "kiểm từng dòng: … không ngừng bán". Response không có giá khách đã thấy: trang giỏ so với giá lưu ở localStorage để báo dòng đổi giá.
-- `subtotal` chỉ cộng các dòng mua được (còn bán và còn hàng). Ngưỡng miễn phí so với `subtotal` này. Không gửi `provinceCode` (trang giỏ) thì `shippingFee` và `total` là null. Chưa có mức mặc định thì `quote` trả 503 kể cả khi không gửi tỉnh.
-- `groundShippingOnly` bật khi có ít nhất một dòng mua được thuộc sản phẩm chỉ giao đường bộ.
-- `PublicImage` trong `shared/src/products.ts` giờ được export để dùng trong `QuoteLine`.
-- Ticket 02 cần thêm `id` của biến thể vào `PublicProduct.variants`, vì trang sản phẩm hiện chỉ trả `sku` mà giỏ lưu theo variant id. Ticket này không làm phần đó.
-- Trang admin `/admin/shipping-fees` ("Phí giao") nằm trong nhóm menu mới "Bán hàng" của `ADMIN_MENU_GROUPS`, quyền `price.edit`. Các ticket 07 và 10 thêm "Đơn hàng" và "Cần đối soát" vào nhóm này. Nhãn audit đã thêm vào `auditLabels.ts`. Chưa xem trang bằng mắt trong app đang chạy.
-- Hàm `shippingFeeFor` chỉ được test qua HTTP, vì shared chưa có bộ chạy test.
+  A discontinued line has `discontinued: true` and a null price. A line counts as discontinued when: the variant is not in the published snapshot, the product was unpublished, the id does not exist, or the variant is in the `discontinued` state even though it has not been republished. The last case is the only read outside the snapshot, besides stock, per spec "check each line: … not discontinued". The response does not carry the price the customer saw: the cart page compares with the price stored in localStorage to flag lines whose price changed.
+- `subtotal` only adds lines that can be bought (still on sale and in stock). The threshold is compared with this `subtotal`. Without `provinceCode` (cart page), `shippingFee` and `total` are null. Without a default fee, `quote` returns 503 even when no province is sent.
+- `groundShippingOnly` is on when at least one buyable line belongs to a ground-shipping-only product.
+- `PublicImage` in `shared/src/products.ts` is now exported for use in `QuoteLine`.
+- Ticket 02 needs to add the variant `id` to `PublicProduct.variants`, because the product page only returns `sku` while the cart stores variant ids. This ticket does not do that.
+- The admin page `/admin/shipping-fees` ("Phí giao") sits in a new "Bán hàng" (sales) menu group of `ADMIN_MENU_GROUPS`, permission `price.edit`. Tickets 07 and 10 add "Đơn hàng" (orders) and "Cần đối soát" (needs reconciliation) to this group. Audit labels were added to `auditLabels.ts`. The page has not yet been checked by eye in the running app.
+- `shippingFeeFor` is only tested over HTTP, since shared has no test runner yet.
 
-**Sửa sau code review toàn nhánh (xem `implement-spec/review-fixes.md`):**
-- `inStock` của dòng `POST /api/checkout/quote` giờ tính theo số lượng của dòng (`on_hand - reserved >= quantity`, hàm `enoughStockIds`), không còn là "còn ít nhất một". Dòng không đủ hàng có `lineTotal: null` và không tính vào tạm tính. Vẫn chỉ trả boolean.
+**Fixes after the whole-branch code review (see `implement-spec/review-fixes.md`):**
+- A line's `inStock` in `POST /api/checkout/quote` is now computed against the line's quantity (`on_hand - reserved >= quantity`, function `enoughStockIds`), no longer "at least one left". A line without enough stock has `lineTotal: null` and is not counted in the subtotal. Still only a boolean.

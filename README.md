@@ -1,91 +1,91 @@
-# Atelier: bán lẻ hàng hiệu nhập khẩu
+# Atelier: retail for imported luxury brands
 
-Website bán giày dép, quần áo, đồng hồ, túi xách và nước hoa nhập khẩu, kèm trang quản trị cho nhân viên. Có bán hàng sẵn và đặt trước có cọc, thanh toán VNPAY (sandbox), mã giảm giá, hủy và hoàn tiền, đổi trả và bảo hành, báo cáo, và chatbot tư vấn dùng model miễn phí.
+A website selling imported shoes, clothing, watches, handbags and perfume, with an admin for staff. It covers in-stock sales and pre-orders with deposits, VNPAY payments (sandbox), vouchers, cancellations and refunds, returns, exchanges and warranty, reports, and an advisory chatbot running on free models.
 
-Bản demo: https://shop.ateliere.workers.dev (web) và https://atelier-demo-api.onrender.com (API). Dữ liệu demo là hư cấu; thanh toán chạy sandbox, không có tiền thật.
+Demo: https://shop.ateliere.workers.dev (web) and https://atelier-demo-api.onrender.com (API). Demo data is fictional; payments run in sandbox, with no real money.
 
-## Cấu trúc
+## Layout
 
-| Thư mục    | Nội dung                                                                              |
-| ---------- | ------------------------------------------------------------------------------------- |
-| `api/`     | API Express + Prisma (Postgres), job nền pg-boss. Test bằng vitest + Testcontainers.  |
-| `web/`     | Nuxt + Tailwind: website khách, mỗi feature một layer trong `web/layers/` (ADR 0019). |
-| `admin/`   | Vue 3 + Vite SPA: trang quản trị, phục vụ ở `/admin` cùng origin với API (ADR 0019).  |
-| `web-kit/` | Code dùng chung giữa web và admin: phiên đăng nhập, định dạng, nhãn, preset Tailwind. |
-| `shared/`  | Schema zod và kiểu dùng chung giữa API và web.                                        |
-| `e2e/`     | Test Playwright chạy trên stack của `pnpm smoke --keep`.                              |
-| `scripts/` | Smoke check, dữ liệu demo, kiểm chatbot, wizard deploy.                               |
+| Folder     | Contents                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------- |
+| `api/`     | Express + Prisma API (Postgres), pg-boss background jobs. Tested with vitest + Testcontainers. |
+| `web/`     | Nuxt + Tailwind customer site, one layer per feature in `web/layers/` (ADR 0019).           |
+| `admin/`   | Vue 3 + Vite SPA for the admin, served at `/admin` on the same origin as the API (ADR 0019). |
+| `web-kit/` | Code shared by web and admin: session, formatting, labels, Tailwind preset.                 |
+| `shared/`  | Zod schemas and types shared by the API and the web.                                        |
+| `e2e/`     | Playwright tests running on the `pnpm smoke --keep` stack.                                  |
+| `scripts/` | Smoke check, demo data, chatbot check, deploy wizard.                                       |
 
-## Cần cài
+## Requirements
 
-- Node.js 24 (`.nvmrc`) và pnpm 10 (`corepack enable`).
-- Docker (Docker Desktop trên Windows và macOS): chạy stack local và test API.
+- Node.js 24 (`.nvmrc`) and pnpm 10 (`corepack enable`).
+- Docker (Docker Desktop on Windows and macOS): runs the local stack and the API tests.
 
-## Chạy trên máy
+## Running locally
 
 ```bash
 pnpm install
 cp .env.example .env
 ```
 
-Trong `.env`:
+In `.env`:
 
-- `JWT_SECRET`: chuỗi ngẫu nhiên từ 32 ký tự, ví dụ `openssl rand -base64 48`.
-- Muốn xem được ảnh sản phẩm: bật S3 local theo chú thích `STORAGE_PROVIDER` trong `.env.example` (`COMPOSE_PROFILES=local` và các biến `R2_*`). Dữ liệu demo cần bước này.
-- Thanh toán và chatbot: xem hai mục bên dưới. Để trống thì dùng cổng giả lập và chatbot tắt.
+- `JWT_SECRET`: a random string of at least 32 characters, for example `openssl rand -base64 48`.
+- To see product images: enable local S3 following the `STORAGE_PROVIDER` notes in `.env.example` (`COMPOSE_PROFILES=local` and the `R2_*` variables). The demo data needs this step.
+- Payments and chatbot: see the two sections below. Left empty, the payment simulator is used and the chatbot is off.
 
-Dựng stack (Postgres, migration, API, web, admin, Caddy) rồi nạp dữ liệu demo:
+Build the stack (Postgres, migrations, API, web, admin, Caddy), then load the demo data:
 
 ```bash
 docker compose up -d --build
 node scripts/demo-seed.ts
 ```
 
-Mở http://localhost. Trang quản trị ở http://localhost/admin/login; `demo-seed` in tài khoản chủ shop khi chạy xong. Chủ shop tạo nhân viên kho, bán hàng, kế toán ở mục **Nhân sự & Vai trò**.
+Open http://localhost. The admin is at http://localhost/admin/login; `demo-seed` prints the owner account when it finishes. The owner creates warehouse, sales and accountant staff under **Nhân sự & Vai trò** (Staff & roles).
 
-Sửa trang quản trị mà không phải build lại image: `pnpm --filter @ecommerce/admin dev` rồi mở http://localhost:5173/admin. Vite chuyển `/api` sang stack local qua Caddy (http://localhost; đổi bằng `ADMIN_API_PROXY`).
+To work on the admin without rebuilding the image: `pnpm --filter @ecommerce/admin dev`, then open http://localhost:5173/admin. Vite forwards `/api` to the local stack through Caddy (http://localhost; change it with `ADMIN_API_PROXY`).
 
-Trên Windows, nếu `docker compose up --build` báo `additional privileges requested`, chạy `BUILDX_BAKE_ENTITLEMENTS_FS=0 docker compose up -d --build`, hoặc chạy lệnh từ PowerShell.
+On Windows, if `docker compose up --build` reports `additional privileges requested`, run `BUILDX_BAKE_ENTITLEMENTS_FS=0 docker compose up -d --build`, or run the command from PowerShell.
 
-Email không gửi thật ở local (`MAIL_PROVIDER=log`): nội dung email nằm trong `docker compose logs api`. Muốn gửi thật thì đặt `MAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `MAIL_FROM` trong `.env` (ADR 0020).
+Email is not really sent locally (`MAIL_PROVIDER=log`): the email content is in `docker compose logs api`. To send for real, set `MAIL_PROVIDER=brevo`, `BREVO_API_KEY` and `MAIL_FROM` in `.env` (ADR 0020).
 
-## Thanh toán
+## Payments
 
-Không có khóa VNPAY thì API dùng cổng giả lập: trang `/thanh-toan-gia-lap` có nút "Giả lập đã thanh toán".
+Without VNPAY keys the API uses the payment simulator: the `/thanh-toan-gia-lap` page has a "Giả lập đã thanh toán" (simulate paid) button.
 
-Để thử VNPAY sandbox, đặt `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET` trong `.env`. Cách lấy khóa và thẻ test (ngân hàng NCB) ở [docs/vnpay.md](docs/vnpay.md).
+To try the VNPAY sandbox, set `VNPAY_TMN_CODE` and `VNPAY_HASH_SECRET` in `.env`. How to get the keys and the test card (NCB bank) is in [docs/vnpay.md](docs/vnpay.md).
 
 ## Chatbot
 
-Đặt `GROQ_API_KEY` (https://console.groq.com/keys) và tùy chọn `OPENROUTER_API_KEY` trong `.env`, rồi chủ shop bật chatbot ở mục **Chatbot** của trang quản trị. Chuỗi model và hạn mức gói miễn phí ghi ở [ADR 0017](docs/adr/0017-chatbot-dung-model-mien-phi-qua-chuoi-du-phong.md).
+Set `GROQ_API_KEY` (https://console.groq.com/keys) and optionally `OPENROUTER_API_KEY` in `.env`, then the owner turns the chatbot on under **Chatbot** in the admin. The model chain and the free-tier limits are in [ADR 0017](docs/adr/0017-chatbot-dung-model-mien-phi-qua-chuoi-du-phong.md).
 
-Kiểm chất lượng và số token sau khi đổi prompt hay model: `pnpm chatbot-check --api http://localhost`.
+Check quality and token counts after changing the prompt or the model: `pnpm chatbot-check --api http://localhost`.
 
-## Kiểm tra
+## Checks
 
-| Lệnh                               | Việc                                                                          |
-| ---------------------------------- | ----------------------------------------------------------------------------- |
-| `pnpm lint`, `pnpm typecheck`      | ESLint, TypeScript cho cả workspace                                           |
-| `pnpm test`                        | Test API (cần Docker đang chạy), test web, web-kit và admin                   |
-| `pnpm smoke`                       | Dựng stack riêng ở cổng 8081, seed qua API, đọc HTML thật; xong thì xóa stack |
-| `pnpm smoke --keep` rồi `pnpm e2e` | Test trình duyệt trên stack smoke; máy có Edge thì đặt `E2E_CHANNEL=msedge`   |
+| Command                              | What it does                                                                  |
+| ------------------------------------ | ----------------------------------------------------------------------------- |
+| `pnpm lint`, `pnpm typecheck`        | ESLint and TypeScript for the whole workspace                                 |
+| `pnpm test`                          | API tests (Docker must be running), web, web-kit and admin tests              |
+| `pnpm smoke`                         | Builds a separate stack on port 8081, seeds through the API, reads real HTML; removes the stack when done |
+| `pnpm smoke --keep` then `pnpm e2e`  | Browser tests on the smoke stack; on a machine with Edge set `E2E_CHANNEL=msedge` |
 
-CI (`.github/workflows/ci.yml`) chạy lint, typecheck, test API, smoke và E2E cho mọi PR. Trên Docker Desktop, test API thỉnh thoảng hỏng vì hết thời gian kết nối Postgres; chạy lại riêng file đó, CI trên Linux là chuẩn.
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, API tests, smoke and E2E on every PR. On Docker Desktop, API tests occasionally fail on a Postgres connection timeout; rerun that file alone. CI on Linux is the reference.
 
-## Bản demo
+## Demo deployment
 
-Web trên Cloudflare Workers, API trên Render, Postgres trên Neon, ảnh trên Cloudflare R2. Cách cấu hình, deploy và xem log ở [docs/deploy.md](docs/deploy.md), [ADR 0011](docs/adr/0011-trien-khai-demo-netlify-render-neon.md) và [ADR 0021](docs/adr/0021-web-demo-tren-cloudflare-workers.md). Deploy web: `pnpm deploy:web`.
+Web on Cloudflare Workers, API on Render, Postgres on Neon, images on Cloudflare R2. Configuration, deployment and logs are in [docs/deploy.md](docs/deploy.md), [ADR 0011](docs/adr/0011-trien-khai-demo-netlify-render-neon.md) and [ADR 0021](docs/adr/0021-web-demo-tren-cloudflare-workers.md). Deploy the web with `pnpm deploy:web`.
 
-Giới hạn của bản demo dùng gói miễn phí:
+Limits of the demo on free plans:
 
-- Render không phải lúc nào cũng tự deploy sau khi merge; khi đó bấm **Manual Deploy** trong dashboard Render. Service ngủ sau 15 phút không có request, lần gọi đầu mất khoảng một phút.
-- Workers Free cho 10 ms CPU mỗi request, SSR dùng nhiều hơn; Cloudflare hiện vẫn cho chạy. Nếu khách gặp lỗi 1102 thì lên Workers Paid.
-- Hoàn tiền tự động qua VNPAY không gọi được API sandbox từ Render (Singapore). Khoản hoàn nằm ở trạng thái "cổng đang xử lý"; kế toán đánh dấu thất bại rồi hoàn bằng chuyển khoản.
+- Render does not always deploy automatically after a merge; when it does not, click **Manual Deploy** in the Render dashboard. The service sleeps after 15 minutes without requests, and the first call takes about a minute.
+- Workers Free allows 10 ms of CPU per request and SSR uses more; Cloudflare currently still lets it run. If customers see error 1102, move to Workers Paid.
+- Automatic refunds through VNPAY cannot reach the sandbox API from Render (Singapore). The refund stays in "cổng đang xử lý" (gateway processing); the accountant marks it failed and refunds by bank transfer.
 
-## Tài liệu
+## Documents
 
-- [docs/project-overview.md](docs/project-overview.md): định hướng sản phẩm và nghiệp vụ.
-- [GLOSSARY.md](GLOSSARY.md): thuật ngữ dùng trong code và tài liệu.
-- [docs/adr/](docs/adr/): các quyết định kiến trúc.
-- [CODING_STANDARDS.md](CODING_STANDARDS.md): quy ước viết code.
-- `docs/specs/<mốc>/`: spec và ticket của từng mốc M0 đến M8.
+- [docs/project-overview.md](docs/project-overview.md): product and business direction.
+- [GLOSSARY.md](GLOSSARY.md): terms used in code and documents.
+- [docs/adr/](docs/adr/): architecture decisions.
+- [CODING_STANDARDS.md](CODING_STANDARDS.md): coding conventions.
+- `docs/specs/<milestone>/`: the spec and tickets of each milestone, M0 to M8.

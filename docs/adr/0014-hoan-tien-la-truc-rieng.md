@@ -1,24 +1,24 @@
-# Hoàn tiền là trục riêng, làm hai bước, thủ công là đường bắt buộc
+# Refunds are a separate axis, done in two steps, with the manual path mandatory
 
-Hoàn tiền là một bản ghi riêng gắn với đơn. Mỗi lần hoàn có số tiền, lý do, phương thức và trạng thái riêng (chờ hoàn → đang xử lý → đã hoàn hoặc thất bại). Một đơn có thể hoàn nhiều lần, mỗi lần một phần. Hủy đơn chỉ là quyết định kết thúc đơn: đơn đã hủy không có nghĩa là khách đã nhận lại tiền. Trạng thái thanh toán của đơn **không** có giá trị `refunded` hay `partially_refunded`, vì nó chỉ trả lời câu hỏi khách đã trả tới đâu. Số đã hoàn và đang hoàn được tính từ các bản ghi hoàn tiền. Gộp hai trục làm một thì phải đặt ra các tổ hợp như "đã cọc + hoàn một phần", và số lần hoàn có thể nhiều hơn một.
+A refund is a separate record attached to an order. Each refund has its own amount, reason, method and status (pending → processing → refunded or failed). An order can be refunded several times, each time partially. Order cancellation is only the decision to end the order: a cancelled order does not mean the customer has their money back. The order's payment status has **no** `refunded` or `partially_refunded` value, because it only answers how far the customer has paid. The amounts refunded and being refunded are computed from the refund records. Merging the two axes would require combinations such as "deposit paid + partially refunded", and there can be more than one refund.
 
-Hoàn tiền làm hai bước:
+Refunds take two steps:
 
-1. Người có `order.cancel_paid` (owner, sales) hủy đơn và đề xuất số tiền hoàn.
-2. Người có `payment.refund` (owner, accountant) thực hiện việc hoàn.
+1. Someone with `order.cancel_paid` (owner, sales) cancels the order and proposes the refund amount.
+2. Someone with `payment.refund` (owner, accountant) carries out the refund.
 
-Tổng quan dự án đòi quyền hoàn tiền được cấp rõ ràng. Tách người quyết hủy khỏi người chuyển tiền là kiểm soát tối thiểu.
+The project overview requires the refund permission to be granted explicitly. Separating the person who decides the cancellation from the person who moves the money is the minimum control.
 
-Đường thủ công là đường phải luôn chạy được: kế toán chuyển khoản ngoài hệ thống, rồi ghi lại mã giao dịch ngân hàng, ngày chuyển và ghi chú. Hệ thống không lưu số tài khoản của khách. Lệnh `refund` của VNPAY là phần thêm. Lệnh này hoàn theo từng giao dịch gốc, nên hoàn qua VNPAY phải gắn một giao dịch gốc và lấy giao dịch mới nhất trước. Khi VNPAY trả "đang xử lý", hệ thống **không** chạy job gọi `querydr`: `querydr` của sandbox không tin được (ADR 0010), và số lần hoàn ít. Kế toán tự kiểm trên cổng merchant rồi chốt kết quả.
+The manual path must always work: the accountant transfers money outside the system, then records the bank transaction code, the transfer date and a note. The system does not store customers' account numbers. VNPAY's `refund` command is an extra. It refunds per original transaction, so a VNPAY refund must be attached to an original transaction, taking the latest one first. When VNPAY returns "processing", the system does **not** run a job calling `querydr`: the sandbox `querydr` is unreliable (ADR 0010), and refunds are few. The accountant checks the merchant portal and settles the outcome.
 
 ## Consequences
 
-- Khi đơn có hoàn tiền chưa xong, danh sách đơn và trang đơn phải tự tính số đã nhận, đã hoàn và đang hoàn. Báo cáo M7 cũng đọc từ bản ghi hoàn tiền, không đọc từ trạng thái thanh toán.
-- Khi đã chạy tiền thật và `querydr` dùng được, có thể thêm job theo dõi kết quả hoàn mà không đổi mô hình.
-- Lệnh `refund` trên VNPAY sandbox **chưa chạy được** (thử ngày 2026-11-17). Sandbox trả `99 Unexpected error` cho cả hoàn đủ lẫn hoàn một phần, kể cả khi ký bằng khóa sai, giống `querydr` ở ADR 0010. Vì vậy:
-  - adapter chỉ được kiểm bằng unit test, chưa chạy với cổng thật;
-  - trên sandbox, bấm "Hoàn qua VNPAY" sẽ ra kết quả "thất bại", và kế toán chuyển sang hoàn thủ công.
-- Những gì đã biết về lệnh `refund`:
-  - chữ ký dùng HMAC-SHA512 như mọi lệnh của phiên bản 2.1.0. Tài liệu của `querydr`/`refund` chỉ ghi `hashWithSecureType`, không nêu tên thuật toán, nên đây là suy luận, chưa xác minh;
-  - tài liệu không nêu hạn được hoàn, cũng không giới hạn số lần hoàn một phần trên một giao dịch.
-- Trước khi chạy tiền thật cần hỏi VNPAY: endpoint production, thuật toán ký của API giao dịch, hạn hoàn. Sau đó thử một lần hoàn thật với số tiền nhỏ.
+- When an order has an unfinished refund, the order list and the order page must compute the amounts received, refunded and being refunded. M7 reports also read from refund records, not from the payment status.
+- Once real money runs and `querydr` works, a job tracking refund outcomes can be added without changing the model.
+- The `refund` command on the VNPAY sandbox **does not work yet** (tried 2026-11-17). The sandbox returns `99 Unexpected error` for both full and partial refunds, even when signed with a wrong key, like `querydr` in ADR 0010. Therefore:
+  - the adapter is checked only by unit tests, never against the real gateway;
+  - in the sandbox, clicking "Hoàn qua VNPAY" (refund via VNPAY) ends in "failed", and the accountant switches to a manual refund.
+- What is known about the `refund` command:
+  - the signature uses HMAC-SHA512 like every command of version 2.1.0. The `querydr`/`refund` documentation only says `hashWithSecureType` and does not name the algorithm, so this is an inference, not verified;
+  - the documentation gives no refund deadline and no limit on the number of partial refunds per transaction.
+- Before running real money, ask VNPAY: the production endpoint, the signing algorithm of the transaction API, the refund deadline. Then try one real refund of a small amount.

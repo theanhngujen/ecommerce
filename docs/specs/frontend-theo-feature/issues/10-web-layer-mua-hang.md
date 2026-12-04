@@ -1,7 +1,7 @@
-# 10: Web: layer `checkout`, `voucher`, `order`, `payment`, `preorder`
+# 10: Web: the `checkout`, `voucher`, `order`, `payment`, `preorder` layers
 
 **What to build:**
-- Chuyển luồng mua hàng của khách sang layer theo khuôn của ticket 09.
+- Move the customer purchase flow into layers following ticket 09's pattern.
 
 **Blocked by:** 09
 
@@ -12,34 +12,34 @@
 - [x] `order`: `don-hang/[code]`, `tai-khoan/don-hang/[code]`; OrderView, AccountOrders; orderToken.
 - [x] `payment`: `thanh-toan-gia-lap`.
 - [x] `preorder`: `dat-truoc/[variantId]`.
-- [x] Gọi API qua `utils/<feature>Api.ts` và composable. Test `cart.test.ts` đổi import.
-- [x] E2E `purchase`, `preorder`, `voucher`, `refund` xanh.
+- [x] API calls through `utils/<feature>Api.ts` and composables. The `cart.test.ts` test changes its import.
+- [x] E2E `purchase`, `preorder`, `voucher`, `refund` green.
 
 Spec: `docs/specs/frontend-theo-feature/spec.md`.
 
-**Quyết định khi triển khai (2026-11-29):**
-- Khác catalog, các lệnh gọi ở luồng mua hàng chạy trên trình duyệt khi khách thao tác (báo giá, đặt đơn, hủy, trả phần còn lại), và dùng ba kiểu fetch:
-  - `$fetch` công khai (báo giá, link tra cứu có token);
-  - `optionalAuthFetch` (đặt đơn: gửi token khi khách đã đăng nhập);
-  - `accountFetch` (đơn của tài khoản, địa chỉ lần trước).
-- `<feature>Api(fetches)` nhận đúng các fetch nó cần. Composable `use<Feature>Api()` gắn chúng với `$fetch` và `useCustomerSession()`. Trang và component chỉ gọi composable.
+**Implementation decisions (2026-11-29):**
+- Unlike catalog, calls in the purchase flow run in the browser as customers act (quote, place an order, cancel, pay the remaining balance), and use three kinds of fetch:
+  - the public `$fetch` (quotes, lookup links with a token);
+  - `optionalAuthFetch` (placing an order: sends the token when the customer is signed in);
+  - `accountFetch` (the account's orders, the last used address).
+- `<feature>Api(fetches)` takes exactly the fetches it needs. The `use<Feature>Api()` composable binds them to `$fetch` and `useCustomerSession()`. Pages and components only call the composable.
   - `checkoutApi`: `quote`, `place`, `lastShippingAddress`.
   - `orderApi`:
-    - `byToken.get` (có `refresh` cho trang kết quả), `byToken.cancel`, `byToken.payRemainder`;
+    - `byToken.get` (with `refresh` for the result page), `byToken.cancel`, `byToken.payRemainder`;
     - `account.list`, `account.get`, `account.cancel`, `account.payRemainder`.
   - `paymentApi`: `forwardVnpayReturn`, `simulatePaid`, `simulateExpired`.
   - `preorderApi`: `quote`, `place`.
-- `browserFetch()` (ép `$fetch` về kiểu hàm thường, như `supportClient` đã làm) nằm ở layer `shared`, vì mọi layer cùng dùng.
-- Composable của layer này gọi composable của layer khác qua auto-import, như quy ước trong spec:
-  - trang đặt trước dùng `useShippingForm`, `useVoucherCode`;
-  - trang tra cứu đơn dùng `usePaymentApi` để chuyển kết quả VNPAY.
-- `voucher` chỉ có component và composable, không gọi API riêng: báo giá kèm mã đi qua `checkoutApi.quote` và `preorderApi.quote`.
-- `CheckoutContactFields` import kiểu từ `~/composables/useShippingForm`. Trong layer, `~` vẫn trỏ về `web/app`, nên đổi sang đường dẫn tương đối.
-- Kiểu tham số của `paymentApi` khớp với dữ liệu trang thật sự gửi (số tiền có thể `null`, mã giao dịch có thể trống, kết quả VNPAY là query). API vẫn validate như trước.
-- Test:
-  - `cart.test.ts` đổi import.
-  - `purchaseApi.test.ts` (7 test): mỗi lệnh đi qua đúng fetch (đặt đơn qua `optionalAuth`, địa chỉ qua `account`); token và `refresh` nằm trong query; mã đơn được mã hóa; kết quả VNPAY và lệnh giả lập gửi đúng body.
-- Kiểm local:
-  - Test web 29/29; typecheck, lint xanh; `nuxt build` qua.
+- `browserFetch()` (casting `$fetch` to a plain function type, as `supportClient` already did) lives in the `shared` layer, because every layer uses it.
+- This layer's composables call other layers' composables through auto-import, per the spec's convention:
+  - the pre-order page uses `useShippingForm`, `useVoucherCode`;
+  - the order lookup page uses `usePaymentApi` to forward the VNPAY result.
+- `voucher` has only components and composables, with no API calls of its own: quotes with a code go through `checkoutApi.quote` and `preorderApi.quote`.
+- `CheckoutContactFields` imported a type from `~/composables/useShippingForm`. Inside a layer, `~` still points to `web/app`, so it changed to a relative path.
+- `paymentApi`'s parameter types match what the pages actually send (the amount may be `null`, the transaction code may be empty, the VNPAY result is a query). The API validates as before.
+- Tests:
+  - `cart.test.ts` changed its import.
+  - `purchaseApi.test.ts` (7 tests): each call goes through the right fetch (placing an order through `optionalAuth`, the address through `account`); the token and `refresh` are in the query; the order code is encoded; the VNPAY result and the simulator calls send the right bodies.
+- Checked locally:
+  - Web tests 29/29; typecheck, lint green; `nuxt build` passes.
   - `pnpm smoke` 35/35.
-  - `pnpm e2e` 14/14 (gồm purchase, preorder, voucher, refund).
+  - `pnpm e2e` 14/14 (including purchase, preorder, voucher, refund).

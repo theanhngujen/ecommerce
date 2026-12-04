@@ -1,46 +1,46 @@
-# 04: Đặt trước tạo đơn chờ cọc
+# 04: Pre-ordering creates an order awaiting deposit
 
 **What to build:**
-- Khách bấm "Đặt trước", chọn 1–5 cái, nhập thông tin nhận hàng, xem bảng tiền (tiền hàng, phí giao, tổng, tiền cọc, phần còn lại), thời gian giao dự kiến, hạn trả phần còn lại, đồng ý chính sách đặt trước, rồi được chuyển tới VNPAY để trả cọc. Đơn chờ cọc chiếm suất trong 15 phút. Quá hạn thì tự hủy, và khách tự hủy được khi chưa cọc.
+- The customer clicks "Đặt trước" (pre-order), chooses 1–5 units, enters shipping details, sees the money table (subtotal, shipping fee, total, deposit, remaining balance), the expected delivery time, the remaining balance deadline, consents to the pre-order policy, and is sent to VNPAY to pay the deposit. An order awaiting deposit takes allocations for 15 minutes. On expiry it cancels itself, and the customer can cancel it before paying the deposit.
 
 **Blocked by:** 01, 03
 
 **Status:** resolved
 
-- [x] Chính sách đặt trước là một trang chính sách có slug cố định (như chính sách bảo mật). Chưa có phiên bản xuất bản thì `quote` và `preorders` trả 503
-- [x] Đơn có loại (`standard`, `preorder`). Đơn `preorder` có một dòng đơn, tham chiếu đợt, và chụp lại tỷ lệ cọc, tiền cọc, thời gian giao dự kiến, số ngày trả phần còn lại, phiên bản chính sách đặt trước. Tiền cọc = làm tròn lên 1.000 của tiền hàng × tỷ lệ / 100. Check `0 < deposit_amount <= subtotal`
-- [x] `POST /api/preorders/quote` và `POST /api/preorders` theo spec mục "Đặt trước": khóa biến thể và dòng biến thể của đợt `FOR UPDATE`; kiểm đang nhận đặt trước, giá, tỷ lệ cọc, đợt; có hàng sẵn thì 409 `in_stock`; các thay đổi khác cũng 409 kèm `details`, không ghi gì; không đụng `reserved`; tạo link `deposit` với hạn 15 phút
-- [x] Đồng ý chính sách bảo mật (khách vãng lai) và đồng ý chính sách đặt trước (mọi khách) là bắt buộc. Giới hạn tần suất và số đơn đang chờ dùng chung bộ đếm với `POST /api/checkout`
-- [x] Hết hạn và hủy chưa cọc (token, tài khoản, nhân viên) dùng lại M3. Đơn `preorder` không có hàng giữ nên không nhả gì; suất tự trống ra
-- [x] Web: trang `/dat-truoc/<variantId>` (`noindex`) như spec mục "Web". Trang kết quả thanh toán dùng lại M3. Trang đơn hàng hiện khối đặt trước (tiền cọc, còn lại, thời gian giao dự kiến). `scripts/smoke.ts` thêm trang này
-- [x] Test qua HTTP: tạo đơn và link đúng tiền cọc (có ca làm tròn); `reserved` không đổi; mỗi lý do 409 không ghi gì; thiếu đồng ý chính sách đặt trước bị từ chối; 503 khi chưa có chính sách; nhiều khách tranh suất cuối song song thì đúng một đơn; hết hạn thì hủy và trống suất; khách hủy chưa cọc
+- [x] The pre-order policy is a policy page with a fixed slug (like the privacy policy). Without a published version, `quote` and `preorders` return 503
+- [x] Orders have a kind (`standard`, `preorder`). A `preorder` order has one order line, refers to the campaign, and captures the deposit rate, deposit, expected delivery time, days for the remaining balance, and the pre-order policy version. Deposit = subtotal × rate / 100 rounded up to 1,000. Check `0 < deposit_amount <= subtotal`
+- [x] `POST /api/preorders/quote` and `POST /api/preorders` per the spec's "Pre-ordering" section: lock the variant and the campaign's variant row `FOR UPDATE`; check available for pre-order, price, deposit rate, campaign; in stock gives 409 `in_stock`; other changes also give 409 with `details`, writing nothing; `reserved` untouched; create a `deposit` link with a 15-minute expiry
+- [x] Consent to the privacy policy (guests) and to the pre-order policy (every customer) is required. Rate limits and the number of pending orders share counters with `POST /api/checkout`
+- [x] Expiry and cancellation before the deposit (token, account, staff) reuse M3. `preorder` orders hold no goods, so nothing is released; allocations free themselves
+- [x] Web: the page `/dat-truoc/<variantId>` (`noindex`) as in the spec's "Web" section. The payment result page reuses M3. The order page shows a pre-order block (deposit, remaining, expected delivery time). `scripts/smoke.ts` adds this page
+- [x] HTTP tests: creates the order and a link for the right deposit (including a rounding case); `reserved` unchanged; each 409 reason writes nothing; missing pre-order policy consent is rejected; 503 without the policy; several customers racing for the last allocation concurrently give exactly one order; expiry cancels and frees the allocation; the customer cancels before the deposit
 
-Spec: mục "Mô hình đơn", "Đặt trước", ADR 0012.
+Spec: "The order model", "Pre-ordering" sections, ADR 0012.
 
-**Quyết định khi triển khai (2026-11-15):**
-- Migration `20261115000100_preorder_orders` thêm vào `order`:
-  - enum `order_kind`, cột `kind` mặc định `standard`;
-  - các cột `deposit_percent`, `deposit_amount`, `delivery_from`, `delivery_to`, `remainder_days`;
-  - check `order_preorder_check`: đơn hàng sẵn không có đợt và không có trường cọc nào; đơn đặt trước có đủ, với cọc 10–100%, `0 < deposit_amount <= subtotal`, `delivery_from <= delivery_to`, `remainder_days >= 1`.
-  Đã đối chiếu với schema trên Postgres tạm: không lệch.
-- Phiên bản chính sách đặt trước (slug `PREORDER_POLICY_SLUG = 'chinh-sach-dat-truoc'`, loại `policy`) nằm trong `order_policy_version` cùng chính sách đổi trả của sản phẩm, nên `PublicOrder.policies` liệt kê cả nó. Chưa xuất bản thì `quote` vẫn trả (với `preorderPolicy: null`, trang báo chưa nhận đặt trước) còn `POST /api/preorders` trả 503. Ticket ghi "`quote` cũng 503"; mình chọn trả báo giá để trang hiện được sản phẩm và lý do.
-- `depositFor(subtotal, percent)` nằm trong `@ecommerce/shared`, dùng chung cho API và web: làm tròn lên 1.000 VND, không vượt tiền hàng.
-- `PreorderQuote` có `offer` (đợt đang mở kèm `remainderDays`, có cả khi hết suất) và `problem` (`in_stock` / `campaign` / `sold_out` / `discontinued`, hoặc `null`), thay cho một boolean `inStock`.
-- `checkPreorder(db, variantId, quantity, { lock })` (`api/src/preorders/check.ts`) dùng chung cho báo giá và đặt trước. Khi `lock`, nó khóa dòng biến thể rồi dòng suất (`FOR UPDATE OF cv`). Ngừng bán đọc từ trạng thái hiện tại như `cartVariants`.
-- Thứ tự kiểm khi đặt: ngừng bán → có hàng sẵn → đợt (không có hay khác `campaignId`) → giá → mức cọc → hết suất. 409 trả `details: { change }` (`PreorderConflictDetails`), không ghi gì.
-- Đặt mua M3 và đặt trước dùng chung `api/src/checkout/order-snapshot.ts`: `storedImageOf`, `livePolicyVersions` (chuyển từ `routes/checkout.ts` sang) và `createOrderPaymentLink` (tạo link ở cổng rồi lưu `payment_link`). Link cọc có mục đích `deposit`, mô tả "Đặt cọc đơn hàng #…".
-- Giới hạn tần suất theo IP và số đơn chờ thanh toán theo email/số điện thoại dùng chung bộ đếm với đặt mua.
-- Hủy (hết hạn, khách, nhân viên): `cancelInTransaction` đọc `kind` và **không** gọi `releaseStock` cho đơn đặt trước, vì đơn chờ cọc không giữ hàng.
-- `restoreOrder` (đối soát) trả 409 với đơn đặt trước cho tới ticket 05, vì khôi phục kiểu M3 sẽ giữ hàng cho đơn chưa có hàng.
-- **Tới ticket 05:** cọc về qua IPN sẽ rơi vào nhánh đối soát `amount_mismatch`, vì `recordPayment` mới chỉ coi giao dịch `full` là trả đủ. Ticket 05 thêm nhánh `deposit` → `deposit_paid`.
-- `PublicOrder` có thêm `kind` và `preorder` (`OrderPreorder`: mức cọc, tiền cọc, phần còn lại, ngày giao, số ngày trả). `AccountOrderSummary` (cùng `AdminOrderSummary`) có thêm `kind`.
+**Implementation decisions (2026-11-15):**
+- Migration `20261115000100_preorder_orders` adds to `order`:
+  - enum `order_kind`, column `kind` defaulting to `standard`;
+  - columns `deposit_percent`, `deposit_amount`, `delivery_from`, `delivery_to`, `remainder_days`;
+  - check `order_preorder_check`: in-stock orders have no campaign and no deposit fields; pre-orders have all of them, with a deposit of 10–100%, `0 < deposit_amount <= subtotal`, `delivery_from <= delivery_to`, `remainder_days >= 1`.
+  Compared against the schema on a temporary Postgres: no drift.
+- The pre-order policy version (slug `PREORDER_POLICY_SLUG = 'chinh-sach-dat-truoc'`, type `policy`) lives in `order_policy_version` alongside the product's return policy, so `PublicOrder.policies` lists it too. When unpublished, `quote` still answers (with `preorderPolicy: null`, the page saying pre-orders are not accepted) while `POST /api/preorders` returns 503. The ticket says "`quote` also 503"; I chose to return the quote so the page can show the product and the reason.
+- `depositFor(subtotal, percent)` lives in `@ecommerce/shared`, shared by the API and web: rounds up to 1,000 VND, never above the subtotal.
+- `PreorderQuote` has `offer` (the open campaign with `remainderDays`, present even when allocations are used up) and `problem` (`in_stock` / `campaign` / `sold_out` / `discontinued`, or `null`), instead of one `inStock` boolean.
+- `checkPreorder(db, variantId, quantity, { lock })` (`api/src/preorders/check.ts`) is shared by quotes and pre-ordering. With `lock`, it locks the variant row then the allocation row (`FOR UPDATE OF cv`). Discontinued is read from the current state, like `cartVariants`.
+- Check order when ordering: discontinued → in stock → campaign (missing or a different `campaignId`) → price → deposit rate → allocations used up. 409 returns `details: { change }` (`PreorderConflictDetails`), writing nothing.
+- M3 checkout and pre-ordering share `api/src/checkout/order-snapshot.ts`: `storedImageOf`, `livePolicyVersions` (moved from `routes/checkout.ts`) and `createOrderPaymentLink` (creates the link at the gateway then stores `payment_link`). The deposit link has purpose `deposit`, description "Đặt cọc đơn hàng #…" (deposit for order #…).
+- The per-IP rate limit and the number of pending payment orders per email/phone share counters with checkout.
+- Cancellation (expiry, customer, staff): `cancelInTransaction` reads `kind` and does **not** call `releaseStock` for pre-orders, since orders awaiting deposit hold no goods.
+- `restoreOrder` (reconciliation) returns 409 for pre-orders until ticket 05, since an M3-style restore would hold goods for an order with no goods yet.
+- **Until ticket 05:** a deposit arriving through IPN falls into the `amount_mismatch` reconciliation branch, since `recordPayment` only counts `full` transactions as paid in full. Ticket 05 adds the branch `deposit` → `deposit_paid`.
+- `PublicOrder` gains `kind` and `preorder` (`OrderPreorder`: deposit rate, deposit, remaining balance, delivery dates, days to pay). `AccountOrderSummary` (and `AdminOrderSummary`) gain `kind`.
 - Web:
-  - **Tách phần form thông tin nhận hàng của trang đặt mua** thành `useShippingForm()` (state, điền sẵn địa chỉ lần trước, nạp phường/xã, `contactPayload()`, `revealErrors()`) và `CheckoutContactFields.vue`. Component nhận form qua `defineModel`, giữ nguyên id và name của các ô. `dat-mua.vue` dùng hai phần này, giảm từ 423 xuống 263 dòng.
-  - `/dat-truoc/[variantId]` là trang thật: báo giá theo số lượng và tỉnh/thành; bảng tiền gồm tiền hàng, phí giao, tổng, cọc, còn lại; thời gian giao dự kiến và số ngày trả phần còn lại; ô đồng ý chính sách đặt trước (mọi khách) và chính sách bảo mật (khách vãng lai). Gặp 409 thì tải lại báo giá và hiện lý do; nếu chỉ đổi giá, mức cọc hay đợt thì khách đặt lại được ngay với số mới.
-  - `OrderView`: đơn đặt trước nói "suất" thay cho "hàng"; hết hạn thì không có nút "Quay lại giỏ hàng"; có dòng tiền cọc, còn lại khi hàng về và đoạn thời gian giao dự kiến.
-- Test:
-  - `api/test/preorders.test.ts` (14 test) và helper `api/test/support/preorder.ts`;
-  - các test của ticket 02 và 03 chuyển sang đặt trước thật qua HTTP thay cho việc gắn đợt vào đơn thường bằng `prisma`, vì check mới cấm đơn hàng sẵn có đợt;
-  - `account-orders.test.ts` so khớp tuyệt đối nên phải thêm `kind: 'standard'` vào kỳ vọng.
-  Toàn bộ bộ test API (44 file, 489 test) và test web (12) qua trên máy.
-- **Chưa chạy `pnpm smoke` hay E2E và chưa xem bằng trình duyệt.** Trang đặt mua đã được tách form nên E2E đặt mua của M3 (chạy trên CI) là lớp kiểm tra quan trọng.
+  - **The shipping details part of the checkout page was extracted** into `useShippingForm()` (state, prefilled last address, loading wards/communes, `contactPayload()`, `revealErrors()`) and `CheckoutContactFields.vue`. The component takes the form through `defineModel`, keeping every field's id and name. `dat-mua.vue` uses both, shrinking from 423 to 263 lines.
+  - `/dat-truoc/[variantId]` is a real page: quotes by quantity and province/city; a money table with subtotal, shipping fee, total, deposit, remaining; the expected delivery time and days for the remaining balance; consent checkboxes for the pre-order policy (every customer) and privacy policy (guests). On a 409 it reloads the quote and shows the reason; if only the price, deposit rate or campaign changed, the customer can order again right away with the new figures.
+  - `OrderView`: pre-orders say "suất" (allocation) instead of "hàng" (goods); on expiry there is no "Quay lại giỏ hàng" (back to cart) button; there are deposit and remaining-on-arrival lines and the expected delivery time.
+- Tests:
+  - `api/test/preorders.test.ts` (14 tests) and the helper `api/test/support/preorder.ts`;
+  - tickets 02 and 03 tests moved to real pre-ordering over HTTP instead of attaching a campaign to a normal order with `prisma`, since the new check forbids in-stock orders with a campaign;
+  - `account-orders.test.ts` matches exactly, so `kind: 'standard'` had to be added to the expectation.
+  The whole API suite (44 files, 489 tests) and web tests (12) pass locally.
+- **`pnpm smoke` and E2E not yet run, not yet viewed in a browser.** The checkout page had its form extracted, so the M3 checkout E2E (run in CI) is an important check.

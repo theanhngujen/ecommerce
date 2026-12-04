@@ -1,24 +1,24 @@
-# 07: Nhóm mã giảm giá, phí vận chuyển, hỗ trợ
+# 07: The voucher, shipping fee and support group
 
 **What to build:**
-- Các module còn lại phía bán hàng và sau bán.
+- The remaining sales and after-sales modules.
 
 **Blocked by:** 02, 03
 
 **Status:** resolved
 
-- [x] Mỗi module (`voucher`, `shipping-fee`, `support`, `return-window`) có đủ các lớp theo spec, mục "Cấu trúc thư mục"; module khác chỉ import qua `index.ts`.
-- [x] Code cũ của nhóm này (route trong `routes/`, file trong thư mục miền cũ) bị xóa; `app.ts`/`modules/index.ts` gắn module mới.
-- [x] Chuyển trạng thái nào cũng khóa dòng; audit trong transaction; thông điệp lỗi, `fields`, nội dung audit giữ nguyên từng chữ.
-- [x] Typecheck, lint, bộ test api (CI) và `pnpm smoke` xanh mà không sửa test.
+- [x] Each module (`voucher`, `shipping-fee`, `support`, `return-window`) has every layer per the spec's "Folder structure" section; other modules import only through `index.ts`.
+- [x] This group's old code (routes in `routes/`, files in the old domain folders) is deleted; `app.ts`/`modules/index.ts` mount the new modules.
+- [x] Every state transition locks the row; audit inside the transaction; error messages, `fields` and audit content unchanged word for word.
+- [x] Typecheck, lint, the API suite (CI) and `pnpm smoke` pass without changing tests.
 
 Spec: `docs/specs/kien-truc-module-nhieu-lop/spec.md`.
 
-**Quyết định khi triển khai (2026-11-28):**
-- Cùng cách với ticket 05, 06: file nghiệp vụ chuyển nguyên bằng git mv (`vouchers/*` thành `voucher/voucher.{apply,discount,admin,query}.ts`, `shipping/shipping-fees.ts` thành `shipping-fee/shipping-fee.query.ts`, `support/*` thành `support/support-{request,return,exchange,warranty,email}.ts`); lớp HTTP viết theo khuôn. **Chưa đưa hết truy vấn của các file nghiệp vụ hỗ trợ vào repository.**
-- `toVoucher` và `VOUCHER_INCLUDE` tách sang `voucher.mapper.ts`; `loadVoucher` thành `VoucherService.get`.
-- `quoteVoucher` nhận IP thay cho `req`; `CheckoutService` không còn nhận `req`.
-- `return-window` viết lại đủ lớp (trước nằm trong `support/returns.ts`). Lưu hạn đổi trả nay khóa advisory như phí giao, để `before` trong audit đúng với bản bị thay. `returnWindowSnapshot` vẫn ở module hỗ trợ.
-- Hỗ trợ phía khách: ba đường (tài khoản, link tra cứu đơn, token liên hệ) dùng chung một route và controller, khác nhau ở `SupportViewer`. Phạm vi vẫn được kiểm trước mã yêu cầu như cũ.
-- `storeSupportImage`, `deleteSupportImageQuietly` nhận file và logger thay cho `req`.
-- Test chỉ đổi đường dẫn import (3 file). Bộ test api (cần Docker) chạy trên CI.
+**Implementation decisions (2026-11-28):**
+- Same approach as tickets 05 and 06: business files moved as is with git mv (`vouchers/*` to `voucher/voucher.{apply,discount,admin,query}.ts`, `shipping/shipping-fees.ts` to `shipping-fee/shipping-fee.query.ts`, `support/*` to `support/support-{request,return,exchange,warranty,email}.ts`); the HTTP layer is written to the pattern. **Not all queries of the support business files are in the repository yet.**
+- `toVoucher` and `VOUCHER_INCLUDE` split into `voucher.mapper.ts`; `loadVoucher` became `VoucherService.get`.
+- `quoteVoucher` takes the IP instead of `req`; `CheckoutService` no longer takes `req`.
+- `return-window` was rewritten with every layer (it used to live in `support/returns.ts`). Saving the return window now takes an advisory lock like the shipping fee, so the audit `before` matches the version being replaced. `returnWindowSnapshot` stays in the support module.
+- Customer-side support: the three paths (account, order lookup link, contact token) share one route and controller, differing in `SupportViewer`. Scope is still checked before the request code, as before.
+- `storeSupportImage` and `deleteSupportImageQuietly` take the file and a logger instead of `req`.
+- Tests only changed import paths (3 files). The API suite (needs Docker) runs in CI.

@@ -1,25 +1,25 @@
-# 06: Nhóm đặt đơn và tiền
+# 06: The order placement and money group
 
 **What to build:**
-- Đặt đơn, thanh toán, đối soát, hoàn tiền. Cổng thanh toán chuyển vào `core/adapters/payment/`; thay adapter tạm của ticket 03.
+- Order placement, payments, reconciliation, refunds. The payment gateway moves into `core/adapters/payment/`; replaces ticket 03's temporary adapter.
 
 **Blocked by:** 02, 03
 
 **Status:** resolved
 
-- [x] Mỗi module (`checkout`, `payment`, `reconciliation`, `refund`) có đủ các lớp theo spec, mục "Cấu trúc thư mục"; module khác chỉ import qua `index.ts`.
-- [x] Code cũ của nhóm này (route trong `routes/`, file trong thư mục miền cũ) bị xóa; `app.ts`/`modules/index.ts` gắn module mới.
-- [x] Chuyển trạng thái nào cũng khóa dòng; audit trong transaction; thông điệp lỗi, `fields`, nội dung audit giữ nguyên từng chữ.
-- [x] Typecheck, lint, bộ test api (CI) và `pnpm smoke` xanh mà không sửa test.
+- [x] Each module (`checkout`, `payment`, `reconciliation`, `refund`) has every layer per the spec's "Folder structure" section; other modules import only through `index.ts`.
+- [x] This group's old code (routes in `routes/`, files in the old domain folders) is deleted; `app.ts`/`modules/index.ts` mount the new modules.
+- [x] Every state transition locks the row; audit inside the transaction; error messages, `fields` and audit content unchanged word for word.
+- [x] Typecheck, lint, the API suite (CI) and `pnpm smoke` pass without changing tests.
 
 Spec: `docs/specs/kien-truc-module-nhieu-lop/spec.md`.
 
-**Quyết định khi triển khai (2026-11-28):**
-- Cổng thanh toán (`gateway.ts`, `vnpay.ts`, `gateway-from-env.ts`) chuyển vào `core/adapters/payment/` bằng git mv; 21 file chỉ đổi import (gồm test, chỉ đường dẫn).
-- Cùng cách với ticket 05: file nghiệp vụ chuyển nguyên bằng git mv vào module (`payment/payment-record.ts`, `payment/payment-link.ts`, `refund/refund-record.ts`, `refund/refund-gateway.ts`, `reconciliation/reconciliation-actions.ts`, `checkout/*` từ `placement/*`), giữ thân hàm và truy vấn; lớp HTTP (route, controller, service, cùng repository và mapper cho danh sách đối soát) viết theo khuôn. **Chưa đưa hết truy vấn của các file đó vào repository**, lý do như ticket 05.
-- `executeGatewayRefund` nhận `ctx` và `log` thay cho `req`.
-- `index.ts` của `payment` và `refund` export các hàm ghi tiền và hoàn tiền mà đơn hàng, đặt trước, hỗ trợ, đối soát gọi trong transaction của chúng; file lá export trước, module sau cùng (tránh lỗi import vòng như ticket 05). Đã nạp app từ từng `index.ts` mà test dùng.
-- Route cổng thanh toán: route VNPAY chỉ gắn khi có hash secret, route mô phỏng chỉ khi chạy bộ mô phỏng, như cũ. Mô phỏng hết hạn gọi `OrderModule.service.expire`.
-- Hoàn tiền và đối soát trả chi tiết đơn qua `OrderModule.query.loadAdminOrder`, không tự dựng query nữa.
-- Báo giá (`/checkout/quote`, `/preorders/quote`) chuyển vào `CheckoutService`; service còn nhận `req` cho riêng `quoteVoucher` (giới hạn tần suất theo IP) cho tới khi module `voucher` chuyển (ticket 07).
-- Thư mục `payments/`, `placement/` không còn. Bộ test api (cần Docker) chạy trên CI.
+**Implementation decisions (2026-11-28):**
+- The payment gateway (`gateway.ts`, `vnpay.ts`, `gateway-from-env.ts`) moved into `core/adapters/payment/` with git mv; 21 files only changed imports (tests included, paths only).
+- Same approach as ticket 05: business files moved as is with git mv into the module (`payment/payment-record.ts`, `payment/payment-link.ts`, `refund/refund-record.ts`, `refund/refund-gateway.ts`, `reconciliation/reconciliation-actions.ts`, `checkout/*` from `placement/*`), keeping function bodies and queries; the HTTP layer (route, controller, service, plus repository and mapper for the reconciliation list) is written to the pattern. **Not all queries of those files are in the repository yet**, for the same reason as ticket 05.
+- `executeGatewayRefund` takes `ctx` and `log` instead of `req`.
+- The `index.ts` of `payment` and `refund` exports the payment- and refund-writing functions that orders, pre-orders, support and reconciliation call inside their own transactions; leaf files are exported first and the module last (avoiding the circular import bug of ticket 05). The app was loaded from each `index.ts` the tests use.
+- Payment gateway routes: the VNPAY route mounts only when a hash secret is present, the simulator route only when running the simulator, as before. Simulated expiry calls `OrderModule.service.expire`.
+- Refunds and reconciliation return order detail through `OrderModule.query.loadAdminOrder`, no longer building their own query.
+- Quotes (`/checkout/quote`, `/preorders/quote`) move into `CheckoutService`; the service still takes `req` only for `quoteVoucher` (per-IP rate limit) until the `voucher` module moves (ticket 07).
+- The `payments/` and `placement/` folders are gone. The API suite (needs Docker) runs in CI.

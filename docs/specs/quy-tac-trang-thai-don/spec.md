@@ -1,62 +1,62 @@
-# Spec: Gom quy tắc trạng thái đơn và việc hủy đơn của nhân viên
+# Spec: Consolidate order state rules and staff order cancellation
 
 **Status:** resolved
 
-Nguồn: buổi review kiến trúc backend ngày 2026-11-26 (`/codebase-design`), sau khi đánh giá "tách đủ 6 lớp", "OOP nghiêm ngặt" và "tách máy trạng thái khỏi `fulfill-order.ts`" và gác cả ba lại. Đây là refactor: không đổi contract API, không có migration, không có ADR mới. Có một thay đổi hành vi nhỏ ở web, ghi ở ticket 01.
+Source: the backend architecture review of 2026-11-26 (`/codebase-design`), after evaluating "split into all 6 layers", "strict OOP" and "separate the state machine from `fulfill-order.ts`" and shelving all three. This is a refactor: no API contract change, no migration, no new ADR. There is one small behaviour change on the web, recorded in ticket 01.
 
 ## Problem Statement
 
-**1. Điều kiện về trạng thái đơn bị chép ở nhiều nơi, và các bản chép đã lệch nhau.**
+**1. Order state conditions are copied in several places, and the copies have drifted apart.**
 
-| Điều kiện | Bản ở API | Bản ở web |
+| Condition | API copy | Web copy |
 |---|---|---|
-| Hủy được đơn đã nhận tiền (M6a) | `orders/cancel-paid-order.ts:48-55` | `pages/admin/orders/[code].vue:21-33` (chép đủ); `pages/admin/support/[code].vue:103` (`canRequestCancel(order) \|\| fulfillmentStatus === 'returned'`) |
-| Đã giao xong (`completed` + `delivered`) | `support/support.ts:304` | `pages/admin/support/new.vue:47`, `pages/don-hang/[code].vue:156`, `pages/tai-khoan/don-hang/[code].vue:85` |
-| Khách yêu cầu hủy (M6b) | `canRequestCancel` trong `shared/src/orders.ts:381`, API và web cùng gọi. **Đây là mẫu cần theo.** | |
+| A paid order can be cancelled (M6a) | `orders/cancel-paid-order.ts:48-55` | `pages/admin/orders/[code].vue:21-33` (full copy); `pages/admin/support/[code].vue:103` (`canRequestCancel(order) \|\| fulfillmentStatus === 'returned'`) |
+| Fully delivered (`completed` + `delivered`) | `support/support.ts:304` | `pages/admin/support/new.vue:47`, `pages/don-hang/[code].vue:156`, `pages/tai-khoan/don-hang/[code].vue:85` |
+| Customer requests cancellation (M6b) | `canRequestCancel` in `shared/src/orders.ts:381`, called by both API and web. **This is the pattern to follow.** | |
 
-Bản ở trang yêu cầu hỗ trợ không kiểm `status` hay `paymentStatus` khi đơn ở `returned`. Hủy đơn không đổi `fulfillmentStatus`, nên một đơn đã hủy mà vẫn ở `returned` thì trang này vẫn mở form hủy, và API trả 409 khi nhân viên bấm gửi. Lỗi hiếm gặp nhưng cho thấy rủi ro: đổi quy tắc ở API mà quên sửa web thì không test nào bắt được.
+The copy on the support request page does not check `status` or `paymentStatus` when the order is `returned`. Cancelling does not change `fulfillmentStatus`, so for a cancelled order still at `returned` this page still opens the cancel form, and the API returns 409 when staff submit. A rare bug, but it shows the risk: change a rule in the API, forget the web, and no test catches it.
 
-**2. Thứ tự các bước khi nhân viên hủy đơn nằm trong route.** Khách hủy và job hết hạn gọi `cancelOrder`, hàm này tự hủy link thanh toán sau khi commit. Route nhân viên (`routes/admin-orders.ts:125-160`) thì tự xếp các bước: `cancelInTransaction`, ghi audit, `assertCancellable`, `cancelPaymentLinks`. Route hủy đơn đã nhận tiền cũng tự gọi `cancelPaymentLinks`. Quy tắc "hủy link sau khi commit" vì thế có ba bản.
+**2. The order of steps when staff cancel an order lives in the route.** Customer cancellation and the expiry job call `cancelOrder`, which cancels the payment links itself after commit. The staff route (`routes/admin-orders.ts:125-160`) orders the steps itself: `cancelInTransaction`, write audit, `assertCancellable`, `cancelPaymentLinks`. The paid-order cancellation route also calls `cancelPaymentLinks` itself. So the rule "cancel links after commit" has three copies.
 
-**3. Danh sách đơn quản trị dựng truy vấn ngay trong route.** `GET /admin/orders` tự dựng `where` từ 9 bộ lọc rồi map sang `AdminOrderPage` (`routes/admin-orders.ts:72-119`), trong khi chi tiết đơn đã nằm trong module (`loadAdminOrder`).
+**3. The admin order list builds its query inside the route.** `GET /admin/orders` builds the `where` from 9 filters and maps it to `AdminOrderPage` (`routes/admin-orders.ts:72-119`), while order detail already lives in the module (`loadAdminOrder`).
 
-**4. `adminRoutes` nhận năm tham số theo vị trí** (`routes/admin.ts:37`), trong khi các router khác nhận `deps`.
+**4. `adminRoutes` takes five positional parameters** (`routes/admin.ts:37`), while other routers take `deps`.
 
 ## Solution
 
-| # | Thay đổi | Nơi |
+| # | Change | Where |
 |---|---|---|
-| 01 | Thêm `canCancelPaid` và `isDelivered` vào `shared/src/orders.ts` theo mẫu `canRequestCancel`; API và web cùng gọi | shared, api, web |
-| 02 | Đưa việc nhân viên hủy đơn (chưa trả tiền và đã nhận tiền) vào `orders/`; module tự ghi audit trong transaction và tự hủy link sau commit | api |
-| 03 | `listAdminOrders(prisma, query)` đặt cạnh `loadAdminOrder` | api |
-| 04 | `adminRoutes(deps)` nhận một object như các router khác | api |
+| 01 | Add `canCancelPaid` and `isDelivered` to `shared/src/orders.ts` following the `canRequestCancel` pattern; API and web both call them | shared, api, web |
+| 02 | Move staff cancellation (unpaid and paid) into `orders/`; the module writes audit inside the transaction and cancels links after commit | api |
+| 03 | `listAdminOrders(prisma, query)` next to `loadAdminOrder` | api |
+| 04 | `adminRoutes(deps)` takes one object like other routers | api |
 
 ## Implementation Decisions
 
-- **Điều kiện ở shared nhận đúng ba trường** `{ status, paymentStatus, fulfillmentStatus }`, như `canRequestCancel`, để dùng được cho cả dòng vừa khóa bằng `FOR UPDATE` lẫn object response ở web.
-- **Ở API, điều kiện chạy sau khi khóa**, giữ quy tắc "không kiểm trước rồi mới ghi" (CODING_STANDARDS). Thông điệp lỗi riêng từng nhánh (chưa thanh toán thì dùng nút hủy thường; `failed` thì phải nhận hàng hoàn về trước) vẫn ở API: API kiểm từng nhánh để chọn thông điệp, nhưng điều kiện tổng phải khớp với hàm shared. Test ở ticket 01 chốt điều đó.
-- **Transaction có audit được truyền vào module dưới dạng hàm chạy**, không truyền `req`:
+- **The shared conditions take exactly three fields** `{ status, paymentStatus, fulfillmentStatus }`, like `canRequestCancel`, so they work both on a row just locked with `FOR UPDATE` and on a response object on the web.
+- **In the API, the condition runs after locking**, keeping the rule "never check first and write afterwards" (CODING_STANDARDS). The branch-specific error messages (unpaid means use the normal cancel button; `failed` means the returned goods must be received first) stay in the API: the API checks each branch to choose the message, but the overall condition must match the shared function. A test in ticket 01 pins that.
+- **The audited transaction is passed to the module as a run function**, not as `req`:
   ```ts
   type AuditedRun = <T>(fn: (tx: Prisma.TransactionClient, audit: Audit) => Promise<T>) => Promise<T>
   // route: const run: AuditedRun = (fn) => audited(prisma, req, fn)
   ```
-  Module tự quyết định gọi audit hay không (không đổi gì thì không ghi), rồi tự hủy link sau khi `run` trả về.
-- Thông điệp lỗi, `fields`, status code và nội dung audit giữ nguyên từng chữ. Thứ tự khóa giữ nguyên.
-- Comment tiếng Anh, ngắn (CODING_STANDARDS).
+  The module decides whether to call audit (no change, no record), then cancels links itself after `run` returns.
+- Error messages, `fields`, status codes and audit content stay word for word. Lock order stays.
+- Comments in short English (CODING_STANDARDS).
 
 ## Testing Decisions
 
-- Bộ test HTTP hiện có là lưới an toàn: `order-cancel.test.ts`, `order-cancel-paid.test.ts`, `preorder-cancel-paid.test.ts`, `admin-orders.test.ts`, `support-cancel.test.ts`, `support-returns.test.ts` và cả bộ test api. Phải xanh mà không sửa test có sẵn.
-- Ticket 01 thêm test hàm thuần trong `shared` cho `canCancelPaid` và `isDelivered`: điều kiện ở web không có đường HTTP để kiểm, và các hàm thuần là chỗ duy nhất chốt được web và API dùng chung một quy tắc.
-- Mỗi ticket chạy `pnpm --filter api test`, `pnpm typecheck`, `pnpm lint`; ticket 01 chạy thêm `pnpm smoke`.
+- The existing HTTP suite is the safety net: `order-cancel.test.ts`, `order-cancel-paid.test.ts`, `preorder-cancel-paid.test.ts`, `admin-orders.test.ts`, `support-cancel.test.ts`, `support-returns.test.ts` and the whole API suite. They must pass without changing existing tests.
+- Ticket 01 adds pure-function tests in `shared` for `canCancelPaid` and `isDelivered`: the web conditions have no HTTP path to test, and the pure functions are the only place that pins web and API to one rule.
+- Each ticket runs `pnpm --filter api test`, `pnpm typecheck`, `pnpm lint`; ticket 01 also runs `pnpm smoke`.
 
 ## Out of Scope
 
-- Chuyển `routes/*.ts` vào thư mục miền (ví dụ `orders/routes/`). Đáng làm, nhưng là đợt di chuyển file lớn; làm riêng khi không có nhánh nào đang mở.
-- Repository, service class, DI container, OOP hóa toàn bộ: đã đánh giá và gác lại ngày 2026-11-26. Prisma cùng các hàm nhận `tx` đã là tầng truy cập dữ liệu. Thêm lớp bọc thì phải để lộ `tx` và thứ tự khóa, nên chỉ thành lớp chuyển tiếp.
-- Bảng máy trạng thái cho `fulfill-order.ts`: mỗi bước chuyển đã tự khai trạng thái nguồn và đích, phần còn lại khác nhau theo từng bước.
-- `FulfillmentPanel.vue` chọn nút theo từng trạng thái giao hàng. Mỗi trạng thái ứng với một nút, nên ít có nguy cơ lệch; để nguyên.
+- Moving `routes/*.ts` into domain folders (for example `orders/routes/`). Worth doing, but a large file move; do it separately when no branch is open.
+- Repositories, service classes, a DI container, full OOP: evaluated and shelved on 2026-11-26. Prisma plus functions taking `tx` already is the data access layer. A wrapper layer would have to expose `tx` and the lock order, so it would only pass calls through.
+- A state machine table for `fulfill-order.ts`: each transition already declares its source and target states, and the rest differs per step.
+- `FulfillmentPanel.vue` chooses buttons per fulfillment status. Each status maps to one button, so drift is unlikely; left as is.
 
 ## Further Notes
 
-- Bốn ticket độc lập. Thứ tự gợi ý: 01 → 02 → 03 → 04.
+- Four independent tickets. Suggested order: 01 → 02 → 03 → 04.

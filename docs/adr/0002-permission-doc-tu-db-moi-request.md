@@ -1,3 +1,3 @@
-# Permission được tính lại từ DB ở mỗi request, không nằm trong JWT
+# Permissions are recomputed from the DB on every request, not stored in the JWT
 
-Access token chỉ chứa định danh và audience; permission của nhân viên được tính từ role hiện tại đọc trong DB ở mỗi request quản trị. Chúng tôi chấp nhận thêm một truy vấn mỗi request để việc khóa nhân viên hoặc đổi role có hiệu lực ngay, thay vì phải chờ access token (15 phút) hết hạn. Đừng "tối ưu" bằng cách nhét permission vào token.
+The access token holds only the identity and the audience; a staff member's permissions are computed from their current role, read from the DB on every admin request. We accept one extra query per request so that locking a staff member or changing their role takes effect immediately, instead of waiting for the access token (15 minutes) to expire. Do not "optimise" by putting permissions into the token.

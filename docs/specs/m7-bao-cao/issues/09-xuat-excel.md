@@ -1,38 +1,38 @@
-# 09: Xuất Excel cho sáu báo cáo
+# 09: Excel export for the six reports
 
-**What to build:** Mỗi tab báo cáo có nút "Xuất Excel" tải file `.xlsx` theo bộ lọc đang chọn.
+**What to build:** Each report tab has an "Xuất Excel" (export to Excel) button that downloads an `.xlsx` file with the current filters.
 
 **Blocked by:** 02, 03, 04, 05, 06, 07
 
 **Status:** resolved
 
-- [x] `GET /api/admin/reports/<báo cáo>.xlsx` cho `revenue`, `collections`, `stock`, `vouchers`, `cancellations`, `returns`. Cùng query và quyền với bản JSON, dùng lại đúng hàm tính số của bản JSON.
-- [x] Helper chung dựng workbook bằng `exceljs`:
-  - dòng tiêu đề (tên báo cáo, kỳ, thời điểm xuất giờ VN);
-  - một sheet cho mỗi bảng;
-  - ô số định dạng `#,##0`;
-  - tên file `bao-cao-<tab>-<from>-<to>.xlsx`.
+- [x] `GET /api/admin/reports/<report>.xlsx` for `revenue`, `collections`, `stock`, `vouchers`, `cancellations`, `returns`. Same query and permission as the JSON version, reusing exactly the JSON version's computing functions.
+- [x] A shared helper builds the workbook with `exceljs`:
+  - a title row (report name, period, export time in Vietnam time);
+  - one sheet per table;
+  - numeric cells formatted `#,##0`;
+  - the file name `bao-cao-<tab>-<from>-<to>.xlsx`.
 
-  Xuất nhập tồn trả toàn bộ dòng.
-- [x] Web: nút "Xuất Excel" ở mỗi tab (tải qua `adminFetch` để có token).
-- [x] Test:
-  - 403 khi không có quyền;
-  - content type và tên file đúng;
-  - đọc lại bằng `exceljs` thấy tiêu đề và ô số khớp bản JSON;
-  - file không có email hay số điện thoại của khách.
+  Stock movement returns every row.
+- [x] Web: an "Xuất Excel" button on each tab (downloaded through `adminFetch` to carry the token).
+- [x] Tests:
+  - 403 without permission;
+  - the right content type and file name;
+  - reading back with `exceljs` shows the title and numeric cells matching the JSON version;
+  - the file has no customer emails or phone numbers.
 
-Spec: "Xuất Excel".
+Spec: "Excel export".
 
-## Quyết định khi triển khai
+## Implementation decisions
 
-- **Route:** `GET /api/admin/reports/<báo cáo>.xlsx`, khai báo cạnh bản JSON trong `admin-reports.ts`. Hai bản gọi cùng hàm tính số, nên số trong file luôn khớp với số trên trang.
+- **Route:** `GET /api/admin/reports/<report>.xlsx`, declared next to the JSON version in `admin-reports.ts`. Both call the same computing function, so the file's figures always match the page.
 - **`api/src/reports/excel.ts` (`buildWorkbook`):**
-  - mỗi bảng một sheet;
-  - dòng 1 ghi tên báo cáo, kỳ, và thời điểm xuất theo giờ VN;
-  - dòng 2 là tiêu đề cột, cố định khi cuộn;
-  - ô số dùng định dạng `#,##0`, tỷ lệ dùng `0.0%`, dòng tổng in đậm.
-- **Nội dung sheet** (tên sheet, cột, dòng) của từng báo cáo nằm ở `api/src/reports/exports.ts`.
-- **Nhãn tiếng Việt cho file** được chép sang `api/src/reports/labels.ts`, vì API không dùng được nhãn ở `web/app/utils`. File có ghi chú phải giữ khớp hai bên.
-- **Xuất nhập tồn** gọi `stockReport(..., { all: true })`: bỏ `LIMIT/OFFSET`, nên file có mọi dòng khớp bộ lọc.
-- **Web:** component `ReportExportButton` (tên báo cáo, slug, query) tải file qua `adminFetch` (`responseType: 'blob'`), đặt tên file giống API. Tab Xuất nhập tồn gửi kèm bộ lọc đang chọn.
-- File không có tên, số điện thoại, email hay địa chỉ khách. Test kiểm điều này trên cả sáu file với một đơn của khách có đủ thông tin.
+  - one sheet per table;
+  - row 1 holds the report name, the period and the export time in Vietnam time;
+  - row 2 holds the column headers, frozen when scrolling;
+  - numeric cells use `#,##0`, rates use `0.0%`, totals rows are bold.
+- **Sheet content** (sheet names, columns, rows) of each report lives in `api/src/reports/exports.ts`.
+- **Vietnamese labels for the files** were copied to `api/src/reports/labels.ts`, because the API cannot use the labels in `web/app/utils`. The file notes that both sides must stay in sync.
+- **Stock movement** calls `stockReport(..., { all: true })`: dropping `LIMIT/OFFSET`, so the file has every row matching the filters.
+- **Web:** the `ReportExportButton` component (report name, slug, query) downloads the file through `adminFetch` (`responseType: 'blob'`), naming it like the API. The Stock movement tab sends its current filters along.
+- Files contain no customer names, phone numbers, emails or addresses. A test checks this on all six files with a customer order carrying full details.

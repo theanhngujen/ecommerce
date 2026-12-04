@@ -1,31 +1,31 @@
-# 06: Khách quên mật khẩu, đổi mật khẩu, giới hạn tần suất
+# 06: Customer forgotten password, password change, rate limiting
 
 **What to build:**
-- Khách quên mật khẩu thì nhận email có link đặt lại.
-- Khách đổi mật khẩu (từ link quên mật khẩu hoặc trong trang tài khoản) thì mọi thiết bị khác bị đăng xuất.
-- Đăng nhập và quên mật khẩu được giới hạn tần suất (rate limit) cho cả khách và nhân viên, để chống dò mật khẩu.
+- A customer who forgets their password gets an email with a reset link.
+- A customer changing their password (from the forgotten password link or on the account page) signs out every other device.
+- Sign-in and forgotten password are rate limited for both customers and staff, against password guessing.
 
-**Blocked by:** 05 (Khách đăng ký, đăng nhập, xác minh email)
+**Blocked by:** 05 (Customer sign-up, sign-in, email verification)
 
 **Status:** resolved
 
-- [x] Yêu cầu quên mật khẩu luôn trả cùng một phản hồi, dù email có tồn tại hay không. Nếu email tồn tại thì gửi email có token một lần, có hạn
-- [x] Đặt lại mật khẩu bằng token hợp lệ thì đổi được mật khẩu. Token đã dùng hoặc hết hạn thì bị từ chối
-- [x] Đổi mật khẩu theo bất kỳ cách nào cũng thu hồi mọi refresh token của khách đó
-- [x] Giới hạn tần suất cho đăng nhập của khách, đăng nhập của nhân viên và quên mật khẩu, theo IP và theo email. Vượt giới hạn thì trả 429 kèm mã lỗi thống nhất
-- [x] Website có trang quên mật khẩu, trang đặt lại mật khẩu và form đổi mật khẩu trong trang tài khoản
-- [x] Có test qua HTTP cho các trường hợp:
-  - luồng quên rồi đặt lại mật khẩu, lấy link từ mailer giả;
-  - dùng lại token đặt lại thì bị từ chối;
-  - đổi mật khẩu thì refresh cũ bị từ chối;
-  - vượt giới hạn thì 429
+- [x] A forgotten password request always returns the same response, whether or not the email exists. If it exists, an email with a time-limited single-use token is sent
+- [x] Resetting with a valid token changes the password. A used or expired token is rejected
+- [x] Changing the password by any route revokes all of that customer's refresh tokens
+- [x] Rate limits on customer sign-in, staff sign-in and forgotten password, by IP and by email. Exceeding a limit returns 429 with a uniform error code
+- [x] The website has a forgotten password page, a reset password page and a change password form on the account page
+- [x] HTTP tests for:
+  - the forgot-then-reset flow, taking the link from the fake mailer;
+  - reusing a reset token is rejected;
+  - changing the password makes the old refresh fail;
+  - exceeding a limit gives 429
 
-**Quyết định khi triển khai (2026-10-23):**
-- API khách: `POST /api/auth/forgot-password` (`ForgotPasswordRequest`, luôn 202 không body), `POST /api/auth/reset-password` (`ResetPasswordRequest`, 204; token sai, đã dùng, hết hạn hoặc khác mục đích thì 400 `VALIDATION_ERROR`), `POST /api/account/password` (cần access token khách và header `X-Client`; `ChangePasswordRequest`; sai mật khẩu hiện tại thì 400 kèm `fields` `currentPassword`; thành công trả `AuthTokens` của một phiên mới cho thiết bị đang dùng, như đăng nhập).
-- Link đặt lại hạn 1 giờ, dạng `${SITE_URL}/dat-lai-mat-khau?token=…`, lưu ở `customer_token` với purpose `password_reset`. `setCustomerPassword(db, customerId, hash)` (`api/src/customers/password-reset.ts`) là đường duy nhất đổi mật khẩu khách: trong cùng transaction nó thu hồi mọi refresh token của khách và vô hiệu mọi link đặt lại còn dở. Trang đặt lại chỉ dùng token khi khách gửi form, không dùng lúc render SSR (trình quét link trong hộp thư không tiêu mất token).
-- Phiên khách: `customerSessions(prisma, secret, mountPath)` trong `routes/customer-auth.ts` được tạo một lần ở `app.ts` và đi qua `CustomerAuthDeps.sessions`, để route tài khoản mở được phiên mới. `customerAuthRoutes(deps)` bỏ tham số `mountPath`; `CustomerAuthDeps` bỏ `secret`. `clientOf` của `session-routes.ts` được export.
-- Rate limit: `enforceRateLimits(db, res, hits)` và `RATE_LIMITS` ở `api/src/http/rate-limit.ts`. Bộ đếm cửa sổ cố định trong bảng `rate_limit_bucket` (khóa là SHA-256 của tên giới hạn + IP/email/id, không lưu email dạng đọc được), cập nhật bằng một câu `INSERT … ON CONFLICT` nên mọi instance API dùng chung và request đồng thời không đếm sót. Vượt giới hạn trả 429 với mã lỗi mới `RATE_LIMITED` kèm header `Retry-After` (giây).
-- Mức giới hạn: đăng nhập 10 lần/15 phút mỗi email và 50 lần/15 phút mỗi IP, tính riêng cho khách và nhân viên, đếm cả lần đúng mật khẩu và đếm trước khi verify; quên mật khẩu 3 lần/giờ mỗi email và 20 lần/giờ mỗi IP; gửi lại thư xác minh 3 lần/giờ mỗi khách (việc ticket 05 để lại). IP lấy từ `req.ip` (trust proxy loopback và mạng nội bộ, tức là IP do Caddy chuyển tiếp).
-- Website: `/quen-mat-khau`, `/dat-lai-mat-khau`, form đổi mật khẩu trong `/tai-khoan` (`useCustomerSession().changePassword`), link "Quên mật khẩu?" ở `/dang-nhap`. `scripts/smoke.ts` có kiểm tra cho hai trang mới. Helper test dùng chung cho khách chuyển sang `api/test/support/customer.ts`.
-- Cần chủ doanh nghiệp xác nhận: các mức giới hạn ở trên (giới hạn theo email cũng cho phép người khác cố tình làm một tài khoản tạm thời không đăng nhập được trong tối đa 15 phút); hạn link đặt lại 1 giờ.
-- Còn mở: Quên mật khẩu với email có tài khoản tốn thêm một lần ghi DB, nên thời gian phản hồi có thể chênh rất ít so với email không có. Đổi mật khẩu trong trang tài khoản chưa có giới hạn tần suất riêng (đã cần access token còn hạn). Nhân viên chưa có chức năng tự đổi mật khẩu (ngoài phạm vi ticket này).
+**Implementation decisions (2026-10-23):**
+- Customer API: `POST /api/auth/forgot-password` (`ForgotPasswordRequest`, always 202 with no body), `POST /api/auth/reset-password` (`ResetPasswordRequest`, 204; a wrong, used, expired or wrong-purpose token is 400 `VALIDATION_ERROR`), `POST /api/account/password` (needs a customer access token and the `X-Client` header; `ChangePasswordRequest`; a wrong current password is 400 with `fields` `currentPassword`; success returns `AuthTokens` of a new session for the current device, like sign-in).
+- Reset links expire after 1 hour, of the form `${SITE_URL}/dat-lai-mat-khau?token=…`, stored in `customer_token` with purpose `password_reset`. `setCustomerPassword(db, customerId, hash)` (`api/src/customers/password-reset.ts`) is the only path that changes a customer password: in the same transaction it revokes all of the customer's refresh tokens and invalidates any outstanding reset links. The reset page only uses the token when the customer submits the form, not during SSR (so mailbox link scanners don't consume the token).
+- Customer sessions: `customerSessions(prisma, secret, mountPath)` in `routes/customer-auth.ts` is created once in `app.ts` and passed through `CustomerAuthDeps.sessions`, so account routes can open a new session. `customerAuthRoutes(deps)` drops the `mountPath` parameter; `CustomerAuthDeps` drops `secret`. `session-routes.ts`'s `clientOf` is exported.
+- Rate limiting: `enforceRateLimits(db, res, hits)` and `RATE_LIMITS` in `api/src/http/rate-limit.ts`. Fixed-window counters in the `rate_limit_bucket` table (the key is the SHA-256 of the limit name + IP/email/id, emails are never stored readable), updated with a single `INSERT … ON CONFLICT` statement so all API instances share them and concurrent requests are not undercounted. Exceeding returns 429 with a new error code `RATE_LIMITED` and a `Retry-After` header (seconds).
+- Limits: sign-in 10 per 15 minutes per email and 50 per 15 minutes per IP, counted separately for customers and staff, counting correct passwords too and counting before verification; forgotten password 3 per hour per email and 20 per hour per IP; resending the verification email 3 per hour per customer (left over from ticket 05). The IP comes from `req.ip` (trust proxy for loopback and internal networks, i.e. the IP forwarded by Caddy).
+- Website: `/quen-mat-khau`, `/dat-lai-mat-khau`, a change password form in `/tai-khoan` (`useCustomerSession().changePassword`), a "Quên mật khẩu?" (forgot password?) link on `/dang-nhap`. `scripts/smoke.ts` checks the two new pages. Shared customer test helpers moved to `api/test/support/customer.ts`.
+- Needs owner confirmation: the limits above (the per-email limit also lets someone deliberately make an account temporarily unable to sign in for up to 15 minutes); the 1 hour reset link expiry.
+- Still open: a forgotten password request for an email with an account costs one extra DB write, so response times may differ very slightly from emails without one. Changing the password on the account page has no separate rate limit (it already needs a valid access token). Staff cannot change their own password yet (outside this ticket's scope).

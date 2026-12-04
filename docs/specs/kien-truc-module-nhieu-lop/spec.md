@@ -1,62 +1,62 @@
-# Spec: Backend theo module nhiều lớp
+# Spec: A backend of layered modules
 
 **Status:** resolved
 
-Nguồn: review repo [TamokiLoi/ecommerce-franchise-training-nodejs](https://github.com/TamokiLoi/ecommerce-franchise-training-nodejs) ngày 2026-11-28; chủ dự án chọn áp dụng nguyên khuôn của repo đó. Quyết định ghi ở ADR 0018. Đây là refactor lớn: không đổi hợp đồng HTTP, không có migration. Spec này thay thế spec `chuyen-route-vao-thu-muc-mien` (đã bỏ cùng nhánh, chưa merge).
+Source: review of the repo [TamokiLoi/ecommerce-franchise-training-nodejs](https://github.com/TamokiLoi/ecommerce-franchise-training-nodejs) on 2026-11-28; the project owner chose to adopt that repo's pattern as is. The decision is recorded in ADR 0018. This is a large refactor: no HTTP contract change, no migration. This spec replaces the spec `chuyen-route-vao-thu-muc-mien` (dropped with its branch, never merged).
 
 ## Problem Statement
 
-`api/src` không có khuôn chung cho các miền:
-- Router nằm riêng trong `routes/` (42 file, khoảng 5.000 dòng), tách khỏi thư mục miền.
-- Mỗi thư mục miền tổ chức một kiểu: `orders/` theo việc (`cancel-order.ts`, `fulfill-order.ts`), `catalog/` theo đối tượng, `payments/` lẫn cả adapter cổng thanh toán.
-- Không có ranh giới giữa các module: module này import thẳng hàm nội bộ của module kia.
+`api/src` has no common pattern across domains:
+- Routers live separately in `routes/` (42 files, about 5,000 lines), apart from the domain folders.
+- Each domain folder is organised its own way: `orders/` by task (`cancel-order.ts`, `fulfill-order.ts`), `catalog/` by entity, `payments/` mixed with the payment gateway adapter.
+- There are no boundaries between modules: one module imports another module's internal functions directly.
 
-Người mới không đoán được một chức năng nằm ở file nào. Thêm một miền mới thì không có mẫu để làm theo.
+Newcomers cannot guess which file a feature lives in. Adding a new domain has no template to follow.
 
 ## Solution
 
-### Cấu trúc thư mục
+### Folder structure
 
 ```
 api/src/
-├── app.ts                    # createApp(deps): lắp module, gắn route (chữ ký giữ nguyên cho test)
+├── app.ts                    # createApp(deps): wire modules, mount routes (signature kept for tests)
 ├── server.ts
 ├── core/
 │   ├── module/base.module.ts         # BaseModule, IRoute
 │   ├── controller/base-crud.controller.ts
 │   ├── service/base-crud.service.ts
 │   ├── repository/base.repository.ts
-│   ├── middleware/                   # validate, require-auth, staff-context (quyền), error, rate-limit
-│   ├── context/request-context.ts    # RequestContext: người thao tác, ip, user agent
-│   ├── audit/audited.ts              # audited(db, ctx, fn): nhận ctx thay cho req
+│   ├── middleware/                   # validate, require-auth, staff-context (permissions), error, rate-limit
+│   ├── context/request-context.ts    # RequestContext: actor, ip, user agent
+│   ├── audit/audited.ts              # audited(db, ctx, fn): takes ctx instead of req
 │   ├── db.ts, errors.ts, pagination.ts
-│   ├── adapters/                     # llm, mailer, storage (giữ nguyên)
+│   ├── adapters/                     # llm, mailer, storage (unchanged)
 │   ├── jobs/                         # pg-boss
-│   └── media/                        # upload, xử lý ảnh, PDF
+│   └── media/                        # upload, image processing, PDF
 ├── modules/
-│   ├── index.ts                      # createModules(deps): khởi tạo theo thứ tự phụ thuộc
+│   ├── index.ts                      # createModules(deps): instantiate in dependency order
 │   └── <module>/
-│       ├── <module>.module.ts        # lắp ráp: repository → service → controller → route
-│       ├── <module>.route.ts         # đường dẫn, quyền, validate
-│       ├── <module>.controller.ts    # đọc dto đã validate + ctx, gọi service, trả response
-│       ├── <module>.service.ts       # nghiệp vụ; mở transaction; ghi audit trong transaction
-│       ├── <module>.repository.ts    # truy vấn Prisma/SQL; luôn nhận db
-│       ├── <module>.mapper.ts        # bản ghi Prisma → kiểu response trong shared
-│       ├── <module>.interface.ts     # I<Module>Query: phần module khác được gọi
-│       ├── dto/                      # export lại schema zod từ @ecommerce/shared
-│       └── index.ts                  # chỉ export Module và interface
+│       ├── <module>.module.ts        # wiring: repository → service → controller → route
+│       ├── <module>.route.ts         # paths, permissions, validation
+│       ├── <module>.controller.ts    # reads the validated dto + ctx, calls the service, returns the response
+│       ├── <module>.service.ts       # business logic; opens the transaction; writes audit inside it
+│       ├── <module>.repository.ts    # Prisma/SQL queries; always takes db
+│       ├── <module>.mapper.ts        # Prisma record → response type from shared
+│       ├── <module>.interface.ts     # I<Module>Query: what other modules may call
+│       ├── dto/                      # re-exports zod schemas from @ecommerce/shared
+│       └── index.ts                  # exports only the Module and interfaces
 └── generated/prisma/
 api/plop-templates/  +  api/plopfile.js     # `pnpm --filter api gen:module`
 ```
 
-### Hình dạng các lớp
+### Shape of the layers
 
 ```ts
 // core/module/base.module.ts
 export interface IRoute { path: string; router: Router }
 export abstract class BaseModule { abstract readonly routes: IRoute[] }
 
-// core/repository/base.repository.ts: mọi method nhận db (tx hoặc client), không có db mặc định
+// core/repository/base.repository.ts: every method takes db (tx or client), no default db
 export abstract class BaseRepository<Row, Create, Update> {
   findById(db: DbClient, id: string): Promise<Row | null>
   lockById(db: Prisma.TransactionClient, id: string): Promise<Row | null>   // SELECT … FOR UPDATE
@@ -64,48 +64,48 @@ export abstract class BaseRepository<Row, Create, Update> {
   update(db: DbClient, id: string, data: Update): Promise<Row>
 }
 
-// core/service/base-crud.service.ts: hook như repo tham chiếu, nhưng chạy trong một transaction có audit
+// core/service/base-crud.service.ts: hooks like the reference repo, but running in one audited transaction
 export abstract class BaseCrudService<Row, Create, Update> {
   create(input: Create, ctx: RequestContext): Promise<Row>   // audited(db, ctx, tx => beforeCreate → create → audit)
-  update(id: string, input: Update, ctx: RequestContext): Promise<Row>  // lockById → beforeUpdate → không đổi gì thì không ghi
+  update(id: string, input: Update, ctx: RequestContext): Promise<Row>  // lockById → beforeUpdate → no change, no write
   protected beforeCreate?(tx, input): Promise<void>
-  protected beforeUpdate?(tx, current: Row, input): Promise<Update | null>  // null = không đổi
+  protected beforeUpdate?(tx, current: Row, input): Promise<Update | null>  // null = no change
   protected abstract auditOf(row: Row): AuditSnapshot
 }
 
 // <module>.route.ts
 this.router.post('/', requirePermission('catalog.edit'), validate(CreateCategoryDto), this.controller.create)
 
-// <module>.controller.ts: không try/catch (Express 5)
+// <module>.controller.ts: no try/catch (Express 5)
 create = async (req: Request, res: Response) => {
   const body: AdminCategory = toAdminCategory(await this.service.create(dtoOf(res), contextOf(req)))
   res.status(201).json(body)
 }
 ```
 
-### Quy tắc
+### Rules
 
-1. **Transaction do service mở.** Repository không bao giờ tự mở transaction. Khi service gọi sang module khác trong một transaction, nó truyền `tx` qua interface của module đó; tham số `tx` là bắt buộc.
-2. **Audit trong transaction** (ADR 0003): qua `audited(db, ctx, fn)`. Không ghi audit sau commit.
-3. **Chuyển trạng thái phải khóa dòng:** `lockById` (`FOR UPDATE`) rồi mới kiểm, hoặc `updateMany` kèm điều kiện trạng thái nguồn. Không đọc rồi ghi khi không có khóa.
-4. **Module chỉ import từ `modules/<khác>/index.ts`**, tức là `Module` và `I…Query` của module đó, không import file bên trong. ESLint chặn bằng `no-restricted-imports`.
-5. **Quyền khai ở route:** `requirePermission(...)` (ADR 0002). Quyền sở hữu (đơn của khách, token tra cứu) kiểm ở service.
-6. **DTO:** `dto/*.dto.ts` export lại schema zod từ `@ecommerce/shared` (ví dụ `export { CreateCategoryRequest as CreateCategoryDto }`). Middleware `validate(Schema, 'body' | 'query')` parse một lần; controller đọc kết quả qua `dtoOf(res)`.
-7. **Lỗi:** dùng `AppError` và `ErrorCode` như hiện nay; không tìm thấy là 404.
-8. **Hợp đồng HTTP giữ nguyên:** đường dẫn, status, body, header (`Cache-Control`, `Retry-After`).
+1. **The service opens the transaction.** Repositories never open one themselves. When a service calls another module inside a transaction, it passes `tx` through that module's interface; the `tx` parameter is mandatory.
+2. **Audit inside the transaction** (ADR 0003): through `audited(db, ctx, fn)`. Never write audit after commit.
+3. **State transitions must lock the row:** `lockById` (`FOR UPDATE`) before checking, or `updateMany` with a condition on the source state. Never read then write without a lock.
+4. **A module imports only from `modules/<other>/index.ts`**, i.e. that module's `Module` and `I…Query`, never its internal files. ESLint blocks this with `no-restricted-imports`.
+5. **Permissions are declared on the route:** `requirePermission(...)` (ADR 0002). Ownership (a customer's order, a lookup token) is checked in the service.
+6. **DTOs:** `dto/*.dto.ts` re-export zod schemas from `@ecommerce/shared` (for example `export { CreateCategoryRequest as CreateCategoryDto }`). The `validate(Schema, 'body' | 'query')` middleware parses once; the controller reads the result through `dtoOf(res)`.
+7. **Errors:** use `AppError` and `ErrorCode` as today; not found is 404.
+8. **The HTTP contract stays:** paths, status codes, bodies, headers (`Cache-Control`, `Retry-After`).
 
-### Bảng module
+### Module table
 
-| Module | Lấy từ (hiện tại) |
+| Module | Taken from (current) |
 |---|---|
 | `auth` | `routes/admin-auth.ts`, `auth/session-routes.ts`, `auth/refresh-tokens.ts`, `access-token.ts`, `password.ts` |
 | `staff` | `routes/admin-staff.ts`, `auth/staff.ts` |
 | `customer-auth` | `routes/customer-auth.ts`, `customers/*` |
 | `customer` | `routes/account.ts` |
 | `audit-log` | `routes/admin-audit.ts` |
-| `category` | `routes/admin-categories.ts`, phần danh mục của `routes/public-catalog.ts`, `catalog/categories.ts` |
-| `brand` | `routes/admin-brands.ts`, phần thương hiệu của `routes/public-catalog.ts` |
-| `attribute-schema` | `routes/admin-attribute-schemas.ts`, phần schema của `routes/public-catalog.ts`, `catalog/attribute-schemas.ts` |
+| `category` | `routes/admin-categories.ts`, the category part of `routes/public-catalog.ts`, `catalog/categories.ts` |
+| `brand` | `routes/admin-brands.ts`, the brand part of `routes/public-catalog.ts` |
+| `attribute-schema` | `routes/admin-attribute-schemas.ts`, the schema part of `routes/public-catalog.ts`, `catalog/attribute-schemas.ts` |
 | `commitment-type` | `routes/admin-commitment-types.ts` |
 | `product` | `routes/admin-products.ts`, `admin-product-publishing.ts`, `admin-product-images.ts`, `admin-product-documents.ts`, `admin-product-commitments.ts`, `public-products.ts`; `catalog/products.ts`, `variants.ts`, `publication.ts`, `search.ts`, `live-variants.ts`, `public-products.ts`, `commitments.ts` |
 | `product-import` | `routes/admin-import.ts`, `catalog/import.ts` |
@@ -128,31 +128,31 @@ create = async (req: Request, res: Response) => {
 | `chatbot` | `routes/chat.ts`, `routes/admin-chatbot.ts`, `chat/*` |
 | `health` | `routes/health.ts` |
 
-Cổng thanh toán (`PaymentGateway`, `VnpayGateway`) là adapter, nằm ở `core/adapters/payment/`. Module `payment`, `refund`, `order` nhận nó qua `deps`.
+The payment gateway (`PaymentGateway`, `VnpayGateway`) is an adapter, living in `core/adapters/payment/`. The `payment`, `refund` and `order` modules receive it through `deps`.
 
 ## Implementation Decisions
 
-- **Làm dần từng module.** Trong lúc chuyển, `app.ts` gắn cả route cũ lẫn module mới; mỗi ticket chuyển hẳn một nhóm route và xóa code cũ của nhóm đó. Không có ticket nào để hai bản cùng xử lý một đường dẫn.
-- **Hai module mẫu đi trước.** `category` (CRUD qua `BaseCrudService`) và `order` (nghiệp vụ có khóa, gọi sang module khác) chốt khuôn. Sửa khuôn sau hai module này thì sửa cả generator.
-- **Logic giữ nguyên từng chữ:** thông điệp lỗi, `fields`, nội dung audit, thứ tự khóa (email → phone → biến thể → voucher), giới hạn tần suất.
-- **Code chuyển, không viết lại từ đầu.** Thân hàm nghiệp vụ hiện có chuyển thành method của service; câu SQL/Prisma chuyển thành method của repository; hàm `to…` chuyển vào mapper.
-- `createApp(deps)` giữ nguyên chữ ký, để `test/support/test-app.ts` không đổi.
-- Comment tiếng Anh, ngắn (CODING_STANDARDS).
+- **One module at a time.** During the move, `app.ts` mounts both old routes and new modules; each ticket moves one group of routes completely and deletes that group's old code. No ticket leaves two copies handling the same path.
+- **Two template modules go first.** `category` (CRUD through `BaseCrudService`) and `order` (business logic with locks, calling other modules) settle the pattern. Pattern changes after these two also change the generator.
+- **Logic stays word for word:** error messages, `fields`, audit content, lock order (email → phone → variant → voucher), rate limits.
+- **Code is moved, not rewritten from scratch.** Existing business function bodies become service methods; SQL/Prisma queries become repository methods; `to…` functions move into mappers.
+- `createApp(deps)` keeps its signature, so `test/support/test-app.ts` does not change.
+- Comments in short English (CODING_STANDARDS).
 
 ## Testing Decisions
 
-- Bộ test HTTP (84 file) là lưới an toàn. Mọi ticket phải xanh mà không sửa test. Phải sửa test là dấu hiệu hành vi đã đổi.
-- Không thêm test gọi thẳng service hay repository (CODING_STANDARDS: có đường HTTP thì đi HTTP).
-- Mỗi ticket chạy `pnpm typecheck`, `pnpm lint`, bộ test api trên CI (máy dev không có Docker) và `pnpm smoke`.
+- The HTTP test suite (84 files) is the safety net. Every ticket must pass without changing tests. Having to change a test is a sign that behaviour changed.
+- No tests calling services or repositories directly (CODING_STANDARDS: when an HTTP path exists, go through HTTP).
+- Each ticket runs `pnpm typecheck`, `pnpm lint`, the API suite in CI (the dev machine has no Docker) and `pnpm smoke`.
 
 ## Out of Scope
 
-- Đổi hợp đồng HTTP: bọc response trong `{ data }` như repo tham chiếu, đổi status, đổi đường dẫn.
-- Đổi ORM hay DB, đổi job queue.
-- Web (`web/`) và `shared/`: chỉ dùng lại schema có sẵn.
-- Swagger: repo tham chiếu có, nhưng là tính năng mới; làm riêng nếu cần.
+- Changing the HTTP contract: wrapping responses in `{ data }` as the reference repo does, changing status codes, changing paths.
+- Changing the ORM or database, or the job queue.
+- The web (`web/`) and `shared/`: only existing schemas are reused.
+- Swagger: the reference repo has it, but it is a new feature; do it separately if needed.
 
 ## Further Notes
 
-- Ticket: 01 lớp nền và generator → 02 `category`, 03 `order` (song song được) → 04–09 theo nhóm module (song song được sau khi 02 và 03 xong) → 10 dọn dẹp.
-- Làm trên nhánh riêng cho từng ticket hoặc từng nhóm, mỗi nhóm một PR, để review được. Khi đang chuyển thì không mở nhánh tính năng mới chạm vào `api/src`.
+- Tickets: 01 base layer and generator → 02 `category`, 03 `order` (can run in parallel) → 04–09 by module group (parallel once 02 and 03 are done) → 10 cleanup.
+- Work on a separate branch per ticket or per group, one PR per group, so it can be reviewed. While the move is in progress, do not open new feature branches touching `api/src`.

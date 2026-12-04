@@ -1,23 +1,23 @@
-# 08: Nhóm tài khoản, nhân viên, audit
+# 08: The account, staff and audit group
 
 **What to build:**
-- Đăng nhập nhân viên và khách, tài khoản khách, quản lý nhân viên, xem audit. Giới hạn tần suất đăng nhập, quên mật khẩu, đăng ký giữ nguyên.
+- Staff and customer sign-in, customer accounts, staff management, viewing the audit log. Rate limits on sign-in, password reset and sign-up stay as they are.
 
 **Blocked by:** 02, 03
 
 **Status:** resolved
 
-- [x] Mỗi module (`auth`, `staff`, `customer-auth`, `customer`, `audit-log`) có đủ các lớp theo spec, mục "Cấu trúc thư mục"; module khác chỉ import qua `index.ts`.
-- [x] Code cũ của nhóm này (route trong `routes/`, file trong thư mục miền cũ) bị xóa; `app.ts`/`modules/index.ts` gắn module mới.
-- [x] Chuyển trạng thái nào cũng khóa dòng; audit trong transaction; thông điệp lỗi, `fields`, nội dung audit giữ nguyên từng chữ.
-- [x] Typecheck, lint, bộ test api (CI) và `pnpm smoke` xanh mà không sửa test.
+- [x] Each module (`auth`, `staff`, `customer-auth`, `customer`, `audit-log`) has every layer per the spec's "Folder structure" section; other modules import only through `index.ts`.
+- [x] This group's old code (routes in `routes/`, files in the old domain folders) is deleted; `app.ts`/`modules/index.ts` mount the new modules.
+- [x] Every state transition locks the row; audit inside the transaction; error messages, `fields` and audit content unchanged word for word.
+- [x] Typecheck, lint, the API suite (CI) and `pnpm smoke` pass without changing tests.
 
 Spec: `docs/specs/kien-truc-module-nhieu-lop/spec.md`.
 
-**Quyết định khi triển khai (2026-11-28):**
-- `access-token.ts`, `password.ts` chuyển vào `core/auth/` (không vào module `auth` như bảng trong spec): `require-auth` ở core dùng chúng, mà core không được import module. `normalizeEmail` tách ra `core/auth/email.ts`.
-- `auth/session-routes.ts` tách thành `SessionService` (đăng nhập, xoay vòng, đăng xuất; không có HTTP) và `SessionController` (header `X-Client`, cookie). `createSessions` dựng phiên cho từng miền: module `auth` cho nhân viên (`/api/admin/auth`), `customer-auth` cho khách (`/api/auth`). `refresh-tokens.ts` chuyển nguyên thành `auth/refresh-token.ts`.
-- `customers/*` chuyển nguyên vào `customer-auth/`. Module `customer` (`/api/account`) mở phiên mới sau khi đổi mật khẩu qua `CustomerAuthModule.sessions`; gắn sau các route `/account/…` khác.
-- `seedOwner` ở `staff/staff.seed.ts`, export qua `staff/index.ts` cho lệnh seed và test.
-- Sửa nhân viên vẫn khóa advisory `staff.owners` trước khi đọc dòng (chặn hai owner hạ quyền nhau), như cũ.
-- Test chỉ đổi đường dẫn import (`test/support/staff.ts`). Bộ test api (cần Docker) chạy trên CI.
+**Implementation decisions (2026-11-28):**
+- `access-token.ts` and `password.ts` moved into `core/auth/` (not into the `auth` module as the spec's table said): `require-auth` in core uses them, and core may not import modules. `normalizeEmail` split out to `core/auth/email.ts`.
+- `auth/session-routes.ts` split into `SessionService` (sign-in, rotation, sign-out; no HTTP) and `SessionController` (the `X-Client` header, cookies). `createSessions` builds sessions per domain: the `auth` module for staff (`/api/admin/auth`), `customer-auth` for customers (`/api/auth`). `refresh-tokens.ts` moved as is to `auth/refresh-token.ts`.
+- `customers/*` moved as is into `customer-auth/`. The `customer` module (`/api/account`) opens a new session after a password change through `CustomerAuthModule.sessions`; it mounts after the other `/account/…` routes.
+- `seedOwner` lives in `staff/staff.seed.ts`, exported through `staff/index.ts` for the seed command and tests.
+- Editing staff still takes the `staff.owners` advisory lock before reading the row (preventing two owners demoting each other), as before.
+- Tests only changed import paths (`test/support/staff.ts`). The API suite (needs Docker) runs in CI.

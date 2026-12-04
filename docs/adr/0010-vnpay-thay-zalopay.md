@@ -1,40 +1,40 @@
-# Thanh toán qua VNPAY, thay cho ZaloPay
+# Payment through VNPAY, replacing ZaloPay
 
-Người dùng đổi cổng thanh toán từ ZaloPay sang VNPAY ngày 2026-11-11 (thay ADR 0009). Lý do: hiện chỉ cần thanh toán thử trên sandbox. ZaloPay sandbox tạo và truy vấn đơn được, nhưng merchant sandbox công khai chỉ cho trả bằng app ZaloPay sandbox, mà app đó cần tài khoản test do ZaloPay cấp tay qua nhóm hỗ trợ. VNPAY cho tự đăng ký sandbox (thông tin kết nối gửi qua email) và trả bằng thẻ ATM test kèm OTP cố định ngay trên trình duyệt, không cần app.
+The user switched the payment gateway from ZaloPay to VNPAY on 2026-11-11 (replacing ADR 0009). Reason: for now only sandbox payments are needed. The ZaloPay sandbox can create and query orders, but the public sandbox merchant only accepts payment through the ZaloPay sandbox app, and that app needs a test account issued by hand through ZaloPay's support group. VNPAY allows self-registration for the sandbox (connection details arrive by email) and payment with a test ATM card and a fixed OTP right in the browser, with no app.
 
-Code ZaloPay mới chạy sandbox, chưa có giao dịch thật nào, nên được bỏ hẳn. Không cần chuyển dữ liệu: cột `order.gateway_reference` giữ nguyên, chỉ đổi nội dung. VNPAY vẫn nằm sau interface cổng thanh toán (`api/src/payments/gateway.ts`). Test dùng bản trong bộ nhớ và IPN tự ký, local dùng cổng giả lập. Mọi đường ghi nhận thanh toán vẫn đi qua một hàm chạy nhiều lần vẫn cho một kết quả.
+The ZaloPay code had only run in the sandbox, with no real transactions, so it is dropped entirely. No data migration is needed: the `order.gateway_reference` column stays, only its content changes. VNPAY still sits behind the payment gateway interface (`api/src/payments/gateway.ts`). Tests use an in-memory gateway and self-signed IPNs; local runs use the payment simulator. Every payment recording path still goes through one idempotent function.
 
 ## Considered Options
 
-- Giữ ZaloPay và xin ZaloPay cấp tài khoản sandbox: phải chờ ZaloPay, người dùng không chọn.
-- Giả lập callback ZaloPay trên máy: kiểm được code của dự án, nhưng không thật sự trả tiền trên sandbox.
+- Keep ZaloPay and ask ZaloPay for a sandbox account: means waiting on ZaloPay; the user declined.
+- Simulate ZaloPay callbacks locally: tests the project's code, but never actually pays in the sandbox.
 
 ## Consequences
 
-- **Link thanh toán là URL ký sẵn** (HMAC-SHA512), không gọi API của VNPAY. Đặt mua không còn lỗi mạng ở bước tạo link.
-- **Thông tin khách gửi VNPAY:** VNPAY đòi IP của khách (`vnp_IpAddr`), nên yêu cầu tạo link mang thêm `clientIp`. `vnp_OrderInfo` phải là tiếng Việt không dấu, không có ký tự đặc biệt.
-- **Mã giao dịch `vnp_TxnRef`** có dạng `<mã đơn>T<yyyyMMddHHmmss>`, theo giờ Việt Nam lúc tạo link, và lưu ở `order.gateway_reference`. (Bổ sung 2026-11-14, M4 ticket 01: một đơn có thể có nhiều link (trả đủ, cọc, phần còn lại), nên mã chuyển sang bảng `payment_link`, mỗi link một mã; giao dịch mang mục đích của link nó về qua.)
-  - VNPAY không cho trùng mã trong ngày, mà mã đơn đánh lại từ đầu khi reset DB; giờ tạo trong mã giữ cho mã không trùng.
-  - Truy vấn cần đúng giờ tạo link (`vnp_TransactionDate`), nên đọc lại từ chính mã này.
-- **URL IPN khai với VNPAY một lần**, không gửi theo từng đơn như callback của ZaloPay. VNPAY gọi IPN bằng GET qua HTTPS. Mã trả lời:
-  - `97`: sai chữ ký, không ghi gì;
-  - `01`: không thấy đơn;
-  - `02`: giao dịch đã ghi từ trước;
-  - `99`: lỗi phía hệ thống, để VNPAY gửi lại;
-  - `00`: các trường hợp còn lại, kể cả giao dịch không thành công và tiền lệch tổng đơn.
+- **The payment link is a pre-signed URL** (HMAC-SHA512), with no call to the VNPAY API. Checkout no longer has network errors at the link-creation step.
+- **Customer data sent to VNPAY:** VNPAY requires the customer's IP (`vnp_IpAddr`), so the link request also carries `clientIp`. `vnp_OrderInfo` must be Vietnamese without diacritics and without special characters.
+- **The transaction code `vnp_TxnRef`** has the form `<order code>T<yyyyMMddHHmmss>`, in Vietnam time when the link is created, and is stored in `order.gateway_reference`. (Added 2026-11-14, M4 ticket 01: an order can have several links (full payment, deposit, remaining balance), so the code moved to the `payment_link` table, one code per link; a transaction carries the purpose of the link it came through.)
+  - VNPAY rejects duplicate codes within a day, and order codes restart when the DB is reset; the creation time in the code keeps it unique.
+  - A query needs the exact link creation time (`vnp_TransactionDate`), so it is read back from this code.
+- **The IPN URL is registered with VNPAY once**, not sent per order like the ZaloPay callback. VNPAY calls the IPN with GET over HTTPS. Response codes:
+  - `97`: invalid signature, nothing recorded;
+  - `01`: order not found;
+  - `02`: transaction already recorded;
+  - `99`: system error, so VNPAY retries;
+  - `00`: everything else, including unsuccessful transactions and amounts not matching the order total.
 
-  Tiền lệch đã vào danh sách cần đối soát, nên không trả `04`: VNPAY gửi lại cũng không thay đổi gì.
+  A mismatched amount is already on the Needs reconciliation list, so we do not return `04`: a retry from VNPAY would change nothing.
 
-- **Chỉ coi là đã trả** khi `vnp_ResponseCode` và `vnp_TransactionStatus` cùng là `00`. Các mẫu code của VNPAY không thống nhất chỗ này; chọn cách chặt hơn.
-- **Không có API hủy URL thanh toán.** URL hết hạn theo `vnp_ExpireDate`, đặt bằng hạn giữ hàng. Tiền về cho đơn đã hủy đi vào danh sách cần đối soát như trước.
-- **Truy vấn qua API `querydr`.** Trang quay về (`refresh=1`) và job hết hạn hỏi cổng như với ZaloPay.
-- **Ghi nhận từ trang quay về** (người dùng chốt 2026-11-12).
-  - Lý do: khi thử trên sandbox, `querydr` trả `99 Unexpected error` cho mọi request, kể cả chữ ký sai và mã merchant sai. Như vậy lỗi nằm phía VNPAY. Còn IPN thì cần tunnel và khai URL với VNPAY.
-  - Cách làm: VNPAY đưa khách về kèm đúng bộ tham số có chữ ký như IPN. Trang kết quả chuyển các tham số đó cho `POST /api/payments/vnpay/return`, và route này xử lý y như IPN: kiểm chữ ký, ghi qua `recordPayment`, nguồn `return`.
-  - Tài liệu VNPAY khuyên trang quay về chỉ để hiển thị. Hệ thống lệch khuyến nghị đó vì chữ ký HMAC-SHA512 bằng `vnp_HashSecret` chỉ VNPAY và hệ thống tạo được. Tham số bị sửa thì bị từ chối, còn gửi lại nhiều lần chỉ ghi một giao dịch.
-  - IPN vẫn là đường chính khi chạy thật, vì khách có thể đóng trình duyệt trước khi quay về.
-- **Sandbox:** có, tự đăng ký được. Production chạy khóa sandbox bị chặn khởi động như khi thiếu khóa.
-- **Còn phải kiểm:**
-  - Địa chỉ production chưa có trong tài liệu đã đọc, kiểm khi ký hợp đồng.
-  - `querydr` trên sandbox chưa chạy được, nên thuật toán ký của nó (tài liệu không ghi) chưa xác minh. Cần thử lại sau, hoặc hỏi VNPAY.
-- **Hoàn tiền:** VNPAY có lệnh `refund` trên cùng API; M6 sẽ quyết định có dùng hay không.
+- **Treated as paid only** when `vnp_ResponseCode` and `vnp_TransactionStatus` are both `00`. VNPAY's sample code is inconsistent here; we chose the stricter check.
+- **There is no API to cancel a payment URL.** The URL expires at `vnp_ExpireDate`, set to the reservation deadline. Money arriving for a cancelled order goes to the Needs reconciliation list as before.
+- **Queries go through the `querydr` API.** The return page (`refresh=1`) and the expiry job query the gateway as with ZaloPay.
+- **Recording from the return page** (user decision, 2026-11-12).
+  - Reason: when tried in the sandbox, `querydr` returned `99 Unexpected error` for every request, even with a wrong signature and a wrong merchant code. So the fault is on VNPAY's side. The IPN needs a tunnel and a URL registered with VNPAY.
+  - How: VNPAY sends the customer back with exactly the same signed parameter set as the IPN. The result page passes those parameters to `POST /api/payments/vnpay/return`, and that route handles them exactly like the IPN: verify the signature, record through `recordPayment`, source `return`.
+  - The VNPAY documentation advises using the return page for display only. The system departs from that advice because the HMAC-SHA512 signature with `vnp_HashSecret` can only be produced by VNPAY and the system. Tampered parameters are rejected, and repeated submissions record only one transaction.
+  - The IPN remains the main path in production, because customers may close the browser before returning.
+- **Sandbox:** yes, with self-registration. Production refuses to start with sandbox keys, as it does with missing keys.
+- **Still to check:**
+  - The production address is not in the documentation read so far; check when signing the contract.
+  - `querydr` does not work in the sandbox yet, so its signing algorithm (not stated in the documentation) is unverified. Try again later, or ask VNPAY.
+- **Refunds:** VNPAY has a `refund` command on the same API; M6 will decide whether to use it.

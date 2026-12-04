@@ -1,50 +1,50 @@
-# 02: Giỏ hàng
+# 02: Cart
 
 **What to build:**
-- Khách thêm biến thể đang chọn vào giỏ từ trang sản phẩm, thấy số món ở header trên mọi trang, đổi số lượng hoặc bỏ dòng ở trang giỏ hàng.
-- Giỏ hàng nằm ở localStorage và còn nguyên khi tải lại trang. Trang giỏ gọi `quote` để hiện giá hiện tại và báo dòng nào đã đổi giá, hết hàng hay ngừng bán.
+- The customer adds the selected variant to the cart from the product page, sees the item count in the header on every page, changes quantities or removes lines on the cart page.
+- The cart lives in localStorage and survives a page reload. The cart page calls `quote` to show current prices and flag lines whose price changed, that are out of stock or discontinued.
 
-**Blocked by:** 01 (Phí giao theo tỉnh/thành)
+**Blocked by:** 01 (Shipping fees by province)
 
 **Status:** resolved
 
-- [x] Composable giỏ hàng trên web lưu variant id, số lượng và giá lúc thêm vào localStorage. Mọi lần đọc và ghi bọc try/catch; localStorage hỏng hoặc không dùng được thì coi như giỏ rỗng
-- [x] Nút "Thêm vào giỏ" ở trang sản phẩm theo biến thể đang chọn, khóa khi hết hàng hoặc ngừng bán. Tối đa 5 cái mỗi biến thể; đã đủ 5 thì nút báo rõ giới hạn
-- [x] Biểu tượng giỏ có số món ở header của layout khách. Số món render phía client để không lệch SSR
-- [x] Trang `/gio-hang`:
-  - danh sách dòng, đổi số lượng 1–5, bỏ dòng;
-  - gọi `quote` và hiện thay đổi theo dòng (giá mới, hết hàng, ngừng bán);
-  - tổng tiền hàng, nút sang trang đặt mua (trang này làm ở ticket 03);
-  - `noindex`, không SSR dữ liệu giỏ.
-- [x] `scripts/smoke.ts` kiểm `/gio-hang` trả 200 và có `noindex`
-- [x] Logic thuần của giỏ (cộng dồn cùng biến thể, chặn quá 5, đọc localStorage hỏng) tách thành hàm thuần và có test. Phần giao diện do E2E (ticket 14) phủ
+- [x] A web cart composable stores variant id, quantity and the price when added in localStorage. Every read and write is wrapped in try/catch; a broken or unusable localStorage counts as an empty cart
+- [x] An "Thêm vào giỏ" (add to cart) button on the product page for the selected variant, disabled when out of stock or discontinued. At most 5 per variant; at 5 the button states the limit clearly
+- [x] A cart icon with the item count in the customer layout header. The count renders on the client so it does not mismatch SSR
+- [x] The `/gio-hang` page:
+  - list of lines, change quantity 1–5, remove a line;
+  - calls `quote` and shows per-line changes (new price, out of stock, discontinued);
+  - goods subtotal, a button to the checkout page (built in ticket 03);
+  - `noindex`, no SSR of cart data.
+- [x] `scripts/smoke.ts` checks `/gio-hang` returns 200 and has `noindex`
+- [x] Pure cart logic (merging the same variant, blocking over 5, reading broken localStorage) is split into pure functions with tests. The UI is covered by E2E (ticket 14)
 
-**Quyết định khi triển khai (2026-11-02):**
-- `PublicProduct.variants[]` có thêm `id` (id biến thể trong phiên bản đang xuất bản). Giỏ lưu theo id này. Test `product-publishing` kiểm `id`.
-- Logic thuần ở `web/app/utils/cart.ts` (Nuxt tự import):
-  - kiểu `SavedCartLine` (`variantId`, `quantity`, `price` là giá khách thấy lúc thêm);
-  - `readCart(raw)`: dùng `CartLines` của shared và kiểm giá; hỏng hay sai dạng thì trả giỏ rỗng;
-  - `addToCart` cộng dồn và lấy giá vừa thấy; trả `{ ok: false, reason: 'limit' | 'full' }` khi biến thể đã đủ 5 hoặc giỏ đã đủ `MAX_CART_LINES` dòng;
-  - `setQuantity` kẹp 1–5, `removeLine`, `cartCount`;
-  - `cartChanges(lines, quote.lines)` trả `Map<variantId, { kind: 'price', from, to } | { kind: 'discontinued' } | { kind: 'out_of_stock' }>`;
-  - `acceptQuotedPrices(lines, quote.lines)` lưu giá hiện tại làm giá đã thấy.
-- Ticket 03 dùng lại `cartChanges`, `acceptQuotedPrices` và giá trong `SavedCartLine` để gửi "giá khách đã thấy".
-- Bộ chạy test: thêm vitest vào `web` (`web/vitest.config.ts`, chỉ `web/test/**/*.test.ts`, không dựng môi trường Nuxt; `pnpm --filter @ecommerce/web test`). CI chạy bước này trong job `lint`. Không thêm vào shared vì logic giỏ là của web.
-- Composable `useCart()` (`web/app/composables/useCart.ts`): state `useState('cart')`, khóa localStorage `cart`. Giỏ chỉ nạp ở `onMounted`, nên SSR và lúc hydrate đều thấy giỏ rỗng và `ready = false`. Cờ `ready` dùng để khóa nút và ẩn số món cho tới khi nạp xong. Giỏ đổi ở tab khác thì cập nhật theo sự kiện `storage`.
-- Trang sản phẩm: nút "Thêm vào giỏ" (`data-testid="add-to-cart"`) khóa khi hết hàng (nhãn "Hết hàng") hoặc khi đã có 5 cái (nhãn "Đã có 5 cái trong giỏ, tối đa 5 cái"). Trước khi giỏ nạp xong, nút cũng khóa. Biến thể ngừng bán không có trong `variants`, nên không cần khóa riêng.
-- Header: link `/gio-hang` có biểu tượng giỏ. Số món (`data-testid="cart-count"`) là tổng số cái, chỉ hiện khi giỏ đã nạp và khác 0.
-- Trang `/gio-hang`:
-  - gọi `quote` không kèm `provinceCode` mỗi khi giỏ đổi, chỉ nhận kết quả của lần gọi cuối;
-  - mỗi dòng hiện giá hiện tại; dòng đổi giá hiện giá cũ và giá mới, kèm nút chung "Đồng ý giá mới";
-  - không hiện phí giao; có gợi ý "mua thêm X để được miễn phí giao" khi có ngưỡng, và lưu ý khi giỏ có món chỉ giao đường bộ;
-  - nút "Đặt mua" link tới `/dat-mua` (ticket 03 làm trang này). Nút chỉ bật khi không còn dòng đổi giá, ngừng bán hay hết hàng. Đây là lựa chọn thận trọng theo user story 12.
-- Thuộc tính biến thể ở trang giỏ hiện bằng giá trị nối bởi " · ", không kèm đơn vị, vì `QuoteLine` không có schema thuộc tính.
-- Smoke kiểm thêm:
-  - `/gio-hang`: 200, `<h1>Giỏ hàng</h1>`, "Đang tải", `noindex`;
-  - trang chủ có `href="/gio-hang"`;
-  - trang sản phẩm có nút thêm vào giỏ.
-- Đã xem SSR của `/gio-hang` bằng `nuxt dev` (khung trang, `noindex`, link giỏ ở header). Chưa thử luồng thêm vào giỏ bằng trình duyệt; ticket 14 phủ phần này.
-- Cần chủ doanh nghiệp xác nhận: chặn "Đặt mua" ở trang giỏ khi có dòng ngừng bán, hết hàng hoặc giá đổi chưa đồng ý. Khách phải bỏ dòng hoặc đồng ý giá trước.
+**Implementation decisions (2026-11-02):**
+- `PublicProduct.variants[]` gains `id` (the variant id in the published version). The cart stores this id. The `product-publishing` test checks `id`.
+- Pure logic in `web/app/utils/cart.ts` (auto-imported by Nuxt):
+  - type `SavedCartLine` (`variantId`, `quantity`, `price` being the price the customer saw when adding);
+  - `readCart(raw)`: uses shared's `CartLines` and checks prices; broken or malformed data returns an empty cart;
+  - `addToCart` merges and takes the price just seen; returns `{ ok: false, reason: 'limit' | 'full' }` when the variant already has 5 or the cart already has `MAX_CART_LINES` lines;
+  - `setQuantity` clamps to 1–5, `removeLine`, `cartCount`;
+  - `cartChanges(lines, quote.lines)` returns `Map<variantId, { kind: 'price', from, to } | { kind: 'discontinued' } | { kind: 'out_of_stock' }>`;
+  - `acceptQuotedPrices(lines, quote.lines)` stores current prices as the seen prices.
+- Ticket 03 reuses `cartChanges`, `acceptQuotedPrices` and the price in `SavedCartLine` to send "the price the customer saw".
+- Test runner: vitest added to `web` (`web/vitest.config.ts`, only `web/test/**/*.test.ts`, no Nuxt environment; `pnpm --filter @ecommerce/web test`). CI runs this step in the `lint` job. Not added to shared since the cart logic belongs to the web.
+- Composable `useCart()` (`web/app/composables/useCart.ts`): state `useState('cart')`, localStorage key `cart`. The cart only loads in `onMounted`, so SSR and hydration both see an empty cart and `ready = false`. The `ready` flag disables buttons and hides the count until loading finishes. A cart changed in another tab updates through the `storage` event.
+- Product page: the "Thêm vào giỏ" button (`data-testid="add-to-cart"`) is disabled when out of stock (label "Hết hàng", out of stock) or when there are already 5 (label "Đã có 5 cái trong giỏ, tối đa 5 cái", already 5 in the cart, at most 5). The button is also disabled until the cart has loaded. Discontinued variants are not in `variants`, so they need no separate disabling.
+- Header: a `/gio-hang` link with a cart icon. The count (`data-testid="cart-count"`) is the total number of items, shown only when the cart has loaded and is non-zero.
+- The `/gio-hang` page:
+  - calls `quote` without `provinceCode` whenever the cart changes, only taking the result of the last call;
+  - each line shows the current price; a line whose price changed shows the old and new price, with one shared "Đồng ý giá mới" (accept new prices) button;
+  - shows no shipping fee; has a "mua thêm X để được miễn phí giao" (buy X more for free shipping) hint when there is a threshold, and a note when the cart has ground-shipping-only items;
+  - the "Đặt mua" (checkout) button links to `/dat-mua` (ticket 03 builds that page). It is enabled only when no line has a changed price, is discontinued or out of stock. This is the conservative choice per user story 12.
+- Variant attributes on the cart page are shown as values joined by " · ", without units, since `QuoteLine` has no attribute schema.
+- Smoke additionally checks:
+  - `/gio-hang`: 200, `<h1>Giỏ hàng</h1>`, "Đang tải" (loading), `noindex`;
+  - the home page has `href="/gio-hang"`;
+  - the product page has the add to cart button.
+- Checked the SSR of `/gio-hang` with `nuxt dev` (page frame, `noindex`, cart link in the header). The add to cart flow was not tried in a browser; ticket 14 covers it.
+- Needs owner confirmation: "Đặt mua" is blocked on the cart page when there are discontinued lines, out of stock lines or price changes not yet accepted. The customer must remove the line or accept the price first.
 
-**Sửa sau code review toàn nhánh (xem `implement-spec/review-fixes.md`):**
-- `inStock` của báo giá nay theo số lượng khách muốn mua, nên trang giỏ báo thiếu hàng ngay khi tăng số lượng. Nhãn đổi thành "Không đủ hàng, hãy giảm số lượng hoặc bỏ khỏi giỏ", vì không lộ số tồn nên không phân biệt hết hẳn với không đủ. Quyết định chặn "Đặt mua" ở trên áp dụng cho cả dòng không đủ hàng.
+**Fixes after the whole-branch code review (see `implement-spec/review-fixes.md`):**
+- The quote's `inStock` now follows the quantity the customer wants, so the cart page reports a shortage as soon as the quantity is raised. The label became "Không đủ hàng, hãy giảm số lượng hoặc bỏ khỏi giỏ" (not enough stock, reduce the quantity or remove it from the cart); since stock figures are not exposed it does not distinguish sold out from not enough. The decision above to block "Đặt mua" applies to lines without enough stock too.

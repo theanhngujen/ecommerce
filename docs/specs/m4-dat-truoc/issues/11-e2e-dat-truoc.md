@@ -1,27 +1,27 @@
-# 11: E2E Playwright luồng đặt trước
+# 11: Playwright E2E for the pre-order flow
 
 **What to build:**
-- Một kịch bản Playwright chạy trên stack của `pnpm smoke --keep` với cổng giả lập, đi trọn vòng đời của một đơn đặt trước qua giao diện thật.
+- A Playwright scenario running on the `pnpm smoke --keep` stack with the simulated gateway, going through a pre-order's whole lifecycle in the real UI.
 
 **Blocked by:** 10
 
 **Status:** resolved
 
-- [x] Kịch bản: nhân viên mở đợt cho biến thể hết hàng → khách thấy "Đặt trước", đặt 2 cái, giả lập trả cọc → kho ghi phiếu nhập 1 cái (xem trước báo giữ 1), rồi thêm 2 cái (giữ 1, dư 1 thành hàng sẵn) → khách trả phần còn lại → kho soạn, bàn giao, đã giao
-- [x] Ở từng bước kiểm tra: tồn, đang giữ, sổ xuất nhập, ba trạng thái của đơn, và tình trạng biến thể khách thấy
-- [x] Chạy được trong CI cùng E2E của M3
+- [x] Scenario: staff open a campaign for an out-of-stock variant → the customer sees "Đặt trước" (pre-order), orders 2 units, simulated deposit payment → the warehouse records a stock receipt of 1 unit (preview says 1 held), then 2 more (1 held, 1 surplus becomes in-stock goods) → the customer pays the remaining balance → the warehouse packs, hands over, delivered
+- [x] At each step check: on hand, reserved, the stock ledger, the order's three statuses, and the variant availability the customer sees
+- [x] Runs in CI along with the M3 E2E
 
-Spec: mục "Testing Decisions".
+Spec: "Testing Decisions" section.
 
-**Quyết định khi triển khai (2026-11-16):**
-- `e2e/tests/preorder.spec.ts` dùng biến thể seed `AM90-TRANG-41` (hết hàng, 3.200.000). Kịch bản:
-  1. chủ cửa hàng đăng nhập form admin và mở đợt qua `/admin/preorders/new` (cọc 30%, giao 10–20/12/2026, 5 suất);
-  2. khách thấy "Đặt trước" kèm mức cọc ở trang sản phẩm, đặt 2 đôi ở `/dat-truoc/…` (bảng tiền: cọc, còn lại), trả cọc qua cổng giả lập;
-  3. kho ghi phiếu nhập 1 đôi (xem trước "1 cho 1 đơn · 0 thành hàng sẵn"), rồi 2 đôi (xem trước "1 cho 1 đơn (1 đơn về đủ) · 1 thành hàng sẵn");
-  4. khách trả phần còn lại bằng nút trên trang đơn;
-  5. kho soạn, bàn giao, đánh dấu đã giao.
-  Sau mỗi bước, test kiểm tồn và số đang giữ, sổ xuất nhập (receipt, rồi sale −2), ba trạng thái và giao dịch theo mục đích của đơn, và tình trạng biến thể khách thấy (`out_of_stock` → `preorder` → `in_stock`).
-- Chạy lại được trên cùng stack: đầu và cuối kịch bản, `resetVariant` đóng các đợt đang mở của sản phẩm và kiểm kê biến thể về hết hàng. Nếu stack còn đơn đặt trước đã cọc từ một lượt dừng giữa chừng (M4 không hủy được đơn đó), test dừng ngay và báo dựng lại stack, vì hàng nhập về sẽ chia cho đơn đó trước.
-- Trang sản phẩm được cache theo URL tới 60 giây (ADR 0006), và smoke đã mở `?sku=AM90-TRANG-41` lúc biến thể còn hết hàng. HTML cache còn nút "Thêm vào giỏ"; trình duyệt vẽ lại đúng nội dung đặt trước, nhưng các thuộc tính (`data-testid`) vẫn là của HTML cũ. Test thêm `&e2e=<runId>` vào URL để đọc trang dựng sau khi mở đợt. Khách thật cũng có thể thấy nội dung cũ tới 60 giây, đúng như ADR 0006 đã chấp nhận.
-- `e2e/support/global-setup.ts` tạo và xuất bản thêm trang chính sách đặt trước. Ô SKU của form phiếu nhập có thêm `aria-label="SKU"` để test chọn theo nhãn thay vì `data-testid`.
-- Kết quả trên máy (stack `pnpm smoke --keep`, Edge qua `E2E_CHANNEL=msedge`): smoke đạt, cả ba kịch bản E2E qua (dashboard, mua hàng M3, đặt trước), và kịch bản đặt trước chạy lần hai trên cùng stack vẫn qua. CI chạy `pnpm e2e` sau smoke như M3, nên tự có kịch bản mới.
+**Implementation decisions (2026-11-16):**
+- `e2e/tests/preorder.spec.ts` uses the seed variant `AM90-TRANG-41` (out of stock, 3,200,000). Scenario:
+  1. the owner signs in through the admin form and opens a campaign at `/admin/preorders/new` (30% deposit, delivery 10–20/12/2026, 5 allocations);
+  2. the customer sees "Đặt trước" with the deposit on the product page, orders 2 pairs at `/dat-truoc/…` (money table: deposit, remaining), pays the deposit through the simulated gateway;
+  3. the warehouse records a receipt of 1 pair (preview "1 cho 1 đơn · 0 thành hàng sẵn", 1 for 1 order · 0 to stock), then 2 pairs (preview "1 cho 1 đơn (1 đơn về đủ) · 1 thành hàng sẵn", 1 for 1 order (1 order complete) · 1 to stock);
+  4. the customer pays the remaining balance with the button on the order page;
+  5. the warehouse packs, hands over, marks delivered.
+  After each step, the test checks on hand and reserved, the stock ledger (receipt, then sale −2), the order's three statuses and transactions by purpose, and the variant availability the customer sees (`out_of_stock` → `preorder` → `in_stock`).
+- Rerunnable on the same stack: at the start and end of the scenario, `resetVariant` closes the product's open campaigns and counts the variant back to out of stock. If the stack still has a deposit-paid pre-order from a run stopped midway (M4 cannot cancel such an order), the test stops immediately and says to rebuild the stack, since received goods would go to that order first.
+- The product page is cached by URL for up to 60 seconds (ADR 0006), and smoke had already opened `?sku=AM90-TRANG-41` while the variant was out of stock. The cached HTML still has the "Thêm vào giỏ" (add to cart) button; the browser rerenders the right pre-order content, but the attributes (`data-testid`) are still those of the old HTML. The test adds `&e2e=<runId>` to the URL to read a page rendered after the campaign opened. Real customers may also see old content for up to 60 seconds, as ADR 0006 accepted.
+- `e2e/support/global-setup.ts` also creates and publishes the pre-order policy page. The stock receipt form's SKU field gains `aria-label="SKU"` so the test selects by label instead of `data-testid`.
+- Local results (the `pnpm smoke --keep` stack, Edge through `E2E_CHANNEL=msedge`): smoke passes, all three E2E scenarios pass (dashboard, M3 purchase, pre-order), and the pre-order scenario passes again on a second run on the same stack. CI runs `pnpm e2e` after smoke as in M3, so it picks up the new scenario.

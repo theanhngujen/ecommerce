@@ -1,65 +1,65 @@
-# 05: Giao thất bại: giao lại, nhận hàng hoàn về, giao lại từ kho
+# 05: Failed delivery: redelivery, return to stock, redelivery from the warehouse
 
 **What to build:**
-- Đơn giao thất bại không còn treo. Nhân viên kho ghi được một lần giao lại với mã vận đơn mới, hoặc ghi nhận hàng hoàn về theo từng dòng (nhập lại tồn, hoặc hỏng/mất).
-- Sau khi hàng đã hoàn về:
-  - nhân viên bán hàng hủy đơn và đề xuất hoàn, với lý do "giao thất bại";
-  - hoặc kho giao lại từ kho, hệ thống giữ hàng lại cho đơn.
+- Orders with failed delivery no longer hang. Warehouse staff can record one redelivery with a new tracking number, or record the goods coming back per line (back into stock, or damaged/lost).
+- After the goods have come back:
+  - sales staff cancel the order and propose a refund, with the reason "delivery failed";
+  - or the warehouse redelivers from the warehouse, the system holding goods for the order again.
 
 **Blocked by:** 02
 
 **Status:** resolved
 
 - [x] Migration:
-  - `fulfillment_status` thêm `returned`;
-  - `stock_movement_kind` thêm `return`;
-  - check `stock_movement_order_check` thành `kind IN ('sale', 'return')` ↔ có `order_id`;
-  - `order_handover_check` coi `returned` là chưa bàn giao;
-  - `order_line` thêm `returned_quantity`, `written_off_quantity` (mặc định 0, tổng ≤ số lượng).
-- [x] **Giao lại** `POST /api/admin/orders/:code/redeliver` (`order.fulfill`): `failed` → `handed_over` với đơn vị vận chuyển, mã vận đơn mới và `handed_over_at` mới. Không đổi tồn. Sự kiện đơn giữ mã cũ. Audit `order.redeliver`.
-- [x] **Nhận hàng hoàn về** `POST /api/admin/orders/:code/return-to-stock` (`order.fulfill`):
-  - với mỗi dòng: số nhập lại tồn + số hỏng/mất = số lượng, sai thì 400;
-  - phần nhập lại tồn đi qua `changeStock` với loại `return` trỏ về đơn; phần hỏng/mất không ghi sổ;
-  - xóa đơn vị vận chuyển, mã vận đơn, `handed_over_at` (giữ trong sự kiện đơn);
+  - `fulfillment_status` gains `returned`;
+  - `stock_movement_kind` gains `return`;
+  - the check `stock_movement_order_check` becomes `kind IN ('sale', 'return')` ↔ has `order_id`;
+  - `order_handover_check` treats `returned` as not handed over;
+  - `order_line` gains `returned_quantity`, `written_off_quantity` (default 0, sum ≤ quantity).
+- [x] **Redeliver** `POST /api/admin/orders/:code/redeliver` (`order.fulfill`): `failed` → `handed_over` with a carrier, a new tracking number and a new `handed_over_at`. No stock change. The order event keeps the old number. Audit `order.redeliver`.
+- [x] **Return to stock** `POST /api/admin/orders/:code/return-to-stock` (`order.fulfill`):
+  - for each line: quantity back into stock + quantity damaged/lost = quantity, otherwise 400;
+  - the quantity back into stock goes through `changeStock` with kind `return` pointing to the order; damaged/lost is not recorded in the ledger;
+  - clears the carrier, tracking number, `handed_over_at` (kept in the order event);
   - `failed` → `returned`. Audit `order.return_to_stock`.
-- [x] **Giao lại từ kho** `POST /api/admin/orders/:code/restock-redeliver` (`order.fulfill`): `returned` → `not_prepared`, giữ hàng lại bằng `reserveStock` cho mọi dòng, thiếu thì 409. Áp cả cho đơn đặt trước. Audit `order.restock_redeliver`.
-- [x] Hủy đơn đã nhận tiền (ticket 02) cho phép `returned` và không nhả hàng ở trạng thái này. `failed` vẫn 409.
-- [x] Sổ xuất nhập và trang tồn hiện loại biến động mới "Hàng hoàn về", có link về đơn.
-- [x] Web admin: `AdminFulfillmentPanel` ở `failed` có "Giao lại" (form đơn vị vận chuyển, mã vận đơn) và "Nhận hàng hoàn về" (form từng dòng); ở `returned` có "Giao lại từ kho". Bỏ ghi chú "chờ M6".
-- [x] Test qua HTTP:
-  - giao lại đổi mã vận đơn, không đổi tồn, sai cạnh thì 409;
-  - nhận hàng hoàn về ghi `return` đúng số, phần hỏng/mất không vào sổ, tổng sai thì 400;
-  - giao lại từ kho giữ hàng hoặc 409 khi thiếu;
-  - hủy ở `failed` thì 409, ở `returned` thì được và tồn không đổi;
-  - thiếu `order.fulfill` thì 403.
+- [x] **Redeliver from the warehouse** `POST /api/admin/orders/:code/restock-redeliver` (`order.fulfill`): `returned` → `not_prepared`, holding goods again with `reserveStock` for every line, 409 when short. Applies to pre-orders too. Audit `order.restock_redeliver`.
+- [x] Cancelling orders that have received money (ticket 02) allows `returned` and releases no goods in this state. `failed` still gives 409.
+- [x] The stock ledger and stock page show the new movement kind "Hàng hoàn về" (return), linking to the order.
+- [x] Admin web: `AdminFulfillmentPanel` at `failed` has "Giao lại" (redeliver: carrier and tracking number form) and "Nhận hàng hoàn về" (return to stock: per-line form); at `returned` it has "Giao lại từ kho" (redeliver from the warehouse). Drop the "chờ M6" (waiting for M6) note.
+- [x] HTTP tests:
+  - redelivery changes the tracking number, not stock, a wrong edge gives 409;
+  - return to stock records `return` for the right quantity, damaged/lost is not in the ledger, a wrong sum gives 400;
+  - redelivery from the warehouse holds goods or gives 409 when short;
+  - cancelling at `failed` gives 409, at `returned` it works and stock is unchanged;
+  - missing `order.fulfill` gives 403.
 
-Spec: mục "Giao thất bại".
+Spec: "Failed delivery" section.
 
-**Quyết định khi triển khai (2026-11-17):**
+**Implementation decisions (2026-11-17):**
 - Migration `20261117000600_failed_delivery`:
-  - thêm `fulfillment_status.returned` và `stock_movement_kind.return`;
-  - sửa `stock_movement_order_check` thành `kind IN ('sale', 'return')` ↔ có `order_id`, so theo `::text` vì giá trị enum mới chưa dùng được trong cùng transaction;
-  - `order_line` có thêm `returned_quantity`, `written_off_quantity` (≥ 0, tổng ≤ số lượng).
-- `order_handover_check` **không phải sửa**, khác với ticket ghi: `returned` vốn không thuộc nhóm đã bàn giao, nên check đã đòi ba trường vận chuyển trống, đúng với việc nhận hàng hoàn về xóa ba trường đó.
-- Hai số trên dòng đơn là kết quả của **lần nhận hàng hoàn về gần nhất**. Giao lại từ kho đưa cả hai về 0, để một đơn giao thất bại lần hai vẫn thỏa check tổng ≤ số lượng. Lịch sử đầy đủ nằm ở sự kiện đơn `returned_to_stock` và sổ xuất nhập.
-- `api/src/orders/fulfill-order.ts` có thêm ba hàm, đều qua `lockForTransition`:
-  - `redeliverOrder` (`failed` → `handed_over`). Sự kiện `redelivered` có `previous` là mã cũ;
+  - adds `fulfillment_status.returned` and `stock_movement_kind.return`;
+  - changes `stock_movement_order_check` to `kind IN ('sale', 'return')` ↔ has `order_id`, comparing through `::text` since a new enum value cannot be used in the same transaction;
+  - `order_line` gains `returned_quantity`, `written_off_quantity` (≥ 0, sum ≤ quantity).
+- `order_handover_check` **needs no change**, unlike what the ticket says: `returned` was never in the handed-over group, so the check already requires the three shipping fields to be empty, which matches return to stock clearing them.
+- The two quantities on the order line are the result of the **latest return to stock**. Redelivery from the warehouse resets both to 0, so an order that fails delivery a second time still satisfies the sum ≤ quantity check. The full history lives in the `returned_to_stock` order events and the stock ledger.
+- `api/src/orders/fulfill-order.ts` gains three functions, all through `lockForTransition`:
+  - `redeliverOrder` (`failed` → `handed_over`). The `redelivered` event has `previous` holding the old number;
   - `returnToStock` (`failed` → `returned`):
-    - request theo `variantId`, mọi dòng đơn đúng một lần;
-    - tổng sai, dòng lạ hay thiếu dòng thì 400 gắn `lines.i`;
-    - phần nhập lại tồn qua `changeStock` loại `return`;
-    - xóa đơn vị vận chuyển, mã vận đơn, lúc bàn giao;
-  - `restockForRedelivery` (`returned` → `not_prepared`): `reserveStock` cho mọi dòng, thiếu thì 409 kèm `details.skus`.
-- Sự kiện đơn mới: `redelivered`, `returned_to_stock`, `restocked_for_redelivery`. Audit: `order.redeliver`, `order.return_to_stock`, `order.restock_redeliver`.
-- `cancelPaidOrder` cho hủy ở `returned`; ở `failed` vẫn 409, thông điệp nhắc phải nhận hàng hoàn về trước.
-- `OrderLineView` có thêm `returnedQuantity`, `writtenOffQuantity`. Khách không thấy hai số này trên giao diện.
+    - the request is by `variantId`, every order line exactly once;
+    - a wrong sum, an unknown line or a missing line gives 400 tied to `lines.i`;
+    - the quantity back into stock goes through `changeStock` with kind `return`;
+    - clears the carrier, tracking number and handover time;
+  - `restockForRedelivery` (`returned` → `not_prepared`): `reserveStock` for every line, 409 with `details.skus` when short.
+- New order events: `redelivered`, `returned_to_stock`, `restocked_for_redelivery`. Audit: `order.redeliver`, `order.return_to_stock`, `order.restock_redeliver`.
+- `cancelPaidOrder` allows cancelling at `returned`; at `failed` it still gives 409, with a message saying the goods must be received back first.
+- `OrderLineView` gains `returnedQuantity`, `writtenOffQuantity`. Customers do not see these two numbers in the UI.
 - Web:
   - `AdminFulfillmentPanel`:
-    - ở `failed`: form "Giao lại" và form "Nhận hàng hoàn về" (mỗi dòng có ô nhập lại tồn và ô hỏng/mất, mặc định nhập lại cả dòng, nút bị khóa khi tổng sai);
-    - ở `returned`: hiện kết quả từng dòng và nút "Giao lại từ kho";
-    - bỏ ghi chú "chờ M6";
-  - nút "Hủy đơn" đã nhận tiền mở cả ở `returned`;
-  - nhãn cho trạng thái giao hàng `returned`, loại biến động "Hàng hoàn về" và các sự kiện mới. Sổ xuất nhập vốn đã có link về đơn qua `orderCode` cho mọi loại biến động;
-  - `OrderView` của khách có câu báo hàng đã trả về shop khi đơn ở `returned`.
-- Test `api/test/order-failed-delivery.test.ts` (7 test).
-- Chưa chạy thử giao diện trên trình duyệt; E2E ở ticket 07.
+    - at `failed`: the "Giao lại" form and the "Nhận hàng hoàn về" form (each line has a back-into-stock field and a damaged/lost field, defaulting to the whole line back into stock, the button locked when the sum is wrong);
+    - at `returned`: shows each line's result and the "Giao lại từ kho" button;
+    - drops the "chờ M6" note;
+  - the "Hủy đơn" button for orders that have received money is also open at `returned`;
+  - labels for the fulfillment status `returned`, the movement kind "Hàng hoàn về" and the new events. The stock ledger already links to the order through `orderCode` for every movement kind;
+  - the customer's `OrderView` has a sentence saying the goods went back to the shop when the order is `returned`.
+- Test `api/test/order-failed-delivery.test.ts` (7 tests).
+- The UI has not been tried in a browser; E2E is in ticket 07.

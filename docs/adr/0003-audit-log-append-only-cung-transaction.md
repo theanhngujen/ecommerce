@@ -1,3 +1,3 @@
-# Audit log chỉ ghi thêm và ghi trong cùng transaction với thay đổi nghiệp vụ
+# The audit log is append-only and written in the same transaction as the business change
 
-Mỗi thay đổi cần audit (giá, nhân viên, sản phẩm, xem chứng từ...) ghi bản audit trong cùng transaction DB với chính thay đổi đó, và không có đường nào để sửa hay xóa audit. Chúng tôi không ghi audit bất đồng bộ (qua hàng đợi hoặc event) vì như thế có thể xảy ra thay đổi thành công mà mất dấu vết, hoặc có dấu vết cho thay đổi đã bị rollback; đổi lại, mọi service ghi nghiệp vụ phải nhận transaction và gọi audit bên trong nó.
+Every change that needs auditing (prices, staff, products, viewing documents...) writes its audit record in the same DB transaction as the change itself, and there is no way to edit or delete audit records. We do not write audit asynchronously (through a queue or events), because then a change could succeed and leave no trace, or leave a trace for a change that was rolled back; in exchange, every service that writes business data must take the transaction and call audit inside it.

@@ -1,46 +1,46 @@
-# 01: Adapter model và chuỗi dự phòng
+# 01: Model adapter and fallback chain
 
-**What to build:** Một module gọi model qua chuẩn chat completions kiểu OpenAI, đi lần lượt qua chuỗi model trong `LLM_CHAIN` và chuyển model khi gặp 429, 5xx hay quá thời gian chờ. Kèm một adapter giả cho test và một script thủ công chạy chín tình huống của bản thử trên chuỗi thật. Chưa có route hay bảng nào; ticket sau dùng module này.
+**What to build:** A module calling models through OpenAI-style chat completions, going through the chain of models in `LLM_CHAIN` and switching model on 429, 5xx or timeout. Plus a fake adapter for tests and a manual script running the trial's nine scenarios on the real chain. No routes or tables yet; later tickets use this module.
 
-**Blocked by:** —
+**Blocked by:** none
 
 **Status:** resolved
 
 - [x] `api/src/adapters/llm.ts`:
-  - nhận `messages`, `tools`, có/không cho gọi công cụ; trả nội dung, lời gọi công cụ, `usage` và model đã trả lời;
-  - gọi bằng `fetch`, không thêm SDK.
-- [x] `LLM_CHAIN` mặc định `groq:openai/gpt-oss-120b,groq:qwen/qwen3.8-27b,openrouter:nvidia/nemotron-3-ultra-550b-a55b:free`; khóa lấy từ `GROQ_API_KEY`, `OPENROUTER_API_KEY`.
-  - `gpt-oss` gửi kèm `reasoning_effort: low`.
-  - Thiếu khóa của một nhà cung cấp thì bỏ các model của nhà cung cấp đó; không còn model nào thì báo chatbot không dùng được.
-- [x] Chuyển model:
-  - 429, 5xx, quá thời gian chờ (20 giây Groq, 30 giây OpenRouter) thì gọi ngay model kế tiếp;
-  - model trả 429 bị đánh dấu đang hết tới `retry-after` (thiếu header thì 60 giây), giữ trong bộ nhớ process;
-  - cả chuỗi hỏng thì báo lỗi phân biệt được "hết lượt" (mọi model đang hết) với "lỗi".
-- [x] Adapter giả theo kịch bản, chọn bằng biến môi trường cho test và E2E.
-- [x] Script `scripts/chatbot-check.ts`: chín tình huống của bản thử (ADR 0017), in công cụ đã gọi, thời gian và câu trả lời. Không chạy trong CI.
-- [x] `.env.example` có `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `LLM_CHAIN` (comment giải thích).
-- [x] Test (adapter giả hoặc `fetch` giả):
-  - model đầu 429 thì model hai trả lời, kết quả ghi đúng model;
-  - model đã 429 bị bỏ qua tới hết `retry-after`, sau đó được gọi lại;
-  - thiếu khóa OpenRouter thì chuỗi chỉ còn hai model Groq;
-  - cả chuỗi hết thì ra "hết lượt", cả chuỗi 5xx thì ra "lỗi".
+  - takes `messages`, `tools`, tool calling allowed or not; returns content, tool calls, `usage` and the model that answered;
+  - calls with `fetch`, no added SDK.
+- [x] `LLM_CHAIN` defaults to `groq:openai/gpt-oss-120b,groq:qwen/qwen3.8-27b,openrouter:nvidia/nemotron-3-ultra-550b-a55b:free`; keys come from `GROQ_API_KEY`, `OPENROUTER_API_KEY`.
+  - `gpt-oss` is sent `reasoning_effort: low`.
+  - A missing key for a provider drops that provider's models; with no model left, the chatbot is reported unusable.
+- [x] Switching models:
+  - 429, 5xx, timeout (20 seconds Groq, 30 seconds OpenRouter) immediately call the next model;
+  - a model returning 429 is marked exhausted until `retry-after` (60 seconds without the header), kept in process memory;
+  - when the whole chain fails, the error distinguishes "exhausted" (every model exhausted) from "failed".
+- [x] A scripted fake adapter, selected by an environment variable for tests and E2E.
+- [x] Script `scripts/chatbot-check.ts`: the trial's nine scenarios (ADR 0017), printing tools called, timings and answers. Not run in CI.
+- [x] `.env.example` has `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `LLM_CHAIN` (with explanatory comments).
+- [x] Tests (fake adapter or fake `fetch`):
+  - the first model returns 429 so the second answers, the result records the right model;
+  - a model that returned 429 is skipped until `retry-after` ends, then called again;
+  - without an OpenRouter key the chain has only the two Groq models;
+  - the whole chain exhausted gives "exhausted", the whole chain 5xx gives "failed".
 
-Spec: "Nguồn model (ADR 0017)".
+Spec: "Model sources (ADR 0017)".
 
-## Quyết định khi triển khai
+## Implementation decisions
 
-- **Không stream ở adapter.** `complete()` trả cả câu một lần. Lý do: khi đổi model giữa chừng, một luồng đã stream nửa chừng không ghép tiếp được; Groq trả lời trong 0,5–2 giây nên chờ cả câu vẫn nhanh. Ticket 02 quyết định có stream hay gửi cả câu qua một sự kiện SSE.
-- **Lỗi khác 429 cũng chuyển model**, gồm 4xx khác (ví dụ model bị gỡ khỏi gói miễn phí), lỗi mạng, JSON hỏng, trả lời rỗng. Chỉ 429 làm model bị đánh dấu đang hết.
-- `LlmUnavailableError.reason`: `exhausted` khi không model nào lỗi khác 429 (tất cả 429 hay đang bị bỏ qua); `failed` khi có ít nhất một lỗi khác. `attempts` ghi từng model để ticket 02 cộng vào `chat_usage_day`.
-- `max_tokens` 1024 cho mỗi lần gọi.
-- `LLM_CHAIN=fake` dùng `ScriptedLlm`: không có kịch bản thì nhắc lại tin cuối của khách. Test API (ticket 02) truyền `ScriptedLlm` có kịch bản qua `AppDeps`.
-- `llm.ts` không dùng parameter properties để `scripts/chatbot-check.ts` import được khi chạy thẳng bằng `node` (type stripping).
-- Script chạy bằng `pnpm chatbot-check` (`node --env-file=.env`). Danh mục, chính sách và công cụ trong script là bản giả; ticket 03 nối vào công cụ thật.
-- Test chạy trên máy với config không có global setup (Docker chưa chạy); CI chạy như mọi test khác.
+- **No streaming in the adapter.** `complete()` returns the whole answer at once. Reason: when switching models midway, a half-streamed response cannot be continued; Groq answers in 0.5–2 seconds so waiting for the whole answer is still fast. Ticket 02 decides whether to stream or send the whole answer as one SSE event.
+- **Errors other than 429 also switch models**, including other 4xx (for example a model removed from the free tier), network errors, broken JSON, empty answers. Only 429 marks a model exhausted.
+- `LlmUnavailableError.reason`: `exhausted` when no model failed with anything other than 429 (all 429 or skipped); `failed` when at least one other error occurred. `attempts` records each model so ticket 02 can add them to `chat_usage_day`.
+- `max_tokens` 1024 per call.
+- `LLM_CHAIN=fake` uses `ScriptedLlm`: without a script it echoes the customer's last message. API tests (ticket 02) pass a scripted `ScriptedLlm` through `AppDeps`.
+- `llm.ts` does not use parameter properties, so `scripts/chatbot-check.ts` can import it when run directly with `node` (type stripping).
+- The script runs with `pnpm chatbot-check` (`node --env-file=.env`). The catalog, policies and tools in the script are fakes; ticket 03 connects the real tools.
+- Tests run locally with a config without global setup (Docker not running); CI runs them like every other test.
 
-### Lần chạy `pnpm chatbot-check` ngày 2026-11-21
+### The `pnpm chatbot-check` run of 2026-11-21
 
-- Lần một với prompt nháp có câu "không có căn cứ thì gọi handoff": model chuyển nhân viên cả khi hỏi chính sách và hỏi đơn, và tự đoán slug sản phẩm.
-- Đã sửa prompt nháp: tìm trước rồi mới lấy chi tiết; câu về chính sách thì đọc trang chính sách; hỏi đơn thì không chuyển; chỉ chuyển khi khách đòi, khiếu nại, cần xác minh hay công cụ không có thông tin.
-- Lần hai đạt 8/9. Chuỗi chuyển model đúng khi gặp 429: một lượt đi qua cả ba model.
-- **Còn lỗi:** khách viết tiếng Anh thì `qwen` và Nemotron vẫn trả lời tiếng Việt. Câu nhắc tiếng Anh trong prompt còn làm `gpt-oss` viết lẫn ("If you cần hỗ trợ thêm"). Đề xuất cho ticket 02: API tự nhận ra tin không có dấu tiếng Việt và chèn một system message ngắn ngay sau tin của khách, bảo trả lời bằng tiếng Anh; bỏ câu tiếng Anh khỏi system prompt.
+- First run with a draft prompt containing "with no basis, call handoff": the model handed off even for policy and order questions, and guessed product slugs.
+- The draft prompt was fixed: search before fetching detail; policy questions read the policy page; order questions do not hand off; hand off only when the customer asks, complains, needs verification or tools have no information.
+- The second run passed 8/9. The chain switched models correctly on 429: one turn went through all three models.
+- **Remaining bug:** when the customer writes English, `qwen` and Nemotron still answer in Vietnamese. The English reminder in the prompt also made `gpt-oss` mix languages ("If you cần hỗ trợ thêm"). Proposal for ticket 02: the API detects a message without Vietnamese diacritics and inserts a short system message right after the customer's message, telling the model to answer in English; drop the English sentence from the system prompt.

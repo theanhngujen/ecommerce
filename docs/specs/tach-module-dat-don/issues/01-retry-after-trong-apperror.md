@@ -1,22 +1,22 @@
-# 01: `Retry-After` đi theo `AppError`
+# 01: `Retry-After` travels with `AppError`
 
 **What to build:**
-- Lỗi 429 mang số giây chờ trong chính `AppError`, và `errorHandler` đặt header `Retry-After` từ đó. `enforcePendingOrderLimit` không cần `res` của Express nữa. Đây là bước chuẩn bị để module đặt đơn (ticket 04, 05) không nhận kiểu Express.
+- A 429 error carries the number of seconds to wait inside the `AppError` itself, and `errorHandler` sets the `Retry-After` header from it. `enforcePendingOrderLimit` no longer needs Express `res`. This prepares for the order placement module (tickets 04, 05) not taking Express types.
 
 **Blocked by:** —
 
 **Status:** resolved
 
-- [x] `AppError` có thêm trường tùy chọn `retryAfter?: number` (giây). Các nơi tạo `AppError` hiện có không phải sửa.
-- [x] `errorHandler` đặt `Retry-After` khi lỗi có `retryAfter`. Response không có header này khi lỗi không mang giá trị đó.
-- [x] `enforcePendingOrderLimit(tx, contact, now?)` bỏ tham số `res` và ném 429 kèm `retryAfter`. Thông điệp, `fields` và cách tính số giây giữ nguyên.
-- [x] Hai route đặt mua và đặt trước gọi theo chữ ký mới.
-- [x] `enforceRateLimits` giữ nguyên, vì nằm ngoài phạm vi spec.
-- [x] `checkout-guards.test.ts` và mọi test khác xanh mà không sửa. Nếu chưa có test nào giữ header `Retry-After` của giới hạn đơn chờ ở route đặt trước thì thêm một test HTTP.
+- [x] `AppError` gains an optional field `retryAfter?: number` (seconds). Existing places that create `AppError` need no changes.
+- [x] `errorHandler` sets `Retry-After` when the error has `retryAfter`. The response has no such header when the error carries no value.
+- [x] `enforcePendingOrderLimit(tx, contact, now?)` drops the `res` parameter and throws 429 with `retryAfter`. The message, `fields` and the way seconds are computed are unchanged.
+- [x] The checkout and pre-order routes call the new signature.
+- [x] `enforceRateLimits` is unchanged, as it is outside the spec's scope.
+- [x] `checkout-guards.test.ts` and every other test pass without changes. If no test holds the `Retry-After` header of the pending-order limit on the pre-order route, add an HTTP test.
 
-Spec: mục "Thay đổi ngoài module".
+Spec: "Changes outside the module" section.
 
-**Quyết định khi triển khai (2026-11-24):**
-- `retryAfter` là tham số thứ sáu của constructor `AppError`, sau `details`, để không phải sửa nơi gọi nào. `enforcePendingOrderLimit` truyền `undefined` cho `details`.
-- Route đặt trước chưa có test nào cho giới hạn đơn chờ. Đã thêm một test vào `test/preorders.test.ts`: email có 3 đơn chờ thì đặt trước thứ tư nhận 429, có `fields` `address.email` và `Retry-After`. Test này xanh cả trước lẫn sau khi đổi code.
-- Đã chạy `pnpm --filter api test`: 84 file, 820 test xanh. Typecheck, ESLint và Prettier sạch.
+**Implementation decisions (2026-11-24):**
+- `retryAfter` is the sixth parameter of the `AppError` constructor, after `details`, so no caller needs changing. `enforcePendingOrderLimit` passes `undefined` for `details`.
+- The pre-order route had no test for the pending-order limit. Added one to `test/preorders.test.ts`: an email with 3 pending orders gets 429 on the fourth pre-order, with `fields` `address.email` and `Retry-After`. The test passes both before and after the code change.
+- Ran `pnpm --filter api test`: 84 files, 820 tests green. Typecheck, ESLint and Prettier clean.

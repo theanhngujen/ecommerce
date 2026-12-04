@@ -1,34 +1,34 @@
-# 07: Thương hiệu và cây danh mục
+# 07: Brands and the category tree
 
 **What to build:**
-- Nhân viên có quyền `catalog.edit` quản lý thương hiệu: tên, slug, mô tả, trạng thái hiển thị. Logo thương hiệu được thêm ở ticket 10.
-- Nhân viên quản lý cây danh mục cha–con. Mỗi danh mục thuộc một nhóm hàng (giày dép, quần áo, đồng hồ, túi xách, nước hoa).
-- Khách duyệt được trang thương hiệu và trang danh mục trên website. Chưa có sản phẩm thì trang hiển thị trạng thái trống.
+- Staff with `catalog.edit` manage brands: name, slug, description, visibility. Brand logos are added in ticket 10.
+- Staff manage a parent–child category tree. Each category belongs to a product group (footwear, clothing, watches, bags, fragrance).
+- Customers browse brand pages and category pages on the website. Without products, the page shows an empty state.
 
-**Blocked by:** 03 (Phân quyền, quản lý nhân viên và audit log)
+**Blocked by:** 03 (Permissions, staff management and the audit log)
 
 **Status:** resolved
 
-- [x] Có sẵn 5 nhóm hàng cố định, là gốc của cây danh mục. Mỗi danh mục gắn với một nhóm hàng; danh mục con phải cùng nhóm hàng với danh mục cha (ADR 0004). Không có danh mục kiểu "Nam/Nữ" trải nhiều nhóm hàng
-- [x] Ẩn thương hiệu hoặc danh mục chỉ gỡ khỏi menu, danh sách công khai và trang riêng của nó; không làm ẩn sản phẩm bên trong (sản phẩm chỉ phụ thuộc trạng thái của chính nó)
-- [x] Slug của thương hiệu và danh mục là duy nhất. Không tạo được vòng lặp trong cây danh mục
-- [x] Không xóa được danh mục còn danh mục con (ở các ticket sau là: còn sản phẩm); chỉ ẩn được
-- [x] Mọi thao tác tạo, sửa, ẩn đều ghi audit; thiếu `catalog.edit` thì 403
-- [x] API công khai trả về danh sách thương hiệu đang hiển thị và cây danh mục
-- [x] Trang quản trị có màn hình CRUD thương hiệu và màn hình cây danh mục. Website có menu danh mục, trang thương hiệu và trang danh mục (SSR, ưu tiên điện thoại)
-- [x] Có test qua HTTP cho các trường hợp:
-  - slug trùng bị từ chối;
-  - danh mục con khác nhóm hàng bị từ chối;
-  - tạo vòng lặp trong cây bị từ chối;
-  - thương hiệu bị ẩn không xuất hiện ở API công khai;
-  - kiểm tra quyền
+- [x] The 5 fixed product groups exist, as roots of the category tree. Each category belongs to a product group; a subcategory must share its parent's product group (ADR 0004). No "Men/Women" style category spanning several product groups
+- [x] Hiding a brand or category only removes it from menus, public lists and its own page; it does not hide the products inside (products depend only on their own status)
+- [x] Brand and category slugs are unique. No cycles can be created in the category tree
+- [x] A category that still has subcategories (in later tickets: still has products) cannot be deleted; it can only be hidden
+- [x] Every create, edit and hide action writes an audit record; without `catalog.edit`, 403
+- [x] The public API returns the list of visible brands and the category tree
+- [x] The admin has a brand CRUD screen and a category tree screen. The website has a category menu, brand pages and category pages (SSR, mobile first)
+- [x] HTTP tests for:
+  - duplicate slugs are rejected;
+  - a subcategory from a different product group is rejected;
+  - creating a cycle in the tree is rejected;
+  - a hidden brand does not appear in the public API;
+  - permission checks
 
-**Quyết định khi làm (2026-10-23):**
-- Nhóm hàng là enum cố định `product_type` (footwear, apparel, watch, bag, fragrance), không phải dòng trong DB; danh mục có `parent_id` null là con trực tiếp của nhóm hàng. Ticket 08 gắn schema thuộc tính theo enum này.
-- Nhóm hàng của danh mục cố định từ lúc tạo; đổi cha chỉ trong cùng nhóm hàng. Khác nhóm hàng hoặc tạo vòng lặp thì 409 trên trường `parentId`; cha không tồn tại thì 400.
-- Ẩn danh mục thì cả nhánh con cũng biến khỏi cây công khai và trang riêng (404), vì khách không còn đường đi tới nhánh đó. Sản phẩm vẫn không bị ẩn theo. **Cần chủ doanh nghiệp xác nhận** trước ticket 09/12.
-- Slug duy nhất trong từng bảng: thương hiệu và danh mục có thể trùng slug vì URL tách tiền tố `/thuong-hieu/` và `/danh-muc/`. Slug sửa được.
-- Thương hiệu không có thao tác xóa, chỉ ẩn ("CRUD" hiểu là tạo, xem, sửa, ẩn), vì sản phẩm ở ticket 09 sẽ tham chiếu tới nó. Danh mục xóa được khi không còn con, có ghi audit `catalog.category.delete`.
-- Thao tác đổi hình dạng cây (tạo, đổi cha, xóa) xếp hàng bằng `pg_advisory_xact_lock` để hai lần đổi cha cùng lúc không tạo vòng lặp.
-- Dùng quyền có sẵn `catalog.edit` (owner, sales, warehouse) cho cả thương hiệu và danh mục.
-- Để lại sau code review: gộp helper `slugTaken`/`updateX` lặp giữa hai router và `run()` lặp giữa các trang admin; regex slug lặp ở thuộc tính `pattern` của form admin.
+**Implementation decisions (2026-10-23):**
+- Product groups are a fixed enum `product_type` (footwear, apparel, watch, bag, fragrance), not DB rows; a category with a null `parent_id` is a direct child of its product group. Ticket 08 attaches attribute schemas to this enum.
+- A category's product group is fixed at creation; changing the parent only works within the same product group. A different product group or a cycle is 409 on field `parentId`; a non-existent parent is 400.
+- Hiding a category also removes its whole subtree from the public tree and their own pages (404), since customers no longer have a path to that branch. Products are still not hidden along with it. **Needs owner confirmation** before tickets 09/12.
+- Slugs are unique per table: a brand and a category may share a slug since the URLs have separate prefixes `/thuong-hieu/` and `/danh-muc/`. Slugs are editable.
+- Brands have no delete action, only hide ("CRUD" read as create, read, update, hide), since products in ticket 09 will reference them. Categories can be deleted when they have no children, audited as `catalog.category.delete`.
+- Actions changing the tree's shape (create, change parent, delete) are serialised with `pg_advisory_xact_lock` so two simultaneous parent changes cannot create a cycle.
+- The existing `catalog.edit` permission (owner, sales, warehouse) is used for both brands and categories.
+- Left after code review: merge the `slugTaken`/`updateX` helpers repeated between the two routers and the `run()` repeated across admin pages; the slug regex is repeated in the admin forms' `pattern` attribute.

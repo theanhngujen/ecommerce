@@ -1,110 +1,110 @@
-# 03: Đặt mua và giữ hàng
+# 03: Checkout and reservation
 
 **What to build:**
-- Khách đặt mua từ giỏ: nhập thông tin nhận hàng, thấy phí giao và tổng, rồi xác nhận. Hệ thống kiểm lại giá và tồn, tạo đơn, giữ hàng 15 phút, rồi chuyển khách tới trang thanh toán (cổng giả lập khi chạy local).
-- Kho có thêm giữ hàng (ADR 0007):
-  - "còn hàng" ở mọi chỗ đổi sang tồn trừ số đang giữ;
-  - trang Tồn kho có cột "Đang giữ";
-  - điều chỉnh tồn xuống dưới số đang giữ bị chặn.
-- Khách xem đơn qua link có token, không cần đăng nhập.
+- The customer checks out from the cart: enters delivery details, sees the shipping fee and total, then confirms. The system rechecks prices and stock, creates the order, reserves the goods for 15 minutes, then sends the customer to the payment page (the simulated gateway when running locally).
+- Stock gains reservations (ADR 0007):
+  - "in stock" everywhere becomes stock minus the reserved quantity;
+  - the Stock page gets a "Đang giữ" (reserved) column;
+  - adjusting stock below the reserved quantity is blocked.
+- The customer views the order through a link with a token, without signing in.
 
-Ticket này gộp phần giữ hàng ở kho vào đặt mua, để giữ hàng có đơn thật ngay từ đầu. Đồng ý chính sách bảo mật, thông tin hóa đơn và giới hạn tần suất làm ở ticket 04.
+This ticket folds the stock reservation into checkout, so reservations have real orders from the start. Privacy policy consent, invoice details and rate limits are in ticket 04.
 
-**Blocked by:** 02 (Giỏ hàng)
+**Blocked by:** 02 (Cart)
 
 **Status:** resolved
 
-Kho:
-- [x] Biến thể có cột `reserved INTEGER NOT NULL DEFAULT 0`, kèm check `reserved >= 0` và `reserved <= on_hand`
-- [x] Module kho có hàm giữ và hàm nhả giữ hàng. Cả hai dùng chung đường khóa với `changeStock`: khóa `FOR UPDATE` theo thứ tự id.
-  - Giữ: kiểm `on_hand - reserved >= số lượng` cho từng dòng. Thiếu ở bất kỳ dòng nào thì không giữ dòng nào và trả lỗi theo dòng.
-  - Nhả: trừ `reserved`, không ghi sổ xuất nhập.
-- [x] "Còn hàng" tính theo `on_hand - reserved > 0` ở mọi chỗ: `inStockIds`, tìm kiếm, sắp xếp còn hàng trước, `availability` của JSON-LD. Cập nhật mục "Snapshot đã xuất bản" trong `CODING_STANDARDS.md` cho khớp ADR 0007
-- [x] Trang Tồn kho và API của trang có cột "Đang giữ"
-- [x] Điều chỉnh tồn làm `on_hand` mới nhỏ hơn `reserved` thì trả 409, kèm danh sách mã đơn đang giữ biến thể đó. Phiếu nhập không bị ảnh hưởng
+Stock:
+- [x] Variants get a column `reserved INTEGER NOT NULL DEFAULT 0`, with checks `reserved >= 0` and `reserved <= on_hand`
+- [x] The stock module has reserve and release functions. Both share the locking path with `changeStock`: `FOR UPDATE` locks in id order.
+  - Reserve: checks `on_hand - reserved >= quantity` for each line. A shortage on any line reserves nothing and returns per-line errors.
+  - Release: decreases `reserved`, writes nothing to the stock ledger.
+- [x] "In stock" computed as `on_hand - reserved > 0` everywhere: `inStockIds`, search, in-stock-first sorting, JSON-LD `availability`. Update the published snapshot section ("Public data") in `CODING_STANDARDS.md` to match ADR 0007
+- [x] The Stock page and its API have a "Đang giữ" column
+- [x] A stock adjustment making the new `on_hand` smaller than `reserved` returns 409, with the list of order codes reserving that variant. Stock receipts are not affected
 
-Đơn hàng:
-- [x] Bảng đơn hàng gồm:
-  - id uuid;
-  - mã đơn lấy từ sequence riêng, bắt đầu từ 100000;
-  - ba trạng thái (đơn hàng, thanh toán, giao hàng) theo spec;
-  - snapshot thông tin nhận hàng;
-  - phí giao, tổng tiền hàng, tổng phải trả, ghi chú;
-  - id các phiên bản chính sách đổi trả/bảo hành gắn với sản phẩm trong đơn;
-  - `customer_id` khi khách đã đăng nhập;
-  - hash của token tra cứu;
-  - thời điểm hết hạn giữ hàng.
-- [x] Bảng dòng đơn lưu snapshot: variant id, SKU, tên sản phẩm, thuộc tính biến thể, ảnh đại diện, giá bán, số lượng
-- [x] Bảng sự kiện đơn chỉ ghi thêm, trigger chặn sửa và xóa. Mỗi sự kiện có: đơn, loại sự kiện, actor (nhân viên, khách hoặc hệ thống), thời điểm, dữ liệu. Ticket này ghi sự kiện "tạo đơn"
-- [x] Interface cổng thanh toán (tạo link, truy vấn theo mã đơn, hủy link), inject vào `createApp` như `Storage` và `EmailQueue`. Có ba bản:
-  - Bản giả trong bộ nhớ cho test: ghi lại link đã tạo và đã hủy, trả trạng thái do test đặt, giả lập được lỗi khi tạo link.
-  - Cổng giả lập cho local: một trang trên web hiện số tiền và mã đơn. Hai nút giả lập để trống; ticket 05 và 06 sẽ nối vào.
-- [x] `POST /api/checkout` chạy trong một transaction:
-  1. Kiểm từng dòng: sản phẩm đã xuất bản, biến thể có trong phiên bản đang xuất bản, không ngừng bán, giá bằng giá khách đã thấy, số lượng 1–5.
-  2. Có dòng sai thì 409 kèm `details` theo dòng, không ghi gì.
-  3. Tính phí giao, tạo đơn, giữ hàng. Thiếu hàng cũng trả 409 theo dòng.
-  4. Tạo link thanh toán, thời hạn bằng thời hạn giữ hàng.
+Orders:
+- [x] The order table has:
+  - uuid id;
+  - an order code from its own sequence, starting at 100000;
+  - three statuses (order, payment, fulfillment) per the spec;
+  - a snapshot of delivery details;
+  - shipping fee, goods subtotal, total due, note;
+  - ids of the return/warranty policy versions attached to the products in the order;
+  - `customer_id` when the customer is signed in;
+  - the lookup token hash;
+  - the reservation expiry time.
+- [x] The order line table stores a snapshot: variant id, SKU, product name, variant attributes, main image, sale price, quantity
+- [x] An append-only order event table, with a trigger blocking updates and deletes. Each event has: order, event kind, actor (staff, customer or system), time, data. This ticket records the "created" event
+- [x] A payment gateway interface (create link, query by order code, cancel link), injected into `createApp` like `Storage` and `EmailQueue`. Three implementations:
+  - An in-memory fake for tests: records links created and cancelled, returns the status the test sets, can simulate failure when creating a link.
+  - A simulated gateway for local use: a web page showing the amount and order code. Its two simulation buttons are left empty; tickets 05 and 06 wire them up.
+- [x] `POST /api/checkout` runs in one transaction:
+  1. Check each line: product published, variant in the published version, not discontinued, price equal to the price the customer saw, quantity 1–5.
+  2. Any wrong line means 409 with per-line `details`, nothing written.
+  3. Compute the shipping fee, create the order, reserve the goods. A stock shortage also returns per-line 409.
+  4. Create the payment link, valid as long as the reservation.
 
-  Response trả mã đơn, token tra cứu (chỉ có trong response này), `checkoutUrl` và thời điểm hết hạn.
-- [x] Cổng lỗi khi tạo link thì rollback toàn bộ (không có đơn, không giữ hàng) và trả 502 "Chưa tạo được thanh toán, thử lại"
-- [x] Chưa cấu hình phí giao mặc định thì trả 503, giống `quote`
-- [x] `GET /api/orders/:code?token=…`: token sai hoặc thiếu thì 404, để không lộ đơn có tồn tại hay không
-- [x] Web, trang đặt mua:
-  - chọn tỉnh/thành và phường/xã, nhập số nhà/đường, tên, số điện thoại, email, ghi chú;
-  - gọi `quote` khi mở trang và khi đổi tỉnh/thành;
-  - hiện lưu ý khi có món chỉ giao đường bộ;
-  - gặp 409 thì hiện thay đổi từng dòng và bắt khách xác nhận lại.
-- [x] Web, trang đơn hàng qua token: có đồng hồ đếm thời gian giữ hàng còn lại. Phần hiển thị đơn tách thành component dùng chung `OrderView`, để trang tài khoản (ticket 11) dùng lại
-- [x] Trang đặt mua và trang đơn hàng có `noindex`, không SSR dữ liệu cá nhân
-- [x] `scripts/smoke.ts` kiểm trang đặt mua có `noindex`
-- [x] Có test qua HTTP:
-  - đặt mua tạo đơn, giữ hàng và trả link; trang Tồn kho thấy số đang giữ; sản phẩm thành hết hàng khi số giữ bằng tồn;
-  - giá đổi, ngừng bán, hết hàng, sản phẩm không còn xuất bản đều trả 409 theo dòng và không ghi gì; quá 5 cái bị từ chối;
-  - cổng lỗi thì không có đơn, không giữ hàng;
-  - nhiều khách đặt biến thể cuối cùng song song: đúng một đơn được tạo, các đơn khác 409, `reserved` không vượt `on_hand`;
-  - snapshot: đổi giá, tên, chính sách sau khi đặt không đổi đơn; đơn lưu đúng phiên bản chính sách; sửa phí giao sau đó không đổi đơn;
-  - điều chỉnh tồn xuống dưới số đang giữ trả 409 kèm mã đơn;
-  - token sai không xem được đơn;
-  - bảng sự kiện đơn không sửa, không xóa được (thử bằng SQL trực tiếp)
+  The response returns the order code, the lookup token (only in this response), `checkoutUrl` and the expiry time.
+- [x] A gateway error when creating the link rolls everything back (no order, no reservation) and returns 502 "Chưa tạo được thanh toán, thử lại" (could not create the payment, try again)
+- [x] Without a default shipping fee configured, returns 503, like `quote`
+- [x] `GET /api/orders/:code?token=…`: a wrong or missing token is 404, so as not to reveal whether the order exists
+- [x] Web, checkout page:
+  - choose province and ward, enter street address, name, phone number, email, note;
+  - call `quote` on opening and when the province changes;
+  - show a note when there are ground-shipping-only items;
+  - on 409, show per-line changes and make the customer confirm again.
+- [x] Web, order page by token: a countdown of the remaining reservation time. The order display is split into a shared component `OrderView`, so the account page (ticket 11) reuses it
+- [x] The checkout page and order page have `noindex`, no SSR of personal data
+- [x] `scripts/smoke.ts` checks the checkout page has `noindex`
+- [x] HTTP tests:
+  - checkout creates the order, reserves goods and returns the link; the Stock page sees the reserved quantity; the product becomes out of stock when reserved equals stock;
+  - changed price, discontinued, out of stock, product no longer published all return per-line 409 and write nothing; more than 5 is rejected;
+  - a gateway error leaves no order and no reservation;
+  - several customers ordering the last unit in parallel: exactly one order is created, the others get 409, `reserved` does not exceed `on_hand`;
+  - snapshot: changing price, name, policy after ordering does not change the order; the order stores the right policy version; editing the shipping fee afterwards does not change the order;
+  - adjusting stock below the reserved quantity returns 409 with order codes;
+  - a wrong token cannot see the order;
+  - the order event table cannot be updated or deleted (tried with direct SQL)
 
-**Quyết định khi triển khai (2026-11-02):**
+**Implementation decisions (2026-11-02):**
 - Migration `20261102000300_orders_reservations`:
-  - `product_variant.reserved` với check `reserved >= 0 AND reserved <= on_hand`.
-  - Enum `order_status`, `payment_status`, `fulfillment_status` theo spec; enum `order_event_actor` (`staff | customer | system`).
-  - Bảng `order` (model Prisma `Order`): `code` INTEGER từ sequence `order_code_seq` (bắt đầu 100000, rollback vẫn tốn số nên mã có thể nhảy), `status`, `payment_status`, `fulfillment_status`, `customer_id` (null), snapshot nhận hàng (`recipient_name`, `phone` dạng `0xxxxxxxxx`, `email` chữ thường, `province_code/name`, `ward_code/name`, `street_address`), `note`, `subtotal`, `shipping_fee`, `total` (BIGINT VND, check `total = subtotal + shipping_fee`), `lookup_token_hash` (unique, SHA-256 như token khách), `reserved_until` (null khi không còn hạn). Index `(status, reserved_until)` cho job hết hạn.
-  - Bảng `order_line` (`OrderLine`): `position`, `variant_id`, `sku`, `product_name`, `attributes`, `image` (JSON `StoredImage` + `alt`, null nếu không có), `price` BIGINT, `quantity` (check 1–5).
-  - Bảng `order_policy_version` (`OrderPolicyVersion`, khóa `(order_id, page_version_id)`, FK tới `content_page_version`): phiên bản mới nhất lúc đặt của các trang chính sách (`kind = policy`) trong `snapshot.policyPageIds` của mọi sản phẩm trong đơn. Chọn bảng nối thay cho mảng uuid để có FK.
-  - Bảng `order_event` (`OrderEvent`): `seq`, `order_id`, `kind` (TEXT), `actor`, `staff_id` (có đúng khi actor `staff`), `customer_id` (chỉ khi actor `customer`), `data` JSONB, `created_at`. Trigger `order_event_append_only` chặn UPDATE/DELETE/TRUNCATE.
-- Module kho `api/src/stock/stock.ts`:
-  - `reserveStock(tx, [{ variantId, quantity }])` trả `{ ok: true }` hoặc `{ ok: false, shortVariantIds }` (nơi gọi ném 409 để rollback); `releaseStock(tx, lines)` trừ `reserved`, không ghi sổ. Cả hai và `changeStock` dùng chung `lockVariants` (`FOR UPDATE` theo id). `LockedVariant` có thêm `reserved`.
-  - `releaseStock` chưa có đường HTTP nào gọi; ticket 06 dùng và test nó.
-  - `changeStock` chặn mọi thay đổi âm làm `on_hand` mới < `reserved`: 409 theo `change.path`, `details: { reserved, orderCodes }`. Ticket 08 (bàn giao, loại `sale`) phải trừ `reserved` cùng lúc nên cần mở rộng `changeStock` (ví dụ trường nhả giữ hàng trong `StockChange`) để không vướng chốt này.
-  - `ordersHoldingVariant(db, variantId)`: đơn đang giữ = `pending_payment`, hoặc `processing` với giao hàng `not_prepared`/`preparing`.
-  - `inStockIds` và thứ tự còn hàng trước trong `api/src/catalog/search.ts` dùng `on_hand - reserved > 0`. JSON-LD `availability` và thẻ sản phẩm đọc `inStock` từ API nên tự theo.
-- Module đơn `api/src/orders/orders.ts`: `recordOrderEvent(db, orderId, kind, actor, data)` với `OrderEventKind` (hiện chỉ `'created'`; ticket sau thêm vào union) và `OrderEventActor` (`{ type: 'staff', staffId } | { type: 'customer', customerId? } | { type: 'system' }`); `findOrderByToken(db, code, token)` (404 "Không tìm thấy đơn hàng" cho mã lạ, thiếu hay sai token); `ORDER_VIEW_INCLUDE`, `toPublicOrder(storage, order)`; `orderLookupUrl(siteUrl, code, token)` → `/don-hang/:code?token=…`; `OrderLineImage`.
-- Cổng thanh toán `api/src/payments/gateway.ts`: interface `PaymentGateway` (`createLink(PaymentLinkRequest) → { checkoutUrl }`, `getPayment(orderCode) → PaymentInfo { status, amountPaid, transactions[{ reference, amount, paidAt }] }`, `cancelLink(orderCode)`), inject qua `AppDeps.payments`.
-  - Test: `createTestApp()` trả `payments` là `InMemoryPaymentGateway` (`created[]`, `cancelled[]`, `payments: Map<orderCode, PaymentInfo>` do test đặt, `failCreate = true` để giả lập lỗi tạo link).
-  - Local/smoke/CI: `paymentGatewayFromEnv(env, siteUrl)` hiện luôn trả `SimulatorPaymentGateway`, nên `docker-compose.yml` không cần biến mới. Ticket 12 thêm PayOS khi đủ khóa và chặn khởi động ở production.
-  - Link giả lập: `SIMULATOR_PATH = '/thanh-toan-gia-lap'` với query `orderCode`, `amount`, `expiresAt`, `returnUrl`, `cancelUrl`. Cổng giả lập không giữ trạng thái; `getPayment` luôn `pending` (ticket 05 thêm).
-- `POST /api/checkout` (router `checkoutRoutes(deps: AppDeps)`, giờ nhận cả `AppDeps`): body `CheckoutRequest` (`lines[{ variantId, quantity, price }]`, `address: ShippingAddress`, `note`). Một `$transaction` (timeout 30 s vì gọi cổng bên trong):
-  - kiểm từng dòng, rồi giữ hàng các dòng còn lại, để 409 trả mọi thay đổi trong một lần;
-  - 409 `details: CheckoutConflictDetails = { lines: [{ variantId, change: { kind: 'price', from, to } | { kind: 'discontinued' } | { kind: 'out_of_stock' } }] }`, cùng dạng `CartLineChange` của web;
-  - `out_of_stock` nghĩa là không đủ số lượng đã chọn, không kèm số còn;
-  - phường/xã sai tỉnh thì 400 `address.wardCode`;
-  - ghi sự kiện `created` (actor `customer`, `data: { total }`);
-  - gọi cổng sau cùng với `description` `DH<mã>`, `returnUrl` = `cancelUrl` = link tra cứu có token, `expiresAt` = `reservedUntil`;
-  - cổng lỗi thì 502 `BAD_GATEWAY` (mã lỗi mới trong `ErrorCode`).
+  - `product_variant.reserved` with check `reserved >= 0 AND reserved <= on_hand`.
+  - Enums `order_status`, `payment_status`, `fulfillment_status` per the spec; enum `order_event_actor` (`staff | customer | system`).
+  - Table `order` (Prisma model `Order`): `code` INTEGER from sequence `order_code_seq` (starting at 100000; a rollback still consumes a number so codes may skip), `status`, `payment_status`, `fulfillment_status`, `customer_id` (nullable), delivery snapshot (`recipient_name`, `phone` as `0xxxxxxxxx`, lowercase `email`, `province_code/name`, `ward_code/name`, `street_address`), `note`, `subtotal`, `shipping_fee`, `total` (BIGINT VND, check `total = subtotal + shipping_fee`), `lookup_token_hash` (unique, SHA-256 like customer tokens), `reserved_until` (null when there is no deadline any more). Index `(status, reserved_until)` for the expiry job.
+  - Table `order_line` (`OrderLine`): `position`, `variant_id`, `sku`, `product_name`, `attributes`, `image` (JSON `StoredImage` + `alt`, null if none), `price` BIGINT, `quantity` (check 1–5).
+  - Table `order_policy_version` (`OrderPolicyVersion`, key `(order_id, page_version_id)`, FK to `content_page_version`): the latest version at order time of the policy pages (`kind = policy`) in `snapshot.policyPageIds` of every product in the order. A join table was chosen over a uuid array to get the FK.
+  - Table `order_event` (`OrderEvent`): `seq`, `order_id`, `kind` (TEXT), `actor`, `staff_id` (present exactly when the actor is `staff`), `customer_id` (only when the actor is `customer`), `data` JSONB, `created_at`. Trigger `order_event_append_only` blocks UPDATE/DELETE/TRUNCATE.
+- Stock module `api/src/stock/stock.ts`:
+  - `reserveStock(tx, [{ variantId, quantity }])` returns `{ ok: true }` or `{ ok: false, shortVariantIds }` (the caller throws 409 to roll back); `releaseStock(tx, lines)` decreases `reserved`, writing no ledger entry. Both and `changeStock` share `lockVariants` (`FOR UPDATE` by id). `LockedVariant` gains `reserved`.
+  - `releaseStock` has no HTTP caller yet; ticket 06 uses and tests it.
+  - `changeStock` blocks any negative change making the new `on_hand` < `reserved`: 409 on `change.path`, `details: { reserved, orderCodes }`. Ticket 08 (handover, kind `sale`) must decrease `reserved` at the same time, so it needs to extend `changeStock` (e.g. a release field in `StockChange`) to get past this check.
+  - `ordersHoldingVariant(db, variantId)`: an order reserves goods when `pending_payment`, or `processing` with fulfillment `not_prepared`/`preparing`.
+  - `inStockIds` and the in-stock-first ordering in `api/src/catalog/search.ts` use `on_hand - reserved > 0`. JSON-LD `availability` and product cards read `inStock` from the API so they follow automatically.
+- Order module `api/src/orders/orders.ts`: `recordOrderEvent(db, orderId, kind, actor, data)` with `OrderEventKind` (only `'created'` for now; later tickets extend the union) and `OrderEventActor` (`{ type: 'staff', staffId } | { type: 'customer', customerId? } | { type: 'system' }`); `findOrderByToken(db, code, token)` (404 "Không tìm thấy đơn hàng", order not found, for an unknown code or a missing or wrong token); `ORDER_VIEW_INCLUDE`, `toPublicOrder(storage, order)`; `orderLookupUrl(siteUrl, code, token)` → `/don-hang/:code?token=…`; `OrderLineImage`.
+- Payment gateway `api/src/payments/gateway.ts`: interface `PaymentGateway` (`createLink(PaymentLinkRequest) → { checkoutUrl }`, `getPayment(orderCode) → PaymentInfo { status, amountPaid, transactions[{ reference, amount, paidAt }] }`, `cancelLink(orderCode)`), injected through `AppDeps.payments`.
+  - Tests: `createTestApp()` returns `payments` as `InMemoryPaymentGateway` (`created[]`, `cancelled[]`, `payments: Map<orderCode, PaymentInfo>` set by the test, `failCreate = true` to simulate a link creation error).
+  - Local/smoke/CI: `paymentGatewayFromEnv(env, siteUrl)` currently always returns `SimulatorPaymentGateway`, so `docker-compose.yml` needs no new variables. Ticket 12 adds PayOS when the keys are present and blocks startup in production.
+  - Simulator link: `SIMULATOR_PATH = '/thanh-toan-gia-lap'` with query `orderCode`, `amount`, `expiresAt`, `returnUrl`, `cancelUrl`. The simulated gateway keeps no state; `getPayment` is always `pending` (ticket 05 extends it).
+- `POST /api/checkout` (router `checkoutRoutes(deps: AppDeps)`, now taking the whole `AppDeps`): body `CheckoutRequest` (`lines[{ variantId, quantity, price }]`, `address: ShippingAddress`, `note`). One `$transaction` (30 s timeout since the gateway is called inside it):
+  - check every line, then reserve the remaining lines, so a 409 returns every change at once;
+  - 409 `details: CheckoutConflictDetails = { lines: [{ variantId, change: { kind: 'price', from, to } | { kind: 'discontinued' } | { kind: 'out_of_stock' } }] }`, the same shape as the web's `CartLineChange`;
+  - `out_of_stock` means not enough for the chosen quantity, without the remaining count;
+  - a ward from the wrong province is 400 on `address.wardCode`;
+  - records the `created` event (actor `customer`, `data: { total }`);
+  - calls the gateway last with `description` `DH<code>`, `returnUrl` = `cancelUrl` = the lookup link with token, `expiresAt` = `reservedUntil`;
+  - a gateway error is 502 `BAD_GATEWAY` (a new error code in `ErrorCode`).
 
-  Response 201 `CheckoutResult { code, token, checkoutUrl, reservedUntil }`. `RESERVATION_MINUTES = 15` trong `shared/src/checkout.ts`.
-- `GET /api/orders/:code?token=…` (router `publicOrderRoutes`): trả `PublicOrder` (`shared/src/orders.ts`) với `Cache-Control: no-store`. `PublicOrder.policies` là `{ slug, title, version }` của phiên bản đã lưu. Ticket 05 thêm `refresh=1` vào route này.
-- Shared mới: `OrderStatus`, `PaymentStatus`, `FulfillmentStatus`, `OrderLineView`, `PublicOrder`, `PhoneNumber`, `ShippingAddress`, `CheckoutLine`, `CheckoutRequest`, `CheckoutLineChange`, `CheckoutConflictDetails`, `CheckoutResult`. `StockItem` có thêm `reserved`.
-- `customer_id` chưa được gắn khi khách đã đăng nhập: `POST /api/checkout` chưa đọc phiên khách. Ticket 11 (và 04 cho đồng ý chính sách) thêm xác thực tùy chọn.
+  Response 201 `CheckoutResult { code, token, checkoutUrl, reservedUntil }`. `RESERVATION_MINUTES = 15` in `shared/src/checkout.ts`.
+- `GET /api/orders/:code?token=…` (router `publicOrderRoutes`): returns `PublicOrder` (`shared/src/orders.ts`) with `Cache-Control: no-store`. `PublicOrder.policies` is `{ slug, title, version }` of the stored version. Ticket 05 adds `refresh=1` to this route.
+- New in shared: `OrderStatus`, `PaymentStatus`, `FulfillmentStatus`, `OrderLineView`, `PublicOrder`, `PhoneNumber`, `ShippingAddress`, `CheckoutLine`, `CheckoutRequest`, `CheckoutLineChange`, `CheckoutConflictDetails`, `CheckoutResult`. `StockItem` gains `reserved`.
+- `customer_id` is not yet attached for signed-in customers: `POST /api/checkout` does not read the customer session yet. Ticket 11 (and 04 for policy consent) add optional authentication.
 - Web:
-  - `/dat-mua`: chỉ nạp ở client; phường/xã import động `@ecommerce/shared/wards`. Gọi `quote` khi giỏ nạp xong, khi giỏ đổi và khi đổi tỉnh/thành. Thay đổi từng dòng gộp từ `cartChanges` và `details` của 409. Có nút "Đồng ý giá mới" (`useCart().acceptPrices`) và link "Sửa giỏ hàng". Nút đặt mua khóa khi còn thay đổi. Thành công thì `useCart().clear()` (mới) rồi chuyển tới `checkoutUrl`.
-  - `/don-hang/[code]`: đọc `token` từ query, nạp ở client, có `noindex` và `referrer: no-referrer` vì token nằm trong URL.
-  - Component `OrderView` (`web/app/components/OrderView.vue`, prop `order: PublicOrder`): ba trạng thái, đồng hồ giữ hàng (`data-testid="reservation-remaining"`), dòng đơn, tiền, địa chỉ, chính sách. Có slot `actions` để ticket 06/11 đặt nút hủy.
-  - `/thanh-toan-gia-lap`: hiện mã đơn và số tiền từ query, hai nút để trống (`data-testid` `simulate-paid`, `simulate-expired`), link quay lại chỉ khi `returnUrl` cùng origin.
-  - Nhãn trạng thái ở `web/app/utils/orderLabels.ts` (`ORDER_STATUS_LABELS`, `PAYMENT_STATUS_LABELS`, `FULFILLMENT_STATUS_LABELS`, `variantAttributesText`; trang giỏ dùng lại hàm này). Trang Tồn kho admin có cột "Đang giữ".
-- Smoke thêm `/dat-mua`, `/don-hang/100000?token=sai` và `/thanh-toan-gia-lap?…` (khung trang, `noindex`). Đã xem SSR ba trang bằng `nuxt dev`; chưa đi luồng đặt mua bằng trình duyệt (ticket 14).
-- Test: `api/test/checkout.test.ts` (16 test), helper `api/test/support/shop.ts` (`shop()`: cửa hàng có phí giao, sản phẩm đã xuất bản gắn trang chính sách, `checkout(body)`, `editVariant`).
-- Cần chủ doanh nghiệp xác nhận: `returnUrl` gửi cổng thanh toán chứa token tra cứu, nên PayOS thấy link tra cứu đơn. Chọn vậy để khách quay về thấy ngay đơn mà không cần đăng nhập.
+  - `/dat-mua`: client-only loading; wards are imported dynamically from `@ecommerce/shared/wards`. Calls `quote` when the cart has loaded, when the cart changes and when the province changes. Per-line changes merge `cartChanges` and the 409 `details`. There is an "Đồng ý giá mới" (accept new prices) button (`useCart().acceptPrices`) and an "Sửa giỏ hàng" (edit cart) link. The checkout button is disabled while changes remain. On success, `useCart().clear()` (new) then go to `checkoutUrl`.
+  - `/don-hang/[code]`: reads `token` from the query, client-only loading, `noindex` and `referrer: no-referrer` because the token is in the URL.
+  - Component `OrderView` (`web/app/components/OrderView.vue`, prop `order: PublicOrder`): three statuses, the reservation countdown (`data-testid="reservation-remaining"`), order lines, amounts, address, policies. It has an `actions` slot for tickets 06/11 to place the cancel button.
+  - `/thanh-toan-gia-lap`: shows the order code and amount from the query, two empty buttons (`data-testid` `simulate-paid`, `simulate-expired`), a back link only when `returnUrl` has the same origin.
+  - Status labels in `web/app/utils/orderLabels.ts` (`ORDER_STATUS_LABELS`, `PAYMENT_STATUS_LABELS`, `FULFILLMENT_STATUS_LABELS`, `variantAttributesText`; the cart page reuses this function). The admin Stock page has a "Đang giữ" column.
+- Smoke adds `/dat-mua`, `/don-hang/100000?token=sai` and `/thanh-toan-gia-lap?…` (page frame, `noindex`). Checked the SSR of the three pages with `nuxt dev`; the checkout flow was not walked in a browser (ticket 14).
+- Tests: `api/test/checkout.test.ts` (16 tests), helper `api/test/support/shop.ts` (`shop()`: a shop with shipping fees, a published product attached to a policy page, `checkout(body)`, `editVariant`).
+- Needs owner confirmation: the `returnUrl` sent to the payment gateway contains the lookup token, so PayOS sees the order lookup link. Chosen so a returning customer sees the order right away without signing in.

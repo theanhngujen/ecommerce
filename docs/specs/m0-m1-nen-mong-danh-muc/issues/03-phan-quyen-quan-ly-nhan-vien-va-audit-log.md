@@ -1,33 +1,33 @@
-# 03: Phân quyền, quản lý nhân viên và audit log
+# 03: Permissions, staff management and the audit log
 
 **What to build:**
-- Owner vào trang quản trị để tạo nhân viên, gán một hoặc nhiều role (owner, sales, warehouse, accountant), đổi role và khóa tài khoản.
-- Nhân viên chỉ thấy và gọi được những chức năng role của họ cho phép.
-- Đổi role có hiệu lực ngay ở request kế tiếp, kể cả khi access token của người đó vẫn còn hạn.
-- Khóa tài khoản làm mọi phiên của người đó mất hiệu lực.
-- Mọi thao tác trên nhân viên được ghi vào audit log append-only. Owner xem và lọc được audit log trong trang quản trị.
+- The owner uses the admin to create staff, assign one or more roles (owner, sales, warehouse, accountant), change roles and lock accounts.
+- Staff only see and call the features their roles allow.
+- Role changes take effect on the next request, even while the person's access token is still valid.
+- Locking an account invalidates all of that person's sessions.
+- Every staff action is written to an append-only audit log. The owner views and filters the audit log in the admin.
 
-Ticket này tạo ra cơ chế khai báo permission cho endpoint và cơ chế ghi audit trong cùng transaction. Mọi ticket quản trị sau đều dùng lại hai cơ chế này.
+This ticket creates the mechanism for declaring an endpoint's permission and the mechanism for writing audit records in the same transaction. Every later admin ticket reuses both.
 
-**Blocked by:** 02 (Nhân viên đăng nhập và phiên JWT)
+**Blocked by:** 02 (Staff sign-in and JWT sessions)
 
 **Status:** resolved
 
-- [x] Bốn role cố định, mỗi role ánh xạ tới một tập permission định nghĩa trong code: `staff.manage`, `catalog.edit`, `price.edit`, `media.upload`, `document.view`, `content.edit`, `audit.view`. Owner có tất cả
-- [x] Permission được tính từ role hiện tại đọc trong DB ở mỗi request. Endpoint quản trị khai báo permission cần có; thiếu quyền trả 403 kèm mã lỗi thống nhất
-- [x] Người có `staff.manage` tạo được nhân viên, gán và đổi role, khóa và mở khóa tài khoản
-- [x] Khóa tài khoản hoặc đổi role thì thu hồi mọi refresh token của người đó. Tài khoản bị khóa không đăng nhập và không refresh được
-- [x] Audit log lưu: người thực hiện, hành động, loại và id đối tượng, dữ liệu trước/sau, IP, user agent, thời điểm. Bản ghi được ghi trong cùng transaction với thay đổi nghiệp vụ
-- [x] Không có endpoint sửa hay xóa audit. Endpoint đọc yêu cầu `audit.view`, lọc được theo người, loại đối tượng và khoảng thời gian, có phân trang
-- [x] Trang quản trị có danh sách nhân viên (tạo, đổi role, khóa) và trang xem audit có bộ lọc. Menu chỉ hiện những mục người dùng có quyền
-- [x] Có test qua HTTP cho các trường hợp:
-  - thiếu permission thì 403;
-  - đổi role có hiệu lực ngay với access token cũ;
-  - khóa tài khoản thì refresh bị từ chối;
-  - thao tác lỗi hoặc rollback thì không để lại bản ghi audit;
-  - không có cách sửa hay xóa audit
+- [x] Four fixed roles, each mapping to a set of permissions defined in code: `staff.manage`, `catalog.edit`, `price.edit`, `media.upload`, `document.view`, `content.edit`, `audit.view`. Owner has all of them
+- [x] Permissions are computed from the current roles read from the DB on each request. Admin endpoints declare the permission they need; missing it returns 403 with a uniform error code
+- [x] People with `staff.manage` can create staff, assign and change roles, lock and unlock accounts
+- [x] Locking an account or changing roles revokes all of that person's refresh tokens. A locked account cannot sign in or refresh
+- [x] The audit log stores: actor, action, entity type and id, before/after data, IP, user agent, time. Records are written in the same transaction as the business change
+- [x] No endpoint to edit or delete audit records. The read endpoint requires `audit.view`, filterable by person, entity type and time range, paged
+- [x] The admin has a staff list (create, change roles, lock) and an audit page with filters. The menu shows only the entries the user has permission for
+- [x] HTTP tests for:
+  - missing permission gives 403;
+  - role changes take effect immediately with an old access token;
+  - locking an account makes refresh fail;
+  - a failed or rolled-back action leaves no audit record;
+  - there is no way to edit or delete audit records
 
-**Quyết định sau code review (2026-10-22):**
-- Bảng role → permission (`api/src/auth/permissions.ts`): owner có tất cả; sales có `catalog.edit`, `media.upload`, `content.edit`; warehouse có `catalog.edit`, `media.upload`, `document.view`; accountant có `price.edit`, `document.view`, `audit.view`. Sales **không** có `price.edit`: chỉ owner và accountant đổi được giá.
-- Nhân viên không bao giờ bị xóa, chỉ bị khóa, vì audit log tham chiếu tới họ. Sửa tên/email nhân viên tách sang ticket 17.
-- Giữ hai phần ngoài phạm vi ban đầu: luôn còn ít nhất một owner đang hoạt động (gỡ role owner hoặc khóa owner cuối bị từ chối 409), và endpoint `GET /api/admin/audit/actors` cấp danh sách người thực hiện cho bộ lọc audit.
+**Decisions after code review (2026-10-22):**
+- Role → permission table (`api/src/auth/permissions.ts`): owner has everything; sales has `catalog.edit`, `media.upload`, `content.edit`; warehouse has `catalog.edit`, `media.upload`, `document.view`; accountant has `price.edit`, `document.view`, `audit.view`. Sales **does not** have `price.edit`: only owner and accountant can change prices.
+- Staff are never deleted, only locked, since the audit log references them. Editing staff name/email moved to ticket 17.
+- Two things beyond the original scope are kept: there is always at least one active owner (removing the owner role from, or locking, the last owner is rejected with 409), and the endpoint `GET /api/admin/audit/actors` provides the list of actors for the audit filter.

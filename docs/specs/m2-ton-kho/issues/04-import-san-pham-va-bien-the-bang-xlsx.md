@@ -1,52 +1,52 @@
-# 04: Import sản phẩm và biến thể bằng file .xlsx
+# 04: Importing products and variants from an .xlsx file
 
 **What to build:**
-- Nhân viên tải file mẫu .xlsx sinh từ dữ liệu hiện tại: mỗi nhóm hàng một sheet, cột sinh từ schema thuộc tính, có danh sách thả xuống cho thương hiệu, danh mục và giá trị enum.
-- Nhân viên tải file lên để xem trước: hệ thống báo lỗi theo sheet, dòng, cột mà chưa ghi gì. Khi file hợp lệ, nhân viên xác nhận để ghi toàn bộ; có một lỗi là không ghi gì.
-- Import tạo sản phẩm mới ở trạng thái nháp kèm biến thể và giá. Không sửa sản phẩm đã có.
+- Staff download an .xlsx template generated from current data: one sheet per product type, columns generated from the attribute schemas, with dropdowns for brands, categories and enum values.
+- Staff upload the file for a preview: the system reports errors by sheet, row and column without writing anything. When the file is valid, staff confirm to record everything; one error means nothing is recorded.
+- The import creates new products as drafts with variants and prices. It does not change existing products.
 
-Ticket này chưa có cột tồn đầu kỳ; ticket 05 thêm.
+This ticket has no opening stock column yet; ticket 05 adds it.
 
-**Blocked by:** không có (dựa trên M0+M1)
+**Blocked by:** none (builds on M0+M1)
 
 **Status:** resolved
 
-- [x] Thêm `exceljs` vào API
-- [x] `GET /api/admin/import/template` (cần `catalog.edit`): mỗi nhóm hàng một sheet; mỗi dòng là một biến thể, các dòng cùng `slug` thuộc một sản phẩm. Cột:
-  - cấp sản phẩm: slug, tên, thương hiệu, danh mục, mã mẫu, mô tả, hướng dẫn sử dụng/bảo quản, thông tin nguồn gốc công bố, chỉ giao đường bộ, mỗi thuộc tính cấp sản phẩm một cột;
-  - cấp biến thể: SKU, mỗi thuộc tính cấp biến thể một cột, giá bán, giá hãng.
+- [x] Add `exceljs` to the API
+- [x] `GET /api/admin/import/template` (needs `catalog.edit`): one sheet per product type; each row is a variant, rows with the same `slug` belong to one product. Columns:
+  - product level: slug, name, brand, category, model code, description, usage/care instructions, origin statement, ground shipping only, one column per product-level attribute;
+  - variant level: SKU, one column per variant-level attribute, price, compare-at price.
 
-  Data validation: thương hiệu, danh mục (chỉ danh mục của nhóm hàng của sheet), enum, boolean. multi_enum ghi các giá trị cách nhau bằng `;`. Bảng size, chính sách, cam kết, ảnh không có trong file
-- [x] `POST /api/admin/import/preview` (multipart): kiểm toàn bộ file, trả số sản phẩm và biến thể sẽ tạo, danh sách lỗi `{ sheet, row, column, message }` và cảnh báo. Không ghi gì
-- [x] `POST /api/admin/import/commit` (multipart, gửi lại chính file đó): kiểm lại trong một transaction dưới các khóa như khi ghi thường (schema thuộc tính `FOR SHARE`, khóa danh mục), rồi ghi toàn bộ; có lỗi thì không ghi gì và trả lỗi như bước xem trước. Không lưu trạng thái giữa hai bước
-- [x] Luật ghi:
-  - sản phẩm mới luôn ở trạng thái `draft`; kiểm theo đúng luật M1 (thuộc tính theo schema, SKU duy nhất, tổ hợp duy nhất trong sản phẩm, `price > 0`, giá hãng `>=` giá bán);
-  - thương hiệu và danh mục ghép theo tên; không tạo thương hiệu hay danh mục mới;
-  - slug đã thuộc về sản phẩm có sẵn thì lỗi (import không thêm biến thể vào sản phẩm đã có);
-  - các dòng cùng slug phải giống nhau ở mọi cột cấp sản phẩm;
-  - dòng có SKU đã tồn tại: không tạo gì; bước xem trước liệt kê là cảnh báo "SKU đã có, bỏ qua" (ticket 05 dùng dòng này cho tồn đầu kỳ)
-- [x] Quyền: cần `catalog.edit`; có điền ô giá nào thì cần thêm `price.edit`, thiếu thì 403 cho cả file kèm lý do
-- [x] Giới hạn 2.000 dòng biến thể và 5 MB; kiểm MIME thật như module media
-- [x] Audit trong cùng transaction: `catalog.product.create`, `catalog.variant.create`, `price.change` cho từng đối tượng như M1, và một bản `catalog.import` tóm tắt (tên file, số sản phẩm, số biến thể)
-- [x] Trang quản trị **Import**: tải file mẫu, chọn file, bảng kết quả xem trước (lỗi và cảnh báo theo sheet, dòng, cột), nút xác nhận chỉ bật khi không có lỗi. Nhãn audit `catalog.import`
-- [x] Có test qua HTTP cho các trường hợp:
-  - file mẫu có đúng sheet và cột theo schema hiện tại;
-  - file hợp lệ tạo sản phẩm nháp, biến thể và giá; xem trước không ghi gì;
-  - một dòng lỗi thì commit không ghi gì;
-  - thuộc tính sai schema báo lỗi đúng sheet, dòng, cột;
-  - slug trùng sản phẩm có sẵn, thương hiệu hoặc danh mục không tồn tại, danh mục khác nhóm hàng của sheet đều bị lỗi;
-  - có ô giá mà thiếu `price.edit` thì 403;
-  - quá giới hạn dòng hoặc file không phải .xlsx bị từ chối
+  Data validation: brand, category (only the sheet's product type's categories), enum, boolean. multi_enum values separated by `;`. Size charts, policies, commitments and images are not in the file
+- [x] `POST /api/admin/import/preview` (multipart): checks the whole file and returns the number of products and variants to be created, a list of errors `{ sheet, row, column, message }` and warnings. Writes nothing
+- [x] `POST /api/admin/import/commit` (multipart, sending the same file again): rechecks in one transaction under the same locks as normal writes (attribute schema `FOR SHARE`, the category lock), then records everything; any error means nothing is recorded and errors are returned as in the preview. No state kept between the two steps
+- [x] Recording rules:
+  - new products are always `draft`; checked under exactly M1's rules (attributes per schema, unique SKU, unique combination within the product, `price > 0`, compare-at price `>=` price);
+  - brands and categories are matched by name; no new brands or categories are created;
+  - a slug that already belongs to an existing product is an error (the import does not add variants to existing products);
+  - rows with the same slug must agree on every product-level column;
+  - rows whose SKU already exists: nothing created; the preview lists them as an "SKU already exists, skipped" warning (ticket 05 uses these rows for opening stock)
+- [x] Permissions: `catalog.edit` required; with any price cell filled, `price.edit` also required, otherwise 403 for the whole file with the reason
+- [x] Limits of 2,000 variant rows and 5 MB; real MIME check as in the media module
+- [x] Audit in the same transaction: `catalog.product.create`, `catalog.variant.create`, `price.change` for each object as in M1, and one summary `catalog.import` record (file name, number of products, number of variants)
+- [x] Admin **Import** page: template download, file selection, a preview results table (errors and warnings by sheet, row, column), a confirm button enabled only with no errors. Audit label for `catalog.import`
+- [x] HTTP tests for:
+  - the template has the right sheets and columns for the current schemas;
+  - a valid file creates draft products, variants and prices; the preview writes nothing;
+  - one bad row means the commit writes nothing;
+  - attributes violating the schema are reported at the right sheet, row, column;
+  - a slug matching an existing product, a nonexistent brand or category, and a category of another product type are all errors;
+  - a price cell without `price.edit` gives 403;
+  - exceeding the row limit or a non-.xlsx file is rejected
 
-**Quyết định khi triển khai (2026-10-29):**
-- Module `api/src/catalog/import.ts` (`loadReference`, `buildTemplate`, `readWorkbook`, `planImport`, `hasPrices`), route `api/src/routes/admin-import.ts`: `GET /api/admin/import/template`, `POST /api/admin/import/preview`, `POST /api/admin/import/commit` (multipart, trường `file`). Schema shared ở `shared/src/import.ts` (`ImportPreview`, `ImportResult`, `ImportIssue`, `IMPORT_MAX_ROWS`).
-- Tiêu đề cột có dạng `<nhãn>[ *] [<key>]`; key trong ngoặc vuông là thứ dùng khi đọc lại, nên người dùng đổi nhãn hay thứ tự cột vẫn đọc đúng. Thuộc tính cấp sản phẩm có key `sp.<key>`, cấp biến thể `bt.<key>`, để không trùng với cột cố định. Ticket 05 thêm cột `openingStock` theo cùng cách.
-- **Danh mục ghi theo đường dẫn** từ gốc nhóm hàng (`Sneaker > Chạy bộ`), vì tên danh mục và tên thương hiệu **không có unique constraint** (khác với điều spec giả định). Tên trùng thì báo lỗi, không đoán. So khớp không phân biệt hoa thường.
-- Danh sách thả xuống nằm ở sheet ẩn `Danh sách` (tránh giới hạn 255 ký tự của danh sách trong ô), gắn theo vùng 2.000 dòng. exceljs 4.4 thiếu khai báo type cho `worksheet.dataValidations`, nên có một type bổ sung trong module.
-- Xác nhận khi có lỗi trả 400 `VALIDATION_ERROR`, `fields[].path` dạng `<sheet> / <dòng> / <cột>`; trang quản trị tự xem trước lại để hiện bảng lỗi.
-- `audited()` nhận thêm `options.timeout` và cho `audit()` nhận một mảng (ghi bằng `createMany`). Import dùng timeout 120 giây; sản phẩm và biến thể ghi bằng `createMany`.
-- Thiếu `price.edit` khi file có điền ô giá thì 403 ngay ở bước đọc file, cả xem trước lẫn xác nhận. Ô giá nhận số hoặc chuỗi có dấu phân cách hàng nghìn (`3.500.000`). multi_enum cách nhau bằng `;`, boolean và "Chỉ giao đường bộ" nhận `Có`/`Không`.
-- Trang quản trị `/admin/import` (menu "Import từ Excel", quyền `catalog.edit`). Nhãn audit `catalog.import`, loại đối tượng `import`.
-- Chưa thử mở file mẫu bằng Excel thật; test đọc lại bằng exceljs.
-- Sau code review (2026-10-29): cùng một slug ở hai sheet là lỗi ngay khi xem trước (trước đó lọt tới bước xác nhận và thành 409 sai nguyên nhân). Xác nhận không tạo gì (mọi dòng có SKU đã tồn tại) trả 200 `{ products: 0, variants: 0 }` và không ghi audit.
-- Người dùng quyết (2026-10-29): kiểm quyền giá **giữ nguyên**, có ô giá ở bất kỳ dòng nào (kể cả dòng bị bỏ qua vì SKU đã có) là cần `price.edit`. File không có worksheet nào (ví dụ .docx đổi đuôi; trước đó lọt qua và trả "0 sản phẩm, không lỗi") bị từ chối "File phải là Excel .xlsx"; file Excel không có sheet nhóm hàng nào bị từ chối kèm hướng dẫn dùng file mẫu.
+**Implementation decisions (2026-10-29):**
+- Module `api/src/catalog/import.ts` (`loadReference`, `buildTemplate`, `readWorkbook`, `planImport`, `hasPrices`), route `api/src/routes/admin-import.ts`: `GET /api/admin/import/template`, `POST /api/admin/import/preview`, `POST /api/admin/import/commit` (multipart, field `file`). Shared schemas in `shared/src/import.ts` (`ImportPreview`, `ImportResult`, `ImportIssue`, `IMPORT_MAX_ROWS`).
+- Column headers have the form `<label>[ *] [<key>]`; the key in square brackets is what is read back, so users can change labels or column order and still be read correctly. Product-level attributes have keys `sp.<key>`, variant-level `bt.<key>`, so they never clash with fixed columns. Ticket 05 adds the `openingStock` column the same way.
+- **Categories are written as a path** from the product type root (`Sneaker > Chạy bộ`), because category names and brand names have **no unique constraint** (unlike what the spec assumed). Duplicate names are reported as errors, never guessed. Matching is case-insensitive.
+- Dropdown lists live in a hidden `Danh sách` (lists) sheet (avoiding the 255-character limit of in-cell lists), applied over a 2,000-row range. exceljs 4.4 lacks a type declaration for `worksheet.dataValidations`, so the module adds one.
+- Committing with errors returns 400 `VALIDATION_ERROR`, with `fields[].path` in the form `<sheet> / <row> / <column>`; the admin re-runs the preview to show the error table.
+- `audited()` gains `options.timeout` and lets `audit()` take an array (written with `createMany`). The import uses a 120-second timeout; products and variants are written with `createMany`.
+- Missing `price.edit` when the file has a price cell filled gives 403 right at the file-reading step, for both preview and commit. Price cells accept numbers or strings with thousands separators (`3.500.000`). multi_enum is separated by `;`; booleans and "Chỉ giao đường bộ" (ground shipping only) accept `Có`/`Không` (yes/no).
+- Admin `/admin/import` (menu "Import từ Excel", permission `catalog.edit`). Audit label `catalog.import`, entity type `import`.
+- The template has not been opened in real Excel; tests read it back with exceljs.
+- After code review (2026-10-29): the same slug in two sheets is an error already at preview (previously it slipped through to commit and became a 409 with the wrong cause). A commit that creates nothing (every row has an existing SKU) returns 200 `{ products: 0, variants: 0 }` and writes no audit.
+- User decision (2026-10-29): the price permission check **stays as is**: a price cell on any row (including rows skipped because the SKU exists) requires `price.edit`. A file with no worksheet (for example a renamed .docx; previously it slipped through and returned "0 products, no errors") is rejected with "File phải là Excel .xlsx" (the file must be Excel .xlsx); an Excel file with no product type sheet is rejected with guidance to use the template.
