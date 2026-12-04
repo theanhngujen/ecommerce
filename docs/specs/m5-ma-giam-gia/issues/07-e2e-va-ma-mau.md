@@ -1,26 +1,26 @@
-# 07: E2E mã giảm giá và mã mẫu ở local
+# 07: Voucher E2E and a local sample code
 
 **What to build:**
-- Kiểm trọn luồng mã giảm giá trên app thật bằng Playwright, và cho người chạy local có sẵn một mã để thử.
+- Check the whole voucher flow on the real app with Playwright, and give people running locally a ready code to try.
 
 **Blocked by:** 04, 05, 06
 
 **Status:** resolved
 
-- [x] E2E hàng sẵn: nhân viên tạo mã ở admin → khách thêm hàng vào giỏ, áp mã ở trang đặt mua, thấy tiền giảm và tổng mới → giả lập thanh toán → trang đơn hàng hiện tiền giảm → admin thấy đơn trong chi tiết mã và lọc được theo mã
-- [ ] E2E đặt trước: khách áp mã ở trang đặt trước, kiểm tiền cọc và phần còn lại sau giảm → giả lập trả cọc → trang đơn hiện tiền giảm (làm một phần: tới cổng giả lập với đúng tiền cọc, không trả cọc; xem Quyết định)
-- [ ] E2E mã hết hiệu lực lúc xác nhận: nhân viên tắt mã sau khi khách đã áp → khách xác nhận thấy hộp thoại → "Đặt không dùng mã" tạo đơn không có giảm (làm một phần: kiểm hộp thoại, không bấm nút; xem Quyết định)
-- [x] `scripts/demo-seed.ts`: khi chạy local thì tạo mã `DEMO10` (giảm 10%, tối đa 500.000, cả hai hình thức bán, hết hạn sau một năm). Không tạo khi seed vào bản deploy
-- [x] Ghi vào `docs/agents/local-walkthrough.md` cách dùng mã mẫu
+- [x] In-stock E2E: staff create a code in the admin → the customer adds goods to the cart, applies the code on the checkout page, sees the discount and new total → simulated payment → the order page shows the discount → the admin sees the order on the voucher detail and can filter by code
+- [ ] Pre-order E2E: the customer applies a code on the pre-order page, checks the deposit and remaining balance after discount → simulated deposit payment → the order page shows the discount (partly done: up to the simulated gateway with the right deposit, without paying it; see Implementation decisions)
+- [ ] E2E for a code that becomes invalid at confirmation: staff disable the code after the customer applied it → on confirmation the customer sees the dialog → "Đặt không dùng mã" (order without the code) creates an order with no discount (partly done: the dialog is checked, the button is not clicked; see Implementation decisions)
+- [x] `scripts/demo-seed.ts`: when run locally, creates the code `DEMO10` (10% off, at most 500,000, both sale types, expiring after one year). Not created when seeding a deployment
+- [x] Document how to use the sample code in `docs/agents/local-walkthrough.md`
 
-Spec: mục "Testing Decisions" (E2E), "Web" (`demo-seed`).
+Spec: "Testing Decisions" (E2E), "Web" (`demo-seed`) sections.
 
-**Quyết định khi triển khai (2026-11-17):**
-- `e2e/tests/voucher.spec.ts`, hai test:
-  1. Hàng sẵn: chủ cửa hàng tạo mã qua form `/admin/vouchers/new`. Khách áp một mã khác (tạo qua API), mã đó bị tắt trước khi khách xác nhận, đặt mua bị 409 và hiện hộp chọn (kiểm lý do, tổng khi không dùng mã, có nút "Đặt không dùng mã"). Khách bấm "Quay lại", áp mã của chủ cửa hàng, đặt được, cổng giả lập đòi đúng tổng sau giảm, giả lập đã thanh toán. Kiểm trang đơn (dòng mã giảm giá, tổng), chi tiết đơn qua API quản trị, danh sách đơn của mã (API và trang chi tiết mã), link "Lọc ở danh sách đơn", và dòng giảm ở chi tiết đơn admin.
-  2. Đặt trước: đưa AM90-TRANG-41 về hết hàng, đóng đợt cũ, mở đợt mới qua API. Khách áp mã ở trang đặt trước, kiểm dòng giảm, tiền cọc và phần còn lại sau giảm; cổng đòi đúng tiền cọc sau giảm; kiểm đơn qua API. **Không trả cọc**, vì đơn đã cọc không hủy được (M6) và sẽ chặn `preorder.spec` chạy lại trên cùng stack; đơn chờ cọc tự hết hạn, cuối test đóng đợt.
-- **Lệch so với ticket:** nút "Đặt không dùng mã" chỉ được kiểm là có hiện, không bấm. Mỗi IP chỉ được đặt 5 lần mỗi giờ (tính cả lần bị 409), mà hai spec có sẵn đã dùng 2 lần; spec này dùng 3 lần (409, đặt mua, đặt trước), vừa đúng 5. Bấm nút đó sẽ thành 6. Nhánh này đã có test API ở ticket 03 (mã tắt thì 409, đặt lại không mã thì tạo đơn).
-- `e2e/playwright.config.ts`: sửa chú thích. Một lượt E2E nay đặt đúng 5 lần, nên chạy lại trên cùng stack phải chờ một giờ hoặc dựng lại stack (trước là khoảng 4 lượt mỗi giờ).
-- `scripts/demo-seed.ts`: `ensureDemoVoucher` tạo `DEMO10` (10%, tối đa 500.000, cả hai hình thức bán, 5 lượt mỗi khách, hết hạn sau một năm), chỉ khi chạy local (`LOCAL`), cả khi DB đã có dữ liệu demo; đã có mã thì bỏ qua. Lượt mỗi khách đặt 5 để người thử ở local dùng lại được. Chưa chạy thật script này (cần stack compose mặc định); đã lint và typecheck.
-- `docs/agents/local-walkthrough.md`: thêm dòng về `DEMO10`.
-- Đã chạy: `pnpm smoke --keep` đạt, rồi `E2E_CHANNEL=msedge pnpm e2e` đạt cả 5 test (dashboard, đặt trước, mua hàng, hai test mã giảm giá).
+**Implementation decisions (2026-11-17):**
+- `e2e/tests/voucher.spec.ts`, two tests:
+  1. In-stock: the owner creates a code through the `/admin/vouchers/new` form. The customer applies another code (created through the API), which is disabled before the customer confirms; checkout gets a 409 and shows the choice dialog (checking the reason, the total without the code, and the "Đặt không dùng mã" button). The customer clicks "Quay lại" (go back), applies the owner's code, checks out, the simulated gateway asks for exactly the total after discount, payment is simulated. Checks the order page (voucher line, total), order detail through the admin API, the voucher's order list (API and voucher detail page), the "Lọc ở danh sách đơn" (filter in order list) link, and the discount line on admin order detail.
+  2. Pre-order: AM90-TRANG-41 is set out of stock, the old campaign is closed, a new one opened through the API. The customer applies a code on the pre-order page, checking the discount line, deposit and remaining balance after discount; the gateway asks for exactly the deposit after discount; the order is checked through the API. **The deposit is not paid**, because a deposit-paid order cannot be cancelled (M6) and would block `preorder.spec` from rerunning on the same stack; the order awaiting deposit expires by itself, and the test closes the campaign at the end.
+- **Deviation from the ticket:** the "Đặt không dùng mã" button is only checked to be shown, not clicked. Each IP may check out only 5 times per hour (counting 409s), and the two existing specs already use 2; this spec uses 3 (the 409, checkout, pre-order), exactly 5. Clicking that button would make 6. This branch already has API tests in ticket 03 (a disabled code gives 409, ordering again without the code creates the order).
+- `e2e/playwright.config.ts`: comment fixed. One E2E run now checks out exactly 5 times, so rerunning on the same stack means waiting an hour or rebuilding the stack (previously about 4 runs per hour).
+- `scripts/demo-seed.ts`: `ensureDemoVoucher` creates `DEMO10` (10%, at most 500,000, both sale types, 5 uses per customer, expiring after one year), only when run locally (`LOCAL`), even when the DB already has demo data; skipped if the code exists. Uses per customer is 5 so local testers can reuse it. The script has not actually been run (it needs the default compose stack); lint and typecheck passed.
+- `docs/agents/local-walkthrough.md`: added a line about `DEMO10`.
+- Ran: `pnpm smoke --keep` passed, then `E2E_CHANNEL=msedge pnpm e2e` passed all 5 tests (dashboard, pre-order, purchase, the two voucher tests).

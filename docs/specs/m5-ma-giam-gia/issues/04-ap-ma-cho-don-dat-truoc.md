@@ -1,33 +1,33 @@
-# 04: Áp mã cho đơn đặt trước
+# 04: Applying vouchers to pre-orders
 
 **What to build:**
-- Khách gõ mã ở trang đặt trước; tiền cọc và phần còn lại tính trên tiền hàng sau giảm, nên phần giảm được chia theo tỷ lệ giữa cọc và phần còn lại (ADR 0012: ưu đãi tính một lần trên đơn). Phần giảm còn nguyên khi khách trả phần còn lại, kể cả khi mã đã hết hạn.
+- Customers type a code on the pre-order page; the deposit and remaining balance are computed on the subtotal after discount, so the discount is split proportionally between deposit and remaining balance (ADR 0012: a benefit is applied once on the order). The discount stays intact when the customer pays the remaining balance, even if the code has expired.
 
 **Blocked by:** 03
 
 **Status:** resolved
 
-- [x] `POST /api/preorders/quote` nhận `voucherCode`, email, số điện thoại (tùy chọn), dùng chung hàm kiểm mã của ticket 03 với hình thức bán `preorder`; trả `voucher`, tiền cọc và phần còn lại tính sau giảm, cùng các giá trị khi không có mã. Cùng bucket giới hạn tần suất
-- [x] `POST /api/preorders` nhận `voucherCode` và `discount` khách đã thấy. Sau khi khóa biến thể và dòng đợt như M4: khóa dòng mã `FOR UPDATE`, kiểm lại, tính lại; lệch hoặc không còn dùng được thì 409 như ticket 03
-- [x] Tiền cọc = làm tròn lên 1.000 VND của ((`subtotal - discount`) × tỷ lệ / 100). Đổi check thành `0 < deposit_amount <= subtotal - discount`. Link cọc bằng tiền cọc sau giảm; link phần còn lại bằng `total - deposit_amount`
-- [x] Email đã nhận cọc, hàng đã về, nhắc trả phần còn lại hiện dòng mã giảm giá khi đơn có mã
-- [x] Web khách: trang đặt trước có ô mã giảm giá giống trang đặt mua (dùng lại component), bảng tiền hiện tiền giảm, cọc và phần còn lại sau giảm, hộp thoại 409 như ticket 03. Khối đặt trước ở trang đơn hàng hiện tiền giảm
-- [x] Test qua HTTP: tiền cọc tính trên tiền hàng sau giảm và làm tròn lên 1.000; phần còn lại đúng; mã chỉ áp `standard` thì `sale_type`; mã chỉ áp `preorder` thì báo giá đặt mua trả `sale_type`; IPN cọc đúng số sau giảm thì `deposit_paid`; trả phần còn lại sau khi mã hết hạn và bị tắt vẫn đúng số tiền đã chụp
+- [x] `POST /api/preorders/quote` accepts `voucherCode`, email, phone (optional), sharing ticket 03's voucher-check function with sale type `preorder`; returns `voucher`, the deposit and remaining balance after discount, and the values without the code. Same rate limit bucket
+- [x] `POST /api/preorders` accepts `voucherCode` and the `discount` the customer saw. After locking the variant and campaign rows as in M4: lock the voucher row `FOR UPDATE`, recheck, recompute; a mismatch or an unusable code gives 409 as in ticket 03
+- [x] Deposit = ((`subtotal - discount`) × rate / 100) rounded up to 1,000 VND. The check becomes `0 < deposit_amount <= subtotal - discount`. The deposit link is for the deposit after discount; the remaining balance link is for `total - deposit_amount`
+- [x] The deposit received, goods arrived and remaining balance reminder emails show the voucher line when the order has a code
+- [x] Customer web: the pre-order page has a voucher field like the checkout page (reusing the component), the money table shows the discount, deposit and remaining balance after discount, and the 409 dialog works as in ticket 03. The pre-order block on the order page shows the discount
+- [x] HTTP tests: the deposit is computed on the subtotal after discount and rounded up to 1,000; the remaining balance is right; a code only for `standard` gives `sale_type`; a code only for `preorder` gives `sale_type` on the checkout quote; a deposit IPN for the amount after discount gives `deposit_paid`; paying the remaining balance after the code expired and was disabled still uses the captured amount
 
-Spec: mục "Mô hình đơn" (đơn đặt trước), "Đặt mua và đặt trước", "Email", "Web".
+Spec: "The order model" (pre-orders), "Checkout and pre-order", "Email", "Web" sections.
 
-**Quyết định khi triển khai (2026-11-16):**
-- Migration `20261117000300_preorder_deposit_after_discount`: thay `order_preorder_check`, đổi điều kiện tiền cọc thành `deposit_amount <= subtotal - discount`. Các điều kiện khác giữ nguyên.
-- `depositFor(subtotal - discount, percent)`: API và trang dùng chung hàm này, nên phần giảm tự chia theo tỷ lệ giữa cọc và phần còn lại. Đơn một dòng nên dòng nhận toàn bộ tiền giảm.
-- `api/src/vouchers/apply.ts` thêm `toVoucherQuote(check)` và `requireVoucherAsSeen(check, seenDiscount, totalWithoutVoucher, detailsOf)`. Hàm sau ném 409 với `details` do nơi gọi dựng: đặt mua là `{ lines: [], voucher }`, đặt trước là `{ voucher }`. Route đặt mua (ticket 03) đã chuyển sang dùng hai hàm này. Câu báo lỗi đổi từ "trước khi đặt mua" thành "trước khi đặt" để dùng chung.
-- Đặt trước: mã chỉ được kiểm sau khi biến thể, đợt, giá, mức cọc và suất đều đúng, như M4. Khóa dòng mã sau dòng biến thể và dòng suất. Sự kiện đơn `created` ghi thêm `voucherCode` và `discount`.
-- Schema shared:
-  - `PreorderQuoteRequest` thêm `voucherCode`, `email`, `phone` (dùng chung `QuoteContact` với đặt mua);
-  - `PreorderQuote` thêm `voucher`, `discount`, `depositAmountWithoutVoucher`, `totalWithoutVoucher`;
-  - `PreorderRequest` thêm `voucherCode`, `discount`;
-  - `PreorderConflictDetails` thành union `{ change } | { voucher }`.
-- Báo giá đặt trước kèm mã dùng chung bucket `voucher-check:ip` với đặt mua.
-- `voucherLines` chuyển sang `orders/format.ts`. Email đã nhận cọc, hàng đã về và nhắc trả phần còn lại có dòng mã giảm giá.
-- Web: trang đặt trước dùng lại `VoucherField` và hộp 409 về mã như trang đặt mua. Bảng tiền có dòng giảm, kèm câu "Tiền cọc tính trên tiền hàng sau giảm…". `OrderView` đã có dòng giảm từ ticket 03; tiền cọc và phần còn lại do server tính sau giảm.
-- Test `api/test/preorder-voucher.test.ts` (6 test), gồm luồng trọn vẹn: cọc đúng số sau giảm, mã hết hạn rồi bị tắt, hàng về, link phần còn lại đúng 1.353.000, trả xong thì `paid` và vẫn giữ phần giảm. Toàn bộ test API: 54 file, 580 test pass.
-- Chưa chạy thử trang đặt trước trên trình duyệt; E2E ở ticket 07.
+**Implementation decisions (2026-11-16):**
+- Migration `20261117000300_preorder_deposit_after_discount`: replaces `order_preorder_check`, changing the deposit condition to `deposit_amount <= subtotal - discount`. Other conditions unchanged.
+- `depositFor(subtotal - discount, percent)`: the API and the page share this function, so the discount splits proportionally between deposit and remaining balance by itself. A pre-order has one line, so that line takes the whole discount.
+- `api/src/vouchers/apply.ts` gains `toVoucherQuote(check)` and `requireVoucherAsSeen(check, seenDiscount, totalWithoutVoucher, detailsOf)`. The latter throws 409 with `details` built by the caller: checkout uses `{ lines: [], voucher }`, pre-orders `{ voucher }`. The checkout route (ticket 03) moved to these two functions. The error message changed from "trước khi đặt mua" (before checking out) to "trước khi đặt" (before ordering) so both share it.
+- Pre-orders: the code is checked only after the variant, campaign, price, deposit rate and allocation are all valid, as in M4. The voucher row is locked after the variant and allocation rows. The order event `created` also records `voucherCode` and `discount`.
+- Shared schemas:
+  - `PreorderQuoteRequest` gains `voucherCode`, `email`, `phone` (sharing `QuoteContact` with checkout);
+  - `PreorderQuote` gains `voucher`, `discount`, `depositAmountWithoutVoucher`, `totalWithoutVoucher`;
+  - `PreorderRequest` gains `voucherCode`, `discount`;
+  - `PreorderConflictDetails` becomes the union `{ change } | { voucher }`.
+- Pre-order quotes with a code share the `voucher-check:ip` bucket with checkout.
+- `voucherLines` moved to `orders/format.ts`. The deposit received, goods arrived and remaining balance reminder emails have the voucher line.
+- Web: the pre-order page reuses `VoucherField` and the voucher 409 dialog from the checkout page. The money table has a discount line, with the sentence "Tiền cọc tính trên tiền hàng sau giảm…" (the deposit is computed on the subtotal after discount). `OrderView` already has the discount line from ticket 03; the deposit and remaining balance are computed by the server after discount.
+- Test `api/test/preorder-voucher.test.ts` (6 tests), including the full flow: deposit for the amount after discount, the code expires then is disabled, goods arrive, the remaining balance link is exactly 1,353,000, after paying the order is `paid` and keeps the discount. Whole API suite: 54 files, 580 tests pass.
+- The pre-order page has not been tried in a browser; E2E is in ticket 07.

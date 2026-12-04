@@ -1,29 +1,29 @@
-# 06: Mã giảm giá trong đơn ở trang quản trị
+# 06: Vouchers on orders in the admin
 
 **What to build:**
-- Nhân viên thấy mã và tiền giảm ở chi tiết đơn, lọc được danh sách đơn theo mã, và xem từ trang chi tiết mã những đơn nào đã dùng nó.
+- Staff see the code and discount on order detail, can filter the order list by code, and see from a voucher's detail page which orders used it.
 
 **Blocked by:** 02, 03
 
 **Status:** resolved
 
-- [x] Chi tiết đơn ở API admin trả thêm mã, loại và giá trị lúc đặt, tiền giảm, tiền hàng sau giảm, tiền giảm từng dòng
-- [x] Danh sách đơn ở API admin thêm bộ lọc theo mã giảm giá (theo chuỗi mã, không phân biệt hoa thường)
-- [x] Chi tiết mã ở API admin thêm danh sách đơn đã dùng (mã đơn, khách, trạng thái, tiền giảm, thời điểm), phân trang `PageQuery`, gồm cả đơn đã hủy nhưng đánh dấu là không tính lượt
-- [x] Web admin: khối tiền của chi tiết đơn có dòng mã giảm giá; danh sách đơn có ô lọc theo mã; trang chi tiết mã có bảng đơn đã dùng, mỗi dòng dẫn tới chi tiết đơn. Phiếu soạn hàng không đổi
-- [x] Test qua HTTP: chi tiết đơn có đủ trường; lọc theo mã trả đúng đơn; danh sách đơn của mã đúng và đơn hủy được đánh dấu; quyền theo `order.view` như các API đơn hiện có
+- [x] Admin API order detail also returns the code, its kind and value at order time, the discount, the subtotal after discount and per-line discounts
+- [x] Admin API order list gains a voucher filter (by code string, case-insensitive)
+- [x] Admin API voucher detail gains the list of orders that used it (order number, customer, status, discount, time), paged with `PageQuery`, including cancelled orders marked as not counting as a use
+- [x] Admin web: order detail's money block has a voucher line; the order list has a code filter; voucher detail has a table of orders that used it, each row linking to order detail. The packing slip does not change
+- [x] HTTP tests: order detail has every field; the code filter returns the right orders; a voucher's order list is right and cancelled orders are marked; permissions follow `order.view` like the existing order APIs
 
-Spec: mục "API quản trị", "Web" (admin).
+Spec: "Admin API", "Web" (admin) sections.
 
-**Quyết định khi triển khai (2026-11-16):**
-- `OrderLineView` (dùng cho cả khách lẫn admin) thêm `discount` của dòng; khách thấy được tiền giảm từng dòng qua link tra cứu.
-- `AdminOrder` thêm `voucher` (`{ id, code, kind, amount, percent, maxDiscount }` chụp lúc đặt, hoặc `null`) và `subtotalAfterDiscount`. Mã và tiền giảm của đơn đã có trong `PublicOrder` từ ticket 03. `kind` khai lại bằng enum tại chỗ, vì `orders.ts` không import `vouchers.ts` (`vouchers.ts` import `orders.ts`).
-- `AdminOrderQuery.voucherCode`: lọc theo `order.voucher_code` bằng chuỗi chữ hoa, không dùng join sang bảng `voucher`. Chưa thêm index; số đơn có mã còn nhỏ.
-- `GET /api/admin/vouchers/:id/orders` (`PageQuery`, mới đặt trước): mọi đơn có `voucher_id`, kể cả đơn đã hủy, với `counted = status !== 'cancelled'`. Quyền theo router mã giảm giá (`order.view` hoặc `voucher.manage`). Mã không tồn tại thì 404. Schema `VoucherOrder`, `VoucherOrderPage`.
+**Implementation decisions (2026-11-16):**
+- `OrderLineView` (used by both customers and admin) gains the line's `discount`; customers can see per-line discounts through the lookup link.
+- `AdminOrder` gains `voucher` (`{ id, code, kind, amount, percent, maxDiscount }` captured at order time, or `null`) and `subtotalAfterDiscount`. The order's code and discount are already in `PublicOrder` since ticket 03. `kind` is redeclared as a local enum, because `orders.ts` does not import `vouchers.ts` (`vouchers.ts` imports `orders.ts`).
+- `AdminOrderQuery.voucherCode`: filters on `order.voucher_code` with the uppercased string, without joining the `voucher` table. No index yet; few orders have codes.
+- `GET /api/admin/vouchers/:id/orders` (`PageQuery`, newest first): every order with `voucher_id`, including cancelled ones, with `counted = status !== 'cancelled'`. Permissions follow the voucher router (`order.view` or `voucher.manage`). A nonexistent voucher gives 404. Schemas `VoucherOrder`, `VoucherOrderPage`.
 - Web:
-  - chi tiết đơn admin: dòng "giảm …" dưới thành tiền của từng dòng có giảm, dòng "Mã giảm giá CODE (mức giảm)" (link sang trang mã khi mở được trang đó) và "Tiền hàng sau giảm";
-  - danh sách đơn: ô lọc "Mã giảm giá", nhận cả `?voucherCode=` trên URL (mở với bộ lọc "tất cả");
-  - chi tiết mã: bảng "Đơn đã dùng mã" (20 đơn mỗi trang, đơn hủy ghi "Không tính lượt", link sang chi tiết đơn) và link "Lọc ở danh sách đơn". Link sang trang khác lọc theo quyền lấy từ `ADMIN_MENU_ITEMS`.
-  Phiếu soạn hàng không đổi.
-- Test `api/test/admin-orders-voucher.test.ts` (5 test). Toàn bộ test API: 56 file, 588 test pass.
-- Chưa chạy thử các trang admin trên trình duyệt; E2E ở ticket 07.
+  - admin order detail: a "giảm …" (discount) line under the line total of each discounted line, a "Mã giảm giá CODE (amount)" line (linking to the voucher page when that page is accessible) and "Tiền hàng sau giảm" (subtotal after discount);
+  - order list: a "Mã giảm giá" filter field, also accepting `?voucherCode=` in the URL (opening with the "all" filter);
+  - voucher detail: a "Đơn đã dùng mã" (orders that used the code) table (20 orders per page, cancelled orders marked "Không tính lượt" (not counted), linking to order detail) and a "Lọc ở danh sách đơn" (filter in order list) link. Links to other pages are filtered by permission from `ADMIN_MENU_ITEMS`.
+  The packing slip does not change.
+- Test `api/test/admin-orders-voucher.test.ts` (5 tests). Whole API suite: 56 files, 588 tests pass.
+- The admin pages have not been tried in a browser; E2E is in ticket 07.

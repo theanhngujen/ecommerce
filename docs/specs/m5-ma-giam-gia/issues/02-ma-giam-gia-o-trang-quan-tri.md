@@ -1,42 +1,42 @@
-# 02: Mã giảm giá ở trang quản trị
+# 02: Vouchers in the admin
 
 **What to build:**
-- Nhân viên bán hàng tạo, sửa, tắt mã giảm giá, và xem danh sách mã kèm số lượt đã dùng. Chưa có đơn nào dùng mã (ticket 03), nhưng cột tham chiếu trên đơn và hàm đếm lượt được làm ở đây để áp quy tắc khóa.
+- Sales staff create, edit and disable vouchers, and see the voucher list with redemptions so far. No order uses a voucher yet (ticket 03), but the reference column on orders and the redemption-counting function are built here to apply the locking rules.
 
-**Blocked by:** —
+**Blocked by:** none
 
 **Status:** resolved
 
-- [x] Bảng mã giảm giá như spec mục "Mã giảm giá", kèm hai bảng nối phạm vi (thương hiệu, danh mục). Check: `percent` thì giá trị 1–50 và có mức tối đa; `fixed` thì giá trị ≥ 1.000 và không có mức tối đa; đơn tối thiểu ≥ 0; kết thúc sau bắt đầu; tổng lượt ≥ 1 nếu có; lượt mỗi khách ≥ 1. Mã lưu chữ hoa, chỉ gồm chữ và số, dài 4–20, duy nhất
-- [x] Thêm cột `order.voucher_id` (nullable, FK, index) ngay ở ticket này, để viết được hàm đếm lượt. Các cột chụp mã và tiền giảm thêm ở ticket 03
-- [x] Hàm `usedRedemptions(db, voucherIds)` đếm đơn chưa `cancelled` theo mã, và `customerRedemptions(db, voucherId, email, phone)` đếm theo email (chữ thường) **hoặc** số điện thoại. Test dựng đơn bằng `prisma`
-- [x] Trạng thái tính khi đọc: sắp tới, đang chạy, hết hạn, đã tắt. Tắt ghi `disabled_at` và không bật lại được
-- [x] Sửa: chưa có lượt dùng thì sửa được mọi trường trừ chuỗi mã; đã có lượt thì chỉ sửa được mô tả, thời điểm kết thúc, tổng lượt (không thấp hơn số đã dùng) và tắt. Vi phạm trả 409. Mã trùng (khác hoa thường) trả 409
-- [x] Quyền mới `voucher.manage` (owner, sales) cho thao tác ghi; xem được với `voucher.manage` **hoặc** `order.view`. Mọi thao tác ghi đi qua `audited()`: `voucher.create`, `voucher.update` (trước và sau, chỉ các trường đổi), `voucher.disable`
-- [x] API `/api/admin/vouchers`: danh sách (lọc trạng thái, tìm theo mã, `PageQuery`, kèm số lượt đã dùng), chi tiết (kèm phạm vi), tạo, sửa, tắt. Không có endpoint xóa. Schema trong `@ecommerce/shared`
-- [x] Web admin: mục "Mã giảm giá" trong `ADMIN_MENU_ITEMS`, danh sách, form tạo/sửa (khóa các trường không sửa được khi đã có lượt dùng, dùng lại bộ chọn thương hiệu và danh mục sẵn có), trang chi tiết, nút tắt kèm hỏi xác nhận
-- [x] Test qua HTTP: tạo/sửa/tắt; mã trùng 409; tỷ lệ > 50, thiếu mức tối đa, mã sai định dạng thì 400; sửa trường bị khóa khi đã có lượt 409; giảm tổng lượt dưới số đã dùng 409; thiếu `voucher.manage` 403; `order.view` xem được nhưng không ghi được; audit ghi đủ
+- [x] The voucher table as in the spec's "Vouchers" section, with two scope join tables (brands, categories). Checks: `percent` has a value of 1–50 and a maximum discount; `fixed` has a value ≥ 1,000 and no maximum; minimum order ≥ 0; end after start; total uses ≥ 1 if set; uses per customer ≥ 1. The code is stored uppercase, letters and digits only, 4–20 long, unique
+- [x] Add the column `order.voucher_id` (nullable, FK, index) in this ticket already, so the redemption-counting function can be written. The columns capturing the code and discount come in ticket 03
+- [x] The function `usedRedemptions(db, voucherIds)` counts non-`cancelled` orders per voucher, and `customerRedemptions(db, voucherId, email, phone)` counts by email (lowercase) **or** phone number. Tests build orders with `prisma`
+- [x] Status computed on read: upcoming, running, expired, disabled. Disabling writes `disabled_at` and cannot be undone
+- [x] Editing: with no redemptions, every field except the code string is editable; with redemptions, only the description, end time, total uses (not below the number used) and disabling. Violations return 409. A duplicate code (different case) returns 409
+- [x] A new permission `voucher.manage` (owner, sales) for writes; viewing works with `voucher.manage` **or** `order.view`. Every write goes through `audited()`: `voucher.create`, `voucher.update` (before and after, only changed fields), `voucher.disable`
+- [x] API `/api/admin/vouchers`: list (filter by status, search by code, `PageQuery`, with redemptions so far), detail (with scope), create, edit, disable. No delete endpoint. Schemas in `@ecommerce/shared`
+- [x] Admin web: a "Mã giảm giá" (vouchers) entry in `ADMIN_MENU_ITEMS`, a list, a create/edit form (locking uneditable fields once redeemed, reusing the existing brand and category pickers), a detail page, a disable button with confirmation
+- [x] HTTP tests: create/edit/disable; duplicate code 409; rate > 50, missing maximum, malformed code give 400; editing a locked field after redemptions 409; lowering total uses below the number used 409; missing `voucher.manage` 403; `order.view` can view but not write; full audit
 
-Spec: mục "Mã giảm giá", "Quyền", "API quản trị".
+Spec: "Vouchers", "Permissions", "Admin API" sections.
 
-**Quyết định khi triển khai (2026-11-16):**
+**Implementation decisions (2026-11-16):**
 - Migration `20261117000100_vouchers`:
   - enum `voucher_kind`;
-  - bảng `voucher`: `amount`/`max_discount`/`min_subtotal` là `BIGINT` VND như các cột tiền của đơn; hình thức bán là cột mảng `sale_types order_kind[]` (dùng lại enum loại đơn) thay vì hai cờ;
-  - check: `voucher_code_check` (`^[A-Z0-9]{4,20}$`), `voucher_kind_check` (`fixed` chỉ có `amount >= 1000`; `percent` chỉ có `percent` 1–50 và `max_discount >= 1000`), `voucher_min_subtotal_check`, `voucher_period_check` (`ends_at > starts_at`), `voucher_sale_types_check` (không rỗng), `voucher_limits_check`;
-  - bảng nối `voucher_brand`, `voucher_category` (khóa chính kép);
-  - `order.voucher_id` (nullable, FK, index). Các cột chụp mã và tiền giảm để ticket 03.
-- `api/src/vouchers/vouchers.ts`: `voucherStatus`, `voucherStatusWhere` (cùng một định nghĩa trạng thái), `usedRedemptions(db, ids)` (`groupBy` đơn chưa `cancelled`), `customerRedemptions(db, voucherId, { email, phone })` (email so chữ thường vì đơn lưu email chữ thường; thiếu cả hai thì trả 0), `toVoucher`, `loadVoucher`.
-- Route `/api/admin/vouchers` (`admin-vouchers.ts`). Router cần `order.view` **hoặc** `voucher.manage`; ghi cần `voucher.manage`: `GET /` (`status=all|upcoming|active|expired|disabled`, `q` tìm một phần mã, `PageQuery`, mới tạo trước), `GET /:id`, `POST /` (201), `PATCH /:id`, `POST /:id/disable`. Không có endpoint xóa.
-- Schema shared `shared/src/vouchers.ts`: `VoucherCreate` (mã chuyển chữ hoa), `VoucherUpdate` (partial, không có `code`), `VoucherDraft` (bản đầy đủ để kiểm ràng buộc giữa các trường sau khi ghép), `VOUCHER_FIELDS_EDITABLE_AFTER_USE`, `Voucher`, `VoucherPage`, `VOUCHER_MAX_PERCENT = 50`.
-- Sửa: khóa dòng `voucher` `FOR UPDATE` (ticket 03 khóa cùng dòng khi tạo đơn). So từng trường ở dạng chuẩn (thời điểm ISO, danh sách đã sắp xếp); không đổi gì → 200, không audit. Mã đã tắt → 409. Có lượt dùng mà đổi trường khác mô tả, kết thúc, tổng lượt → 409 kèm `fields` theo từng trường. Tổng lượt < số đã dùng → 409 `totalLimit`. Sau đó ghép vào bản hiện tại và `parse(VoucherDraft)` (ví dụ đổi sang `fixed` mà thiếu `amount` → 400). Phạm vi đổi thì xóa rồi tạo lại dòng nối.
-- Mã lỗi: mã trùng (unique) → 409 `code`; thương hiệu/danh mục không tồn tại → 400 `brandIds.<i>`/`categoryIds.<i>`.
-- Audit: `voucher.create` (`after` là input đã chuẩn hóa), `voucher.update` (`before`/`after` chỉ các trường đổi, phạm vi là `brandIds`/`categoryIds` đã sắp xếp), `voucher.disable` (`after { disabledAt }`). `entityType` `voucher`. Tắt mã đã tắt → 200 không audit.
-- Quyền `voucher.manage` cấp cho sales (owner có mọi quyền). Kho và kế toán xem được nhờ `order.view`.
+  - table `voucher`: `amount`/`max_discount`/`min_subtotal` are `BIGINT` VND like the order money columns; sale types are an array column `sale_types order_kind[]` (reusing the order kind enum) instead of two flags;
+  - checks: `voucher_code_check` (`^[A-Z0-9]{4,20}$`), `voucher_kind_check` (`fixed` has only `amount >= 1000`; `percent` has only `percent` 1–50 and `max_discount >= 1000`), `voucher_min_subtotal_check`, `voucher_period_check` (`ends_at > starts_at`), `voucher_sale_types_check` (not empty), `voucher_limits_check`;
+  - join tables `voucher_brand`, `voucher_category` (composite primary keys);
+  - `order.voucher_id` (nullable, FK, index). The columns capturing the code and discount are left to ticket 03.
+- `api/src/vouchers/vouchers.ts`: `voucherStatus`, `voucherStatusWhere` (one definition of status), `usedRedemptions(db, ids)` (`groupBy` over non-`cancelled` orders), `customerRedemptions(db, voucherId, { email, phone })` (email compared lowercase since orders store email lowercase; with neither given it returns 0), `toVoucher`, `loadVoucher`.
+- Route `/api/admin/vouchers` (`admin-vouchers.ts`). The router needs `order.view` **or** `voucher.manage`; writes need `voucher.manage`: `GET /` (`status=all|upcoming|active|expired|disabled`, `q` partial code search, `PageQuery`, newest first), `GET /:id`, `POST /` (201), `PATCH /:id`, `POST /:id/disable`. No delete endpoint.
+- Shared schemas `shared/src/vouchers.ts`: `VoucherCreate` (code uppercased), `VoucherUpdate` (partial, no `code`), `VoucherDraft` (the full shape, to check cross-field constraints after merging), `VOUCHER_FIELDS_EDITABLE_AFTER_USE`, `Voucher`, `VoucherPage`, `VOUCHER_MAX_PERCENT = 50`.
+- Editing: locks the `voucher` row `FOR UPDATE` (ticket 03 locks the same row when creating orders). Fields are compared in normalised form (ISO timestamps, sorted lists); nothing changed → 200, no audit. A disabled voucher → 409. With redemptions, changing a field other than description, end time, total uses → 409 with per-field `fields`. Total uses < number used → 409 `totalLimit`. Then the edit is merged into the current record and `parse(VoucherDraft)` runs (for example switching to `fixed` without `amount` → 400). A changed scope deletes and recreates the join rows.
+- Error codes: duplicate code (unique) → 409 `code`; nonexistent brand/category → 400 `brandIds.<i>`/`categoryIds.<i>`.
+- Audit: `voucher.create` (`after` is the normalised input), `voucher.update` (`before`/`after` with only the changed fields, scope as sorted `brandIds`/`categoryIds`), `voucher.disable` (`after { disabledAt }`). `entityType` `voucher`. Disabling an already disabled voucher → 200, no audit.
+- The `voucher.manage` permission is granted to sales (owner has every permission). Warehouse and accountant can view through `order.view`.
 - Web:
-  - `/admin/vouchers` (lọc trạng thái, tìm theo mã, cột đã dùng / tổng lượt);
+  - `/admin/vouchers` (status filter, code search, used / total uses column);
   - `/admin/vouchers/new`;
-  - `/admin/vouchers/[id]` (chi tiết, "Sửa mã", "Tắt mã" kèm hỏi xác nhận).
-  Form dùng chung `AdminVoucherForm`: phạm vi chọn bằng danh sách checkbox thương hiệu và danh mục (đọc `/api/admin/brands`, `/api/admin/categories`, tải trong `onMounted` vì form nằm trong `v-if`). Khi mã có lượt dùng thì khóa mọi ô trừ mô tả, kết thúc, tổng lượt và chỉ gửi ba trường đó. Ô giờ chỉ tới phút nên chỉ gửi `startsAt`/`endsAt` khi người dùng đổi. Menu "Mã giảm giá" trong nhóm Bán hàng.
-- Danh sách đơn đã dùng mã ở trang chi tiết mã để ticket 06.
-- Test `api/test/vouchers-admin.test.ts` (14 test). Gắn mã vào đơn bằng `prisma` vì chưa có đường đặt mua kèm mã; `customerRedemptions` gọi thẳng hàm vì chưa có đường HTTP. Giao diện admin chưa chạy thử trên trình duyệt; E2E ở ticket 07.
+  - `/admin/vouchers/[id]` (detail, "Sửa mã" (edit), "Tắt mã" (disable) with confirmation).
+  The shared form `AdminVoucherForm`: scope is picked from checkbox lists of brands and categories (reading `/api/admin/brands`, `/api/admin/categories`, loaded in `onMounted` because the form sits inside a `v-if`). Once a voucher has redemptions, every input except description, end time and total uses is locked, and only those three fields are sent. Time inputs only go to the minute, so `startsAt`/`endsAt` are sent only when the user changes them. The "Mã giảm giá" menu entry sits in the Sales group.
+- The list of orders that used a voucher on its detail page is left to ticket 06.
+- Test `api/test/vouchers-admin.test.ts` (14 tests). Vouchers are attached to orders with `prisma` since there is no checkout-with-voucher path yet; `customerRedemptions` is called directly since there is no HTTP path yet. The admin UI has not been tried in a browser; E2E is in ticket 07.
