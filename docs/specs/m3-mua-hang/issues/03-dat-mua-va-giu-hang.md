@@ -19,7 +19,7 @@ Stock:
 - [x] The stock module has reserve and release functions. Both share the locking path with `changeStock`: `FOR UPDATE` locks in id order.
   - Reserve: checks `on_hand - reserved >= quantity` for each line. A shortage on any line reserves nothing and returns per-line errors.
   - Release: decreases `reserved`, writes nothing to the stock ledger.
-- [x] "In stock" computed as `on_hand - reserved > 0` everywhere: `inStockIds`, search, in-stock-first sorting, JSON-LD `availability`. Update the "Published snapshot" section in `CODING_STANDARDS.md` to match ADR 0007
+- [x] "In stock" computed as `on_hand - reserved > 0` everywhere: `inStockIds`, search, in-stock-first sorting, JSON-LD `availability`. Update the published snapshot section ("Public data") in `CODING_STANDARDS.md` to match ADR 0007
 - [x] The Stock page and its API have a "Đang giữ" column
 - [x] A stock adjustment making the new `on_hand` smaller than `reserved` returns 409, with the list of order codes reserving that variant. Stock receipts are not affected
 

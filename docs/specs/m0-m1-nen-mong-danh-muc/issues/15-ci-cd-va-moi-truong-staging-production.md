@@ -1,36 +1,36 @@
-# 15: CI/CD và môi trường staging/production
+# 15: CI/CD and staging/production environments
 
 **What to build:**
-- Mỗi lần đẩy code lên GitHub, CI tự chạy lint, typecheck và test.
-- Nhánh chính được build thành image, đẩy lên GHCR và tự deploy lên staging. Production được deploy khi người vận hành chủ động kích hoạt.
-- Staging và production chạy chung một VPS nhưng tách DB, tách bucket và tách secret. Migration Prisma chạy thành một bước riêng trước khi app khởi động.
+- Every push to GitHub runs lint, typecheck and tests in CI automatically.
+- The main branch is built into images, pushed to GHCR and deployed to staging automatically. Production is deployed when the operator triggers it deliberately.
+- Staging and production share one VPS but have separate DBs, buckets and secrets. Prisma migrations run as a separate step before the app starts.
 
-Ticket này cần người làm: tạo repo GitHub, có VPS, có tài khoản Cloudflare và Sentry. Người vận hành chạy wizard `bash scripts/setup-infra.sh` trước để tạo đủ repo, environment, secret và biến. Agent viết workflow và cấu hình server **dùng đúng các tên đã ghi ở đầu script đó**.
+This ticket needs a human: create the GitHub repo, have a VPS, have Cloudflare and Sentry accounts. The operator first runs the wizard `bash scripts/setup-infra.sh` to create the repo, environments, secrets and variables. The agent writes the workflow and server configuration **using exactly the names listed at the top of that script**.
 
-**Blocked by:** 01 (Khung chạy được end-to-end)
+**Blocked by:** 01 (End-to-end walking skeleton)
 
 **Status:** wontfix
 
-**Đóng (2026-11-23):** người dùng chốt phạm vi: không cần VPS, staging hay production riêng; CI đã có ở ticket 13 của M3. Sản phẩm chạy trên bản demo Netlify + Render + Neon (ADR 0011, `docs/deploy.md`).
+**Closed (2026-11-23):** the user settled the scope: no VPS, staging or separate production needed; CI already exists in M3 ticket 13. The product runs on the Netlify + Render + Neon demo (ADR 0011, `docs/deploy.md`).
 
-- [ ] Người vận hành đã chạy xong wizard: có repo GitHub, có 2 environment `staging` và `production`, phần tổng kết của wizard không còn mục nào phải làm tay
-- [ ] Workflow CI chạy lint, typecheck và test (Testcontainers) cho mọi push và PR. Runner Linux; CI là cửa kiểm tra test, không bật retry để che lỗi (xem ghi chú dưới)
-- [ ] Nhánh chính được build image cho api và web, đẩy lên GHCR, rồi deploy staging qua SSH + `docker compose pull`. Deploy production kích hoạt bằng tay và dùng environment `production`
-- [ ] Khi deploy, file `.env` trên VPS được dựng từ secret và biến của environment tương ứng; không lưu secret trong repo
-- [ ] Migration Prisma chạy thành một bước riêng trước khi khởi động app; migration lỗi thì dừng deploy
-- [ ] Caddy phục vụ cả 2 tên miền có HTTPS. Staging và production dùng DB riêng và bucket riêng
-- [ ] Sau khi deploy, `/healthz` của cả hai môi trường trả 200
-- [ ] Có tài liệu ngắn về cách deploy và cách rollback (chạy lại với tag image trước)
+- [ ] The operator has finished the wizard: a GitHub repo exists, with 2 environments `staging` and `production`, and the wizard's summary has no manual items left
+- [ ] A CI workflow runs lint, typecheck and tests (Testcontainers) on every push and PR. Linux runner; CI is the test gate, no retries enabled to hide failures (see the note below)
+- [ ] The main branch builds images for api and web, pushes them to GHCR, then deploys staging over SSH + `docker compose pull`. Production deploys are triggered by hand and use the `production` environment
+- [ ] On deploy, the `.env` file on the VPS is built from the matching environment's secrets and variables; no secrets stored in the repo
+- [ ] Prisma migrations run as a separate step before the app starts; a failed migration stops the deploy
+- [ ] Caddy serves both domains over HTTPS. Staging and production use separate DBs and buckets
+- [ ] After deploy, `/healthz` of both environments returns 200
+- [ ] A short document on how to deploy and how to roll back (rerun with the previous image tag)
 
-**Ghi chú (2026-10-28):** Trên Windows + Docker Desktop, test API thỉnh thoảng đỏ với `Connection terminated due to connection timeout` (khoảng 1/14 lượt chạy toàn bộ; chạy lại là qua). Đã chẩn đoán: lớp chuyển cổng của Docker Desktop có lúc đứng 10–40 giây, kết nối mới từ host không tới được container Postgres, trong khi Postgres và worker Node vẫn khỏe. Code app không có lỗi. Quyết định: không sửa trên máy local, dựa vào CI Linux (không có lớp chuyển cổng này). Nếu CI Linux cũng đỏ kiểu này thì đó là lỗi khác, cần chẩn đoán lại. Chi tiết: `docs/specs/m0-m1-nen-mong-danh-muc/implement-spec/progress.md`, mục "Chẩn đoán test chập chờn".
+**Note (2026-10-28):** On Windows + Docker Desktop, API tests occasionally fail with `Connection terminated due to connection timeout` (about 1 in 14 full runs; a rerun passes). Diagnosed: Docker Desktop's port forwarding layer sometimes freezes for 10–40 seconds, and new connections from the host cannot reach the Postgres container, while Postgres and the Node workers stay healthy. The app code has no bug. Decision: no fix on the local machine, rely on Linux CI (which lacks this port forwarding layer). If Linux CI fails the same way, it is a different bug that needs diagnosing again. Details: `docs/specs/m0-m1-nen-mong-danh-muc/implement-spec/progress.md`, section "Diagnosing flaky tests".
 
-**Ghi chú từ retro sau review toàn nhánh (2026-10-30):** CI của ticket này nên chạy thêm:
-- `pnpm smoke`: đã có kiểm tra lời khẳng định nguồn gốc không có căn cứ trên trang khách (ADR 0005), chỉ có tác dụng khi CI chạy nó.
-- Smoke admin bằng trình duyệt (Playwright) trên stack của `pnpm smoke --keep`: đăng nhập owner, sửa và lưu biến thể, xuất bản; đăng nhập `warehouse` và kiểm dashboard không hiện lối tắt danh mục. Hiện smoke chỉ đọc được phần khung của SPA admin.
-- `knip` để báo file và thư viện không dùng (cần cấu hình cho auto-import của Nuxt).
+**Note from the retro after the whole-branch review (2026-10-30):** this ticket's CI should also run:
+- `pnpm smoke`: it already checks for unfounded origin claims on customer pages (ADR 0005), which only helps when CI runs it.
+- A browser admin smoke (Playwright) on the `pnpm smoke --keep` stack: sign in as owner, edit and save a variant, publish; sign in as `warehouse` and check the dashboard shows no catalogue shortcut. Smoke currently only reads the admin SPA's frame.
+- `knip` to report unused files and libraries (needs configuring for Nuxt's auto-imports).
 
-**Ghi chú (2026-11-02):** Phần CI (lint, typecheck, test API bằng Testcontainers và `pnpm smoke` cho mọi push và PR, không retry) đã chuyển sang ticket 13 của M3 (`docs/specs/m3-mua-hang/issues/13-ci-github-actions.md`), workflow ở `.github/workflows/ci.yml`. Mục checkbox CI ở trên do ticket đó đảm nhận. Ticket này còn lại: build image, đẩy GHCR, deploy staging/production lên VPS, Caddy hai tên miền, tài liệu deploy và rollback. Smoke admin bằng Playwright thuộc ticket 14 của M3; `knip` vẫn để sau.
+**Note (2026-11-02):** The CI part (lint, typecheck, API tests with Testcontainers and `pnpm smoke` on every push and PR, no retries) moved to M3 ticket 13 (`docs/specs/m3-mua-hang/issues/13-ci-github-actions.md`), workflow at `.github/workflows/ci.yml`. The CI checkbox above is handled by that ticket. What remains here: building images, pushing to GHCR, deploying staging/production to the VPS, Caddy with two domains, deploy and rollback documents. The Playwright admin smoke belongs to M3 ticket 14; `knip` is still for later.
 
 ## Comments
 
-- 2026-11-25: đã xóa `scripts/setup-infra.sh` (wizard hạ tầng VPS) vì ticket này wontfix. Lấy lại từ lịch sử git nếu sau này lên VPS.
+- 2026-11-25: deleted `scripts/setup-infra.sh` (the VPS infrastructure wizard) since this ticket is wontfix. Recover it from git history if moving to a VPS later.

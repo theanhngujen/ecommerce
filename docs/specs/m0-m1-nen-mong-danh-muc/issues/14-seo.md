@@ -1,31 +1,31 @@
 # 14: SEO
 
-**What to build:** Trang sản phẩm, trang danh mục, trang thương hiệu và trang nội dung được máy tìm kiếm đọc tốt:
-- render SSR, có thẻ meta và canonical đúng;
-- cache ngắn bằng `routeRules` cho trang danh mục và trang sản phẩm;
-- sitemap sinh từ sản phẩm, danh mục, thương hiệu và trang nội dung đã xuất bản;
-- dữ liệu cấu trúc schema.org Product/Offer trên trang sản phẩm.
+**What to build:** Product pages, category pages, brand pages and content pages are read well by search engines:
+- SSR rendering, with correct meta tags and canonical;
+- short caching with `routeRules` for category and product pages;
+- a sitemap generated from published products, categories, brands and content pages;
+- schema.org Product/Offer structured data on product pages.
 
-**Blocked by:** 11 (Xuất bản, lưu trữ và trang chi tiết sản phẩm), 12 (Tìm kiếm, bộ lọc, facets, sắp xếp)
+**Blocked by:** 11 (Publishing, archiving and the product detail page), 12 (Search, filters, facets, sorting)
 
 **Status:** resolved
 
-- [x] Mỗi trang công khai có title, description, canonical và Open Graph. Trang biến thể (URL có SKU) có canonical trỏ về trang sản phẩm
-- [x] Trang kết quả tìm kiếm và các URL có bộ lọc được đánh `noindex`, để tránh nội dung trùng lặp
-- [x] `routeRules` cache ngắn cho trang danh mục và trang sản phẩm. `/admin/**` không bị cache và không được index
-- [x] Sitemap chỉ chứa nội dung đã xuất bản và cập nhật khi xuất bản hoặc lưu trữ. Có robots.txt chặn `/admin` và `/api`
-- [x] Trang sản phẩm có dữ liệu cấu trúc Product/Offer với giá VND (khoảng giá nếu có nhiều biến thể), thương hiệu và ảnh. Chưa khai báo `availability` (sẽ thêm ở M2)
-- [x] Có test qua HTTP cho các trường hợp:
-  - sitemap chỉ chứa nội dung đã xuất bản;
-  - dữ liệu cấu trúc lấy đúng giá của biến thể đang bán, nếu dữ liệu này được dựng phía API
+- [x] Every public page has a title, description, canonical and Open Graph. Variant pages (URLs with an SKU) have a canonical pointing to the product page
+- [x] Search result pages and URLs with filters are marked `noindex`, to avoid duplicate content
+- [x] `routeRules` short-cache category and product pages. `/admin/**` is not cached and not indexed
+- [x] The sitemap contains only published content and updates on publish or archive. A robots.txt blocks `/admin` and `/api`
+- [x] Product pages have Product/Offer structured data with VND prices (a price range when there are several variants), brand and images. `availability` is not declared yet (added in M2)
+- [x] HTTP tests for:
+  - the sitemap contains only published content;
+  - the structured data takes the right on-sale variant prices, if this data is built on the API side
 
-**Quyết định khi triển khai (2026-10-23):**
-- URL tuyệt đối dựng từ `runtimeConfig.public.siteUrl` (`NUXT_PUBLIC_SITE_URL`; docker compose lấy theo `SITE_URL` như API). Composable `useSeo({ title, description, canonicalPath?, image?, noindex? })` (`web/app/composables/useSeo.ts`) đặt title, description, canonical, `og:title|description|url|type|image` và `robots`; mọi trang khách dùng nó. Canonical mặc định là đường dẫn bỏ query.
-- Canonical/noindex: trang sản phẩm và mọi biến thể `?sku=` canonical về `/san-pham/<slug>`. `/tim-kiem` luôn `noindex, follow`. Trang danh mục, thương hiệu có tìm kiếm, bộ lọc hoặc sắp xếp (`q, type, minPrice, maxPrice, sort, attr.*`; `isFilteredListing` trong `web/app/utils/seo.ts`, dùng chung danh sách tham số với `ProductSearch`) thì `noindex, follow` và canonical về trang gốc; chỉ phân trang `?trang=N` thì vẫn index, canonical giữ `?trang=N`. Các trang tài khoản khách (đăng nhập, đăng ký, …) `noindex`.
-- Mô tả: sản phẩm lấy mô tả trong snapshot (cắt 160 ký tự), không có thì "<tên> của <thương hiệu>, giá từ <giá>"; trang nội dung lấy chữ thuần của markdown (`markdownText`); thương hiệu lấy mô tả; danh mục dựng từ tên và nhóm hàng.
-- `routeRules`: `/san-pham/**`, `/danh-muc/**` là `swr: 60` (cache ở server Nuxt, khóa gồm cả query, không cache trang lỗi), nên xuất bản/lưu trữ hiện ra trên các trang này chậm nhất khoảng 60 giây. `/admin/**`: `cache-control: no-store`, `x-robots-tag: noindex, nofollow`.
-- Sitemap: API công khai `GET /api/sitemap` (`Sitemap { entries: { path, lastModified }[] }` trong shared; route `api/src/routes/public-sitemap.ts`): sản phẩm theo slug của phiên bản đang xuất bản (`lastModified` = lúc xuất bản), danh mục khách thấy (cùng quy tắc ẩn cả nhánh như trang danh mục), thương hiệu đang hiển thị, trang nội dung đã xuất bản. Đọc mỗi lần gọi nên đổi ngay khi xuất bản hoặc lưu trữ. Website: server route `/sitemap.xml` (thêm `/`, `/thuong-hieu`) và `/robots.txt` (chặn `/admin`, `/api`, trỏ tới sitemap) trong `web/server/routes/`. Không thêm quyền.
-- Dữ liệu cấu trúc dựng ở web (`productJsonLd`) từ `PublicProduct`, vốn đã lấy từ snapshot: `Product` với `brand`, `image` (ảnh gốc), `mpn` (mã mẫu), `offers` là `Offer` khi một biến thể, `AggregateOffer` (`lowPrice`, `highPrice`, `offerCount`, VND) khi nhiều biến thể. Không có `availability`. Vì không dựng phía API nên kiểm bằng smoke thay cho test HTTP.
-- Mục mở từ ticket 11 (chuyển hướng slug cũ): `GET /api/products/:slug` với slug mà một sản phẩm đang xuất bản từng dùng thì trả sản phẩm đó kèm slug hiện tại; slug đang có sản phẩm dùng thì ưu tiên sản phẩm đó; sản phẩm đã lưu trữ thì 404. Trang `/san-pham/[slug]` chuyển hướng 301 sang slug hiện tại (giữ query). Đổi slug danh mục, thương hiệu chưa có chuyển hướng (không lưu lịch sử slug).
-- `scripts/smoke.ts`: thêm kiểm canonical, Open Graph, description, `noindex`, JSON-LD, header cache, `/sitemap.xml`, `/robots.txt`, header của `/admin`. Chưa có kiểm smoke cho chuyển hướng 301 slug cũ (phía API có test HTTP).
-- Còn mở: chưa có tên website (`og:site_name`) và ảnh Open Graph mặc định cho trang không có ảnh; trang chủ vẫn là trang trạng thái hệ thống.
+**Implementation decisions (2026-10-23):**
+- Absolute URLs are built from `runtimeConfig.public.siteUrl` (`NUXT_PUBLIC_SITE_URL`; docker compose takes it from `SITE_URL` like the API). The composable `useSeo({ title, description, canonicalPath?, image?, noindex? })` (`web/app/composables/useSeo.ts`) sets title, description, canonical, `og:title|description|url|type|image` and `robots`; every customer page uses it. The canonical defaults to the path without its query.
+- Canonical/noindex: product pages and every `?sku=` variant canonicalise to `/san-pham/<slug>`. `/tim-kiem` is always `noindex, follow`. Category and brand pages with search, filters or sorting (`q, type, minPrice, maxPrice, sort, attr.*`; `isFilteredListing` in `web/app/utils/seo.ts`, sharing the parameter list with `ProductSearch`) are `noindex, follow` and canonicalise to the base page; paging alone `?trang=N` stays indexable, the canonical keeping `?trang=N`. Customer account pages (sign-in, sign-up, …) are `noindex`.
+- Descriptions: products take the description from the snapshot (cut to 160 characters), otherwise "<name> của <brand>, giá từ <price>" (<name> by <brand>, from <price>); content pages take the plain text of the markdown (`markdownText`); brands take their description; categories are built from the name and product group.
+- `routeRules`: `/san-pham/**`, `/danh-muc/**` are `swr: 60` (cached on the Nuxt server, the key including the query, error pages not cached), so publishing/archiving shows on these pages within about 60 seconds at most. `/admin/**`: `cache-control: no-store`, `x-robots-tag: noindex, nofollow`.
+- Sitemap: public API `GET /api/sitemap` (`Sitemap { entries: { path, lastModified }[] }` in shared; route `api/src/routes/public-sitemap.ts`): products by the published version's slug (`lastModified` = publish time), categories visible to customers (the same hide-the-whole-subtree rule as category pages), visible brands, published content pages. Read on every call so it changes as soon as something is published or archived. Website: server routes `/sitemap.xml` (adding `/`, `/thuong-hieu`) and `/robots.txt` (blocking `/admin`, `/api`, pointing to the sitemap) in `web/server/routes/`. No permissions added.
+- Structured data is built in the web (`productJsonLd`) from `PublicProduct`, which already comes from the snapshot: `Product` with `brand`, `image` (original images), `mpn` (model code), `offers` being an `Offer` for one variant, an `AggregateOffer` (`lowPrice`, `highPrice`, `offerCount`, VND) for several. No `availability`. Since it is not built on the API side it is checked by smoke instead of an HTTP test.
+- Open item from ticket 11 (redirecting old slugs): `GET /api/products/:slug` with a slug that a published product used to have returns that product with its current slug; a slug in use by a product prefers that product; archived products are 404. The `/san-pham/[slug]` page redirects 301 to the current slug (keeping the query). Changing category or brand slugs has no redirect yet (slug history is not stored).
+- `scripts/smoke.ts`: adds checks for canonical, Open Graph, description, `noindex`, JSON-LD, cache headers, `/sitemap.xml`, `/robots.txt`, `/admin` headers. No smoke check for the old-slug 301 redirect yet (the API side has an HTTP test).
+- Still open: no website name (`og:site_name`) and no default Open Graph image for pages without images; the home page is still the system status page.

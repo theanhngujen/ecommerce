@@ -1,281 +1,281 @@
-# Spec: M0 + M1 — Nền móng hệ thống và danh mục sản phẩm
+# Spec: M0 + M1 — System foundation and product catalogue
 
 **Status:** resolved
 
-Nguồn: `docs/project-overview.md` và phiên làm rõ requirement ngày 2026-10-21. Đây là spec đầu tiên trong lộ trình M0 → M9 của giai đoạn 1 (mở bán).
+Sources: `docs/project-overview.md` and the requirements clarification session of 2026-10-21. This is the first spec in the M0 → M9 roadmap of phase 1 (opening for sale).
 
 ## Problem Statement
 
-Doanh nghiệp nhập khẩu và bán lẻ hàng hiệu (giày dép, quần áo, đồng hồ, túi xách, nước hoa) chưa có website. Trước khi bán được bất cứ thứ gì, họ cần hai thứ:
+A business importing and retailing branded goods (footwear, clothing, watches, bags, fragrance) has no website. Before it can sell anything, it needs two things:
 
-- **Nhân viên** phải có một nơi tập trung để quản lý thương hiệu, danh mục, sản phẩm, biến thể, giá và hình ảnh. Mỗi nhóm hàng có bộ thuộc tính khác nhau: giày có hệ size, nước hoa có dung tích và nồng độ, đồng hồ có bộ máy. Hệ thống không được ép mọi sản phẩm dùng chung một bộ trường. Việc sửa giá phải giới hạn cho đúng người và luôn tra lại được ai đã sửa gì.
-- **Khách** phải xem, tìm và lọc được sản phẩm trên điện thoại mà không cần đăng nhập. Tìm được bằng tiếng Việt không dấu, theo tên, theo mã, theo thương hiệu. Khách thấy rõ từng biến thể (màu, size, dung tích) và giá của nó, cùng các thông tin nguồn gốc và chính sách do doanh nghiệp công bố.
+- **Staff** need one central place to manage brands, categories, products, variants, prices and images. Each product group has different attributes: shoes have size systems, fragrances have volume and concentration, watches have movements. The system must not force every product into one shared set of fields. Price editing must be limited to the right people, and it must always be possible to trace who changed what.
+- **Customers** must be able to browse, search and filter products on their phones without signing in. Search must work in Vietnamese without diacritics, by name, by code, by brand. Customers see each variant clearly (colour, size, volume) and its price, along with the origin information and policies the business publishes.
 
-Ngoài ra, chưa có nền tảng kỹ thuật: tài khoản, phân quyền, lịch sử thao tác, lưu trữ file, sao lưu, giám sát. Mọi mốc sau (kho, mua hàng, đặt cọc, thanh toán) đều dựa trên nền này. Chỉ một người phát triển và vận hành, nên nền móng phải ít thành phần và dễ vận hành.
+There is also no technical foundation yet: accounts, permissions, action history, file storage, backups, monitoring. Every later milestone (stock, purchasing, deposits, payments) builds on this foundation. One person develops and operates it, so the foundation must have few parts and be easy to run.
 
 ## Solution
 
-Sau mốc này, sản phẩm có:
+After this milestone, the product has:
 
-- **Website khách hàng** (Nuxt, chạy SSR, ưu tiên điện thoại): trang chủ tối giản, trang danh mục, trang thương hiệu, tìm kiếm, trang chi tiết sản phẩm, các trang nội dung (giới thiệu, quy trình nhập/kiểm tra hàng, chính sách), và đăng ký / đăng nhập / quên mật khẩu.
-- **Trang quản trị** tại `/admin` (Nuxt SPA): đăng nhập nhân viên, quản lý nhân viên và role, quản lý thương hiệu, danh mục và schema thuộc tính của từng nhóm hàng, soạn sản phẩm và biến thể, tải ảnh và chứng từ, soạn trang nội dung, xem audit log.
-- **API** (Express) là nguồn dữ liệu chính thức duy nhất.
-  - Xác thực bằng JWT: access token sống ngắn, refresh token có rotation và thu hồi được.
-  - Khách và nhân viên dùng hai miền xác thực tách biệt.
-  - Phân quyền theo permission.
-  - Mọi thao tác nhạy cảm đều ghi audit log.
-- **Hạ tầng**:
-  - Ba môi trường local, staging, production chạy Docker Compose trên VPS, phía sau Caddy. (2026-11-12: bản demo tạm chạy trên Netlify + Render + Neon + R2, xem `docs/adr/0011-trien-khai-demo-netlify-render-neon.md`; VPS vẫn là đích khi bán thật.)
-  - Ảnh và chứng từ lưu trên object storage tương thích S3 (R2).
-  - Mỗi đêm sao lưu Postgres, mã hóa và đẩy lên R2.
-  - Giám sát lỗi bằng Sentry, kiểm tra sức khỏe hệ thống qua `/healthz`.
+- **A customer website** (Nuxt, SSR, mobile first): a minimal home page, category pages, brand pages, search, product detail pages, content pages (about, import/inspection process, policies), and sign-up / sign-in / forgotten password.
+- **An admin** at `/admin` (Nuxt SPA): staff sign-in, managing staff and roles, managing brands, categories and each product group's attribute schema, editing products and variants, uploading images and documents, editing content pages, viewing the audit log.
+- **The API** (Express) is the single source of truth.
+  - JWT authentication: short-lived access tokens, refresh tokens with rotation that can be revoked.
+  - Customers and staff use two separate authentication domains.
+  - Permission-based authorisation.
+  - Every sensitive action writes the audit log.
+- **Infrastructure**:
+  - Three environments, local, staging, production, running Docker Compose on a VPS behind Caddy. (2026-11-12: the temporary demo runs on Netlify + Render + Neon + R2, see `docs/adr/0011-trien-khai-demo-netlify-render-neon.md`; the VPS remains the target for real sales.)
+  - Images and documents stored on S3-compatible object storage (R2).
+  - A nightly Postgres backup, encrypted and pushed to R2.
+  - Error monitoring with Sentry, health checks through `/healthz`.
 
-Mốc này **chưa có tồn kho, chưa có mua hàng**. Trang sản phẩm hiển thị giá và biến thể, nhưng chưa hiển thị tình trạng còn hàng hay đặt trước; phần đó thuộc M2 và M4.
+This milestone has **no stock and no purchasing yet**. Product pages show prices and variants, but not availability or pre-order status; that belongs to M2 and M4.
 
 ## User Stories
 
-### Khách hàng: xem và tìm sản phẩm
+### Customers: browsing and searching products
 
-1. Là khách, tôi muốn xem danh mục sản phẩm mà không cần đăng nhập, để tìm hiểu trước khi quyết định mua.
-2. Là khách, tôi muốn duyệt sản phẩm theo nhóm hàng (giày dép, quần áo, đồng hồ, túi xách, nước hoa), để chỉ thấy đúng loại hàng mình quan tâm.
-3. Là khách, tôi muốn duyệt sản phẩm theo thương hiệu, để xem toàn bộ hàng của một hãng tôi tin dùng.
-4. Là khách, tôi muốn tìm theo tên sản phẩm bằng tiếng Việt không dấu (gõ "giay da" vẫn ra "giày da"), để không phải gõ dấu trên điện thoại.
-5. Là khách, tôi muốn tìm theo mã mẫu hoặc SKU, để tra đúng mẫu tôi đã thấy ở nơi khác.
-6. Là khách, tôi muốn kết quả vẫn ra khi tôi gõ sai chính tả nhẹ hoặc chỉ gõ một phần tên, để không bị trang "không tìm thấy".
-7. Là khách, tôi muốn lọc theo khoảng giá, để chỉ xem hàng trong ngân sách.
-8. Là khách, tôi muốn lọc theo thuộc tính riêng của nhóm hàng (size giày, màu, dung tích nước hoa, chất liệu túi, loại bộ máy đồng hồ), để thu hẹp đúng nhu cầu.
-9. Là khách, tôi muốn bộ lọc chỉ hiển thị những thuộc tính áp dụng cho nhóm hàng đang xem, để không bị rối bởi các lựa chọn vô nghĩa.
-10. Là khách, tôi muốn sắp xếp kết quả theo mới nhất hoặc theo giá tăng/giảm, để dễ so sánh.
-11. Là khách, tôi muốn danh sách được phân trang và tải nhanh trên điện thoại, để duyệt thoải mái bằng 4G.
-12. Là khách, tôi muốn thấy trên thẻ sản phẩm giá thấp nhất trong các biến thể ("từ 2.500.000 ₫") và giá hãng gạch ngang nếu có, để đánh giá nhanh.
+1. As a customer, I want to view the product catalogue without signing in, to learn about products before deciding to buy.
+2. As a customer, I want to browse products by product group (footwear, clothing, watches, bags, fragrance), to see only the kind of goods I care about.
+3. As a customer, I want to browse products by brand, to see all of a brand I trust.
+4. As a customer, I want to search product names in Vietnamese without diacritics (typing "giay da" still finds "giày da"), so I don't have to type diacritics on my phone.
+5. As a customer, I want to search by model code or SKU, to find exactly the model I saw elsewhere.
+6. As a customer, I want results even when I make small typos or type only part of a name, so I don't hit a "not found" page.
+7. As a customer, I want to filter by price range, to see only goods within my budget.
+8. As a customer, I want to filter by product-group-specific attributes (shoe size, colour, fragrance volume, bag material, watch movement type), to narrow down to exactly what I need.
+9. As a customer, I want filters to show only the attributes that apply to the product group I'm viewing, so I'm not confused by meaningless options.
+10. As a customer, I want to sort results by newest or by price ascending/descending, to compare easily.
+11. As a customer, I want lists paged and fast to load on my phone, to browse comfortably over 4G.
+12. As a customer, I want the product card to show the lowest price among the variants ("từ 2.500.000 ₫", from 2,500,000 ₫) and the struck-through brand price if any, to judge quickly.
 
-### Khách hàng: chi tiết sản phẩm
+### Customers: product detail
 
-13. Là khách, tôi muốn xem nhiều ảnh lớn của sản phẩm, để quan sát kỹ trước khi mua.
-14. Là khách, tôi muốn chọn biến thể (màu, size, dung tích) và thấy giá, SKU, ảnh của đúng biến thể đó, để biết chính xác mình đang xem gì.
-15. Là khách, tôi muốn biến thể chỉ cho chọn những tổ hợp có thật (ví dụ size 40 chỉ có màu đen), để không chọn phải tổ hợp không tồn tại.
-16. Là khách, tôi muốn thấy giá hãng và giá bán của từng biến thể, để biết mình mua rẻ hơn giá hãng bao nhiêu.
-17. Là khách, tôi muốn xem các thông số đặc trưng của nhóm hàng (mặt đồng hồ, bộ máy, nồng độ nước hoa, nhóm hương, kích thước túi, phụ kiện đi kèm), để so sánh.
-18. Là khách, tôi muốn xem bảng size và hướng dẫn chọn size của sản phẩm giày và quần áo, để chọn vừa.
-19. Là khách, tôi muốn xem hướng dẫn sử dụng và bảo quản, để dùng sản phẩm đúng cách.
-20. Là khách, tôi muốn xem thông tin nguồn gốc do doanh nghiệp công bố, có phân biệt rõ với những cam kết đã có bằng chứng xác nhận, để biết mức độ tin cậy.
-21. Là khách, tôi muốn thấy bảo hành chỉ khi sản phẩm đó có cam kết bảo hành dựa trên chứng từ, để không bị hiểu nhầm là mọi sản phẩm đều có bảo hành chính hãng.
-22. Là khách, tôi muốn có liên kết tới chính sách đổi trả và bảo hành áp dụng cho sản phẩm, để hiểu điều kiện trước khi mua.
-23. Là khách, tôi muốn mỗi biến thể có đường dẫn riêng chia sẻ được, để gửi đúng mẫu cho bạn bè.
+13. As a customer, I want to see several large product images, to look closely before buying.
+14. As a customer, I want to choose a variant (colour, size, volume) and see that variant's price, SKU and image, to know exactly what I'm looking at.
+15. As a customer, I want variant selection to allow only combinations that exist (e.g. size 40 only in black), so I don't pick a combination that doesn't exist.
+16. As a customer, I want to see the brand price and sale price of each variant, to know how much cheaper than the brand price I'm buying.
+17. As a customer, I want to see the product group's characteristic specs (watch dial, movement, fragrance concentration, scent family, bag dimensions, included accessories), to compare.
+18. As a customer, I want to see the size chart and size guide for shoes and clothing, to choose a good fit.
+19. As a customer, I want to see usage and care instructions, to use the product properly.
+20. As a customer, I want to see the origin information published by the business, clearly distinguished from commitments backed by evidence, to know how much to trust it.
+21. As a customer, I want to see a warranty only when that product has a warranty commitment backed by documents, so I'm not misled into thinking every product has an official warranty.
+22. As a customer, I want links to the return and warranty policies that apply to the product, to understand the conditions before buying.
+23. As a customer, I want each variant to have its own shareable link, to send the exact model to friends.
 
-### Khách hàng: nội dung và tài khoản
+### Customers: content and account
 
-24. Là khách, tôi muốn đọc trang giới thiệu doanh nghiệp và quy trình nhập/kiểm tra hàng, để tin vào nguồn hàng.
-25. Là khách, tôi muốn đọc chính sách bảo mật, đổi trả, bảo hành, giao hàng và đặt cọc, để biết quyền lợi của mình.
-26. Là khách, tôi muốn thấy thông tin pháp lý của doanh nghiệp và logo đã thông báo Bộ Công Thương ở chân trang, để yên tâm đây là website hợp pháp.
-27. Là khách, tôi muốn đăng ký tài khoản bằng email và mật khẩu, kèm ô đồng ý chính sách xử lý dữ liệu cá nhân, để quản lý thông tin mua hàng sau này.
-28. Là khách, tôi muốn nhận email xác minh địa chỉ email sau khi đăng ký, để chứng minh email là của tôi.
-29. Là khách, tôi muốn đăng nhập và giữ phiên đăng nhập trên điện thoại nhiều ngày, để không phải đăng nhập lại liên tục.
-30. Là khách, tôi muốn đặt lại mật khẩu qua email khi quên, để lấy lại tài khoản.
-31. Là khách, tôi muốn khi đổi mật khẩu thì mọi thiết bị khác bị đăng xuất, để an toàn nếu tài khoản từng bị lộ.
-32. Là khách, tôi muốn đăng xuất khỏi thiết bị hiện tại, để không ai dùng máy tôi truy cập tài khoản.
+24. As a customer, I want to read the business's about page and import/inspection process, to trust the source of goods.
+25. As a customer, I want to read the privacy, return, warranty, delivery and deposit policies, to know my rights.
+26. As a customer, I want to see the business's legal information and the Ministry of Industry and Trade notification logo in the footer, to be reassured this is a legitimate website.
+27. As a customer, I want to sign up with email and password, with a consent checkbox for the personal data processing policy, to manage my purchase information later.
+28. As a customer, I want to receive an email verification email after signing up, to prove the email is mine.
+29. As a customer, I want to sign in and stay signed in on my phone for many days, so I don't have to sign in again constantly.
+30. As a customer, I want to reset my password by email when I forget it, to recover my account.
+31. As a customer, I want every other device to be signed out when I change my password, to be safe if my account was ever exposed.
+32. As a customer, I want to sign out of the current device, so nobody using my device can access my account.
 
-### Nhân viên: tài khoản, quyền và lịch sử
+### Staff: accounts, permissions and history
 
-33. Là chủ doanh nghiệp, tôi muốn có tài khoản owner đầu tiên được tạo khi cài đặt hệ thống, để bắt đầu quản trị.
-34. Là chủ doanh nghiệp, tôi muốn tạo tài khoản nhân viên và gán một hoặc nhiều role (owner, sales, warehouse, accountant), để một người kiêm nhiều việc trong giai đoạn đầu.
-35. Là chủ doanh nghiệp, tôi muốn nhân viên không tự đăng ký được, để chỉ người tôi cho phép mới vào được trang quản trị.
-36. Là chủ doanh nghiệp, tôi muốn khóa tài khoản nhân viên và mọi phiên của họ mất hiệu lực ngay, để xử lý khi nhân viên nghỉ việc.
-37. Là chủ doanh nghiệp, tôi muốn khi tôi đổi role của nhân viên thì quyền mới có hiệu lực ngay ở request kế tiếp, để không có khoảng hở quyền.
-38. Là nhân viên, tôi muốn phiên đăng nhập quản trị hết hạn sau ca làm việc, để giảm rủi ro khi quên đăng xuất.
-39. Là nhân viên, tôi muốn chỉ thấy và dùng được những chức năng role của tôi cho phép, để không thao tác nhầm vào việc ngoài trách nhiệm.
-40. Là chủ doanh nghiệp, tôi muốn token của tài khoản khách không bao giờ truy cập được API quản trị, kể cả khi cùng email với nhân viên, để tách bạch hai miền.
-41. Là chủ doanh nghiệp, tôi muốn mọi thao tác nhạy cảm (sửa giá, tạo/sửa/xóa sản phẩm, đổi role, khóa nhân viên, sửa nội dung chính sách) được ghi lại: ai làm, lúc nào, trước và sau ra sao, để tra cứu khi có sai sót.
-42. Là chủ doanh nghiệp, tôi muốn xem và lọc audit log theo người, theo loại đối tượng, theo thời gian, để điều tra nhanh.
-43. Là chủ doanh nghiệp, tôi muốn audit log không ai sửa hay xóa được, kể cả owner, để nó có giá trị đối chiếu.
+33. As the owner, I want a first owner account created when the system is installed, to start administering.
+34. As the owner, I want to create staff accounts and assign one or more roles (owner, sales, warehouse, accountant), so one person can cover several jobs in the early stage.
+35. As the owner, I want staff to be unable to sign up by themselves, so only people I allow can enter the admin.
+36. As the owner, I want to lock a staff account and have all their sessions invalidated immediately, to handle staff leaving.
+37. As the owner, I want role changes to take effect on the staff member's next request, so there is no permission gap.
+38. As a staff member, I want the admin session to expire after a work shift, to reduce the risk of forgetting to sign out.
+39. As a staff member, I want to see and use only the features my roles allow, so I don't act by mistake outside my responsibilities.
+40. As the owner, I want customer account tokens never to access the admin API, even with the same email as a staff member, to keep the two domains apart.
+41. As the owner, I want every sensitive action (editing prices, creating/editing/deleting products, changing roles, locking staff, editing policy content) recorded: who did it, when, what it looked like before and after, to look things up when mistakes happen.
+42. As the owner, I want to view and filter the audit log by person, entity type and time, to investigate quickly.
+43. As the owner, I want nobody to be able to edit or delete the audit log, not even the owner, so it has value as evidence.
 
-### Nhân viên: danh mục
+### Staff: catalogue
 
-44. Là nhân viên phụ trách danh mục, tôi muốn quản lý thương hiệu (tên, slug, logo, mô tả), để khách duyệt theo thương hiệu.
-45. Là nhân viên phụ trách danh mục, tôi muốn quản lý cây danh mục có danh mục con (ví dụ Giày dép > Sneaker), để tổ chức hàng hóa.
-46. Là chủ doanh nghiệp, tôi muốn mỗi nhóm hàng có schema thuộc tính riêng (tên, kiểu dữ liệu, bắt buộc hay không, danh sách giá trị cho phép, đơn vị, áp dụng ở cấp sản phẩm hay cấp biến thể, có dùng làm bộ lọc không), để thông tin đúng đặc thù từng loại hàng.
-47. Là nhân viên, tôi muốn hệ thống từ chối lưu sản phẩm thiếu thuộc tính bắt buộc hoặc có giá trị không hợp lệ theo schema, và báo rõ lỗi ở trường nào, để dữ liệu luôn sạch.
-48. Là nhân viên, tôi muốn tạo sản phẩm ở trạng thái nháp, xem trước, rồi mới xuất bản, để khách không thấy sản phẩm chưa hoàn thiện.
-49. Là nhân viên, tôi muốn ẩn hoặc lưu trữ một sản phẩm mà không mất lịch sử, để ngừng hiển thị hàng không còn kinh doanh.
-50. Là nhân viên, tôi muốn tạo các biến thể cho một sản phẩm từ các thuộc tính cấp biến thể (màu × size), mỗi biến thể có SKU duy nhất, để quản lý đúng mặt hàng cụ thể khách mua.
-51. Là nhân viên, tôi muốn hệ thống từ chối hai biến thể trùng tổ hợp thuộc tính hoặc trùng SKU, để không có hàng trùng.
-52. Là nhân viên được cấp quyền sửa giá, tôi muốn đặt giá bán và giá hãng cho từng biến thể, để khách thấy chênh lệch so với giá bán lẻ chính thức của hãng.
-53. Là chủ doanh nghiệp, tôi muốn chỉ người có quyền sửa giá mới đổi được giá, và giá bán không bao giờ lớn hơn giá hãng, để tránh sai sót.
-54. Là nhân viên, tôi muốn soạn mô tả, hướng dẫn sử dụng/bảo quản, bảng size, và thông tin nguồn gốc công bố cho từng sản phẩm, để trang sản phẩm đầy đủ.
-55. Là nhân viên, tôi muốn gắn các chính sách áp dụng (đổi trả, bảo hành) vào sản phẩm, để khách đọc đúng chính sách cho mặt hàng đó.
-56. Là nhân viên, tôi muốn đánh dấu sản phẩm "chỉ giao đường bộ" (nước hoa), để các mốc vận chuyển sau dùng được.
-57. Là nhân viên, tôi muốn tải nhiều ảnh lên một sản phẩm, sắp xếp thứ tự và gắn ảnh vào biến thể cụ thể, để khách đổi màu thì đổi ảnh.
-58. Là nhân viên, tôi muốn hệ thống từ chối file không phải ảnh hoặc quá dung lượng cho phép, để không làm chậm website.
-59. Là nhân viên, tôi muốn đính kèm chứng từ nguồn hàng nội bộ vào sản phẩm và chỉ người có quyền mới xem được qua đường dẫn có hạn, để lưu bằng chứng mà không công khai tài liệu của đối tác.
-60. Là nhân viên, tôi muốn soạn và xuất bản các trang nội dung (giới thiệu, quy trình nhập hàng, các chính sách), để cập nhật mà không cần lập trình viên.
+44. As a catalogue staff member, I want to manage brands (name, slug, logo, description), so customers can browse by brand.
+45. As a catalogue staff member, I want to manage a category tree with subcategories (e.g. Footwear > Sneakers), to organise goods.
+46. As the owner, I want each product group to have its own attribute schema (name, data type, required or not, allowed values, unit, product or variant level, whether used as a filter), so information fits each kind of goods.
+47. As a staff member, I want the system to refuse to save products missing required attributes or with values invalid under the schema, and to say clearly which field is wrong, so data stays clean.
+48. As a staff member, I want to create products as drafts, preview them, then publish, so customers don't see unfinished products.
+49. As a staff member, I want to hide or archive a product without losing history, to stop showing goods no longer sold.
+50. As a staff member, I want to create a product's variants from its variant-level attributes (colour × size), each with a unique SKU, to manage the exact items customers buy.
+51. As a staff member, I want the system to reject two variants with the same attribute combination or the same SKU, so there are no duplicates.
+52. As a staff member with price permission, I want to set the sale price and brand price for each variant, so customers see the difference from the brand's official retail price.
+53. As the owner, I want only people with price permission to change prices, and the sale price never to exceed the brand price, to avoid mistakes.
+54. As a staff member, I want to write the description, usage/care instructions, size chart and published origin information for each product, so the product page is complete.
+55. As a staff member, I want to attach the applicable policies (returns, warranty) to a product, so customers read the right policy for that item.
+56. As a staff member, I want to mark a product "ground shipping only" (fragrance), so later shipping milestones can use it.
+57. As a staff member, I want to upload several images to a product, order them and attach images to specific variants, so the image changes when the customer changes colour.
+58. As a staff member, I want the system to reject files that are not images or exceed the allowed size, so the website is not slowed down.
+59. As a staff member, I want to attach internal sourcing documents to a product, viewable only by people with permission through time-limited links, to keep evidence without publishing partners' documents.
+60. As a staff member, I want to write and publish content pages (about, import process, policies), to update them without a developer.
 
-### Vận hành và SEO
+### Operations and SEO
 
-61. Là chủ doanh nghiệp, tôi muốn trang sản phẩm và danh mục được máy tìm kiếm đọc tốt (render phía server, sitemap, dữ liệu cấu trúc Product), để có khách từ Google.
-62. Là người vận hành, tôi muốn dữ liệu được sao lưu mỗi đêm, mã hóa và lưu ngoài máy chủ, có quy trình khôi phục đã thử trên staging, để không mất dữ liệu khi máy chủ hỏng.
-63. Là người vận hành, tôi muốn lỗi ở API và website được gửi về Sentry và có kiểm tra uptime, để biết sự cố trước khi khách báo.
-64. Là người vận hành, tôi muốn có môi trường staging tách DB với production, để khách duyệt từng mốc trước khi lên thật.
-65. Là người vận hành, tôi muốn mỗi lần đẩy code được tự động lint, typecheck, test, build image và triển khai, để phát hành an toàn khi làm một mình.
-66. Là lập trình viên tương lai của app mobile, tôi muốn cùng một API xác thực dùng được cho mobile (refresh token gửi qua body thay vì cookie), để không phải viết lại phần đăng nhập.
+61. As the owner, I want product and category pages to be read well by search engines (server rendering, sitemap, Product structured data), to get customers from Google.
+62. As the operator, I want data backed up nightly, encrypted and stored off the server, with a restore procedure tried on staging, so no data is lost when the server fails.
+63. As the operator, I want API and website errors sent to Sentry and uptime checks, to know about incidents before customers report them.
+64. As the operator, I want a staging environment with a DB separate from production, so the customer can review each milestone before it goes live.
+65. As the operator, I want every code push to be linted, typechecked, tested, built into images and deployed automatically, to release safely working alone.
+66. As the future developer of the mobile app, I want the same authentication API to work for mobile (refresh token sent in the body instead of a cookie), so sign-in doesn't need rewriting.
 
 ## Implementation Decisions
 
-### Kiến trúc và tổ chức
+### Architecture and organisation
 
-- Monorepo pnpm gồm 3 phần:
+- A pnpm monorepo with 3 parts:
   - **api**: Express + TypeScript.
-  - **web**: Nuxt, chứa cả website khách và `/admin`.
-  - **shared**: schema Zod, type, hằng số trạng thái. Đây là hợp đồng API dùng chung: Express dùng để kiểm tra dữ liệu vào, Nuxt dùng để định nghĩa type và kiểm tra form.
-- API kiểu REST. Hai không gian `/api/*` (công khai và khách) và `/api/admin/*` (nhân viên). Mã lỗi và cấu trúc lỗi thống nhất, có lỗi kiểm tra dữ liệu theo từng trường.
-- PostgreSQL + Prisma. Bật extension `unaccent` và `pg_trgm`. Các truy vấn tìm kiếm cần SQL đặc thù thì viết raw SQL qua Prisma.
-- pg-boss làm hàng đợi job nền: gửi email, dọn token hết hạn. Không dùng Redis.
-- Nuxt render SSR cho website, áp `routeRules` cache ngắn cho trang danh mục và trang sản phẩm. `/admin/**` đặt `ssr: false`.
-- Caddy làm reverse proxy và lo HTTPS. Nuxt và API chạy cùng tên miền.
+  - **web**: Nuxt, containing both the customer website and `/admin`.
+  - **shared**: Zod schemas, types, status constants. This is the shared API contract: Express uses it to validate input, Nuxt to define types and validate forms.
+- REST-style API. Two spaces, `/api/*` (public and customer) and `/api/admin/*` (staff). Uniform error codes and error structure, with per-field validation errors.
+- PostgreSQL + Prisma. Extensions `unaccent` and `pg_trgm` enabled. Search queries needing specific SQL are written as raw SQL through Prisma.
+- pg-boss as the background job queue: sending email, cleaning up expired tokens. No Redis.
+- Nuxt renders the website with SSR, applying short-cache `routeRules` to category and product pages. `/admin/**` sets `ssr: false`.
+- Caddy as reverse proxy, handling HTTPS. Nuxt and the API run on the same domain.
 
-### Module xác thực (khách và nhân viên)
+### Authentication module (customers and staff)
 
-- Hai bảng tách biệt `customer` và `staff`. JWT của hai miền ký với **audience khác nhau**. Middleware của `/api/admin/*` chỉ chấp nhận audience staff.
-- Access token sống 15 phút. Payload chỉ chứa định danh và audience, **không chứa permission**.
-- Refresh token sống 30 ngày với khách, 12 giờ với nhân viên. Token lưu dạng hash trong bảng refresh token, có `family_id`.
-  - Mỗi lần refresh: cấp token mới, vô hiệu token cũ (rotation).
-  - Một token đã dùng mà bị dùng lại: thu hồi cả family.
-  - Đổi mật khẩu, khóa tài khoản hoặc đổi role: thu hồi mọi refresh token của người đó.
-- Kênh gửi token theo header `X-Client: web|mobile`:
-  - **web**: refresh token nằm trong cookie httpOnly, Secure, SameSite=Strict, path chỉ là endpoint refresh. Access token trả trong body, client giữ trong bộ nhớ.
-  - **mobile**: refresh token trả và nhận qua body.
-- Mật khẩu băm bằng argon2id. Đăng nhập và quên mật khẩu bị giới hạn tần suất (rate limit). Thông báo lỗi không tiết lộ email có tồn tại hay không.
-- Khách: có đăng ký (bắt buộc tick đồng ý chính sách dữ liệu cá nhân, lưu lại thời điểm đồng ý và phiên bản chính sách), xác minh email (không chặn việc sử dụng), quên/đặt lại mật khẩu bằng token một lần có hạn.
-- Nhân viên: không có đăng ký. Owner đầu tiên tạo bằng lệnh seed hoặc CLI lúc cài đặt. Các nhân viên khác do người có quyền `staff.manage` tạo. Bảng staff để sẵn chỗ cho 2FA nhưng chưa bật.
+- Two separate tables `customer` and `staff`. The two domains' JWTs are signed with **different audiences**. The `/api/admin/*` middleware accepts only the staff audience.
+- Access tokens live 15 minutes. The payload holds only the identifier and audience, **no permissions**.
+- Refresh tokens live 30 days for customers, 12 hours for staff. Tokens are stored hashed in a refresh token table, with a `family_id`.
+  - Each refresh: issue a new token, invalidate the old one (rotation).
+  - A used token being reused: revoke the whole family.
+  - Changing the password, locking the account or changing roles: revoke all of that person's refresh tokens.
+- The token channel follows the header `X-Client: web|mobile`:
+  - **web**: the refresh token is in an httpOnly, Secure, SameSite=Strict cookie whose path is only the refresh endpoint. The access token is returned in the body and kept in memory by the client.
+  - **mobile**: the refresh token is returned and received in the body.
+- Passwords hashed with argon2id. Sign-in and forgotten password are rate limited. Error messages do not reveal whether an email exists.
+- Customers: sign-up (consent to the personal data policy is a required tick, storing the consent time and policy version), email verification (not blocking use), forgotten/reset password with a time-limited single-use token.
+- Staff: no sign-up. The first owner is created by a seed command or CLI at installation. Other staff are created by people with `staff.manage`. The staff table leaves room for 2FA but it is not enabled.
 
-### Module phân quyền (RBAC)
+### Authorisation module (RBAC)
 
-- Bốn role cố định: `owner`, `sales`, `warehouse`, `accountant`. Mỗi role là một tập permission định nghĩa trong code. Một nhân viên có thể có nhiều role.
-- Permission của M0/M1: `staff.manage`, `catalog.edit`, `price.edit`, `media.upload`, `document.view`, `content.edit`, `audit.view`, `commitment.edit` (tạo cam kết có bằng chứng và quản lý loại cam kết; mặc định chỉ owner). Owner có tất cả. Các mốc sau thêm permission mới như `stock.adjust` hay `refund.approve`.
-- Ở mỗi request, permission được tính từ role hiện tại đọc trong DB, nên thay đổi có hiệu lực ngay.
-- Endpoint quản trị khai báo permission cần có. Thiếu quyền trả 403 kèm mã lỗi thống nhất.
+- Four fixed roles: `owner`, `sales`, `warehouse`, `accountant`. Each role is a set of permissions defined in code. A staff member can have several roles.
+- M0/M1 permissions: `staff.manage`, `catalog.edit`, `price.edit`, `media.upload`, `document.view`, `content.edit`, `audit.view`, `commitment.edit` (creating evidence-backed commitments and managing commitment types; owner only by default). Owner has all of them. Later milestones add permissions such as `stock.adjust` or `refund.approve`.
+- On each request, permissions are computed from the current roles read from the DB, so changes take effect immediately.
+- Admin endpoints declare the permission they need. Missing it returns 403 with a uniform error code.
 
-### Module audit log
+### Audit log module
 
-- Bảng append-only, mỗi dòng gồm: người thực hiện (staff), hành động, loại và id đối tượng, dữ liệu trước/sau (hoặc diff), IP, user agent, thời điểm.
-- Bản ghi audit được ghi **trong cùng transaction** với thay đổi nghiệp vụ.
-- Không có endpoint sửa hay xóa audit log. Endpoint đọc yêu cầu `audit.view`, lọc được theo người, loại đối tượng và khoảng thời gian.
-- Hành động bắt buộc ghi ở mốc này: tạo/sửa staff, đổi role, khóa/mở khóa staff (nhân viên không bao giờ bị xóa, chỉ bị khóa), thay đổi giá (ghi riêng hành động `price.change` gồm biến thể, giá cũ, giá mới), tạo/sửa/xuất bản/lưu trữ sản phẩm và biến thể, sửa schema thuộc tính, sửa và xuất bản trang nội dung, xem chứng từ private.
+- An append-only table, each row holding: the actor (staff), action, entity type and id, before/after data (or a diff), IP, user agent, time.
+- Audit records are written **in the same transaction** as the business change.
+- No endpoint to edit or delete the audit log. The read endpoint requires `audit.view`, filterable by person, entity type and time range.
+- Actions that must be recorded in this milestone: creating/editing staff, changing roles, locking/unlocking staff (staff are never deleted, only locked), price changes (recorded as a separate action `price.change` with the variant, old price, new price), creating/editing/publishing/archiving products and variants, editing attribute schemas, editing and publishing content pages, viewing private documents.
 
-### Module danh mục
+### Catalogue module
 
-- **Thương hiệu**: tên, slug duy nhất, logo, mô tả, trạng thái hiển thị.
-- **Danh mục**: dạng cây cha–con, slug duy nhất. Mỗi danh mục thuộc về một **nhóm hàng** (giày dép, quần áo, đồng hồ, túi xách, nước hoa). Schema thuộc tính gắn với nhóm hàng; danh mục con thừa hưởng schema đó.
-- **Schema thuộc tính** của nhóm hàng là danh sách định nghĩa thuộc tính. Mỗi định nghĩa gồm:
-  - key ổn định, nhãn tiếng Việt;
-  - kiểu `enum | multi_enum | text | number | boolean`;
-  - bắt buộc hay không, danh sách giá trị cho phép (với kiểu enum), đơn vị (với kiểu number);
-  - cấp áp dụng `product | variant`;
-  - có dùng làm bộ lọc không, thứ tự hiển thị.
+- **Brand**: name, unique slug, logo, description, visibility.
+- **Category**: a parent–child tree, unique slug. Each category belongs to a **product group** (footwear, clothing, watches, bags, fragrance). The attribute schema is attached to the product group; subcategories inherit it.
+- A product group's **attribute schema** is a list of attribute definitions. Each definition has:
+  - a stable key, a Vietnamese label;
+  - type `enum | multi_enum | text | number | boolean`;
+  - required or not, a list of allowed values (for enum types), a unit (for number);
+  - level `product | variant`;
+  - whether it is used as a filter, display order.
 
-  Seed sẵn schema cho 5 nhóm hàng theo bảng ở mục 3.1 của `docs/project-overview.md`.
+  The schemas for the 5 product groups are seeded from the table in section 3.1 of `docs/project-overview.md`.
 
-- Đổi schema khi đã có sản phẩm dùng nó: thêm thuộc tính không bắt buộc thì luôn được. Thêm thuộc tính bắt buộc, xóa thuộc tính hoặc bớt giá trị enum mà đang có sản phẩm vi phạm thì bị từ chối, kèm danh sách sản phẩm bị ảnh hưởng.
-- **Sản phẩm**:
-  - Thông tin chung: thương hiệu, danh mục, tên, slug, mã mẫu, mô tả, hướng dẫn sử dụng/bảo quản, bảng size (nội dung có cấu trúc dạng bảng).
-  - **Thông tin nguồn gốc công bố** và **cam kết có bằng chứng** là hai trường tách riêng. Cam kết có bằng chứng ghi kèm loại cam kết (ví dụ "bảo hành chính hãng") và tham chiếu tới chứng từ nội bộ.
-  - Không có trường bảo hành riêng: bảo hành chỉ hiển thị dưới dạng cam kết có bằng chứng thuộc loại bảo hành (ADR 0005). Loại cam kết là danh sách đóng, seed sẵn, quản lý bằng `commitment.edit`. Cam kết gắn ở cấp sản phẩm. Chứng từ đang được cam kết tham chiếu thì không xóa được.
-  - Thuộc tính cấp sản phẩm lưu dạng JSONB, được kiểm theo schema.
-  - Cờ `ground_shipping_only`. Liên kết tới các trang chính sách áp dụng.
-  - Trạng thái `draft | published | archived`.
-- **Biến thể**:
-  - SKU duy nhất toàn hệ thống. Thuộc tính cấp biến thể lưu dạng JSONB, được kiểm theo schema, và tổ hợp này là duy nhất trong cùng sản phẩm.
-  - `price` và `compare_at_price` lưu số nguyên VND, đã gồm VAT. Ràng buộc: `price > 0`; `compare_at_price` để trống hoặc `>= price`.
-  - Thứ tự hiển thị, trạng thái đang bán / ngừng bán.
-- Sản phẩm `published` phải có ít nhất một biến thể đang bán và ít nhất một ảnh. Không được chuyển biến thể đang bán cuối cùng của sản phẩm `published` sang ngừng bán; muốn thôi bán thì lưu trữ sản phẩm. Tương tự, không gỡ được ảnh cuối cùng của sản phẩm `published`.
-- Chuyển trạng thái sản phẩm: Nháp → Đã xuất bản, Nháp → Lưu trữ, Đã xuất bản → Lưu trữ, Lưu trữ → Nháp. Không gỡ xuất bản thẳng về Nháp; lưu trữ là cách duy nhất để gỡ sản phẩm khỏi website.
-- Thay đổi `price` hoặc `compare_at_price` yêu cầu `price.edit`, tách khỏi `catalog.edit`. Người chỉ có `catalog.edit` gửi kèm thay đổi giá thì bị 403.
+- Changing a schema already used by products: adding an optional attribute is always allowed. Adding a required attribute, removing an attribute or removing enum values while products violate it is rejected, with the list of affected products.
+- **Product**:
+  - General information: brand, category, name, slug, model code, description, usage/care instructions, size chart (structured table content).
+  - **Published origin information** and **evidence-backed commitments** are two separate fields. An evidence-backed commitment records the commitment type (e.g. "bảo hành chính hãng", official warranty) and a reference to an internal document.
+  - No separate warranty field: a warranty only shows as an evidence-backed commitment of a warranty type (ADR 0005). Commitment types are a closed, seeded list, managed with `commitment.edit`. Commitments attach at product level. A document referenced by a commitment cannot be deleted.
+  - Product-level attributes stored as JSONB, validated against the schema.
+  - A `ground_shipping_only` flag. Links to the applicable policy pages.
+  - Status `draft | published | archived`.
+- **Variant**:
+  - SKU unique across the system. Variant-level attributes stored as JSONB, validated against the schema, and this combination is unique within the product.
+  - `price` and `compare_at_price` stored as integer VND, VAT included. Constraints: `price > 0`; `compare_at_price` empty or `>= price`.
+  - Display order, status on sale / discontinued.
+- A `published` product must have at least one variant on sale and at least one image. The last on-sale variant of a `published` product cannot be discontinued; to stop selling, archive the product. Likewise, the last image of a `published` product cannot be removed.
+- Product status transitions: Draft → Published, Draft → Archived, Published → Archived, Archived → Draft. No direct unpublish back to Draft; archiving is the only way to take a product off the website.
+- Changing `price` or `compare_at_price` requires `price.edit`, separate from `catalog.edit`. Someone with only `catalog.edit` sending a price change gets 403.
 
-### Module media
+### Media module
 
-- Có interface lưu trữ trừu tượng với các thao tác: đưa file lên, tạo URL công khai, tạo URL ký có hạn, xóa. Bản production dùng R2 (tương thích S3); bản test lưu trong bộ nhớ.
-- Hai bucket:
-  - **public**: ảnh sản phẩm, logo thương hiệu, phục vụ qua CDN.
-  - **private**: chứng từ nguồn hàng. Chỉ truy cập được qua URL ký có hạn, cấp cho người có quyền `document.view`, và mỗi lần cấp đều ghi audit.
-- Upload đi qua API. API kiểm tra MIME type thật từ nội dung file (không tin vào đuôi file) và giới hạn dung lượng. Ảnh nhận jpeg, png, webp; chứng từ nhận thêm pdf.
-- Ảnh gắn với sản phẩm, có thứ tự, và tùy chọn gắn vào một hoặc nhiều biến thể. Có alt text.
+- An abstract storage interface with the operations: upload a file, build a public URL, build a time-limited signed URL, delete. Production uses R2 (S3-compatible); tests store in memory.
+- Two buckets:
+  - **public**: product images, brand logos, served through a CDN.
+  - **private**: sourcing documents. Only accessible through time-limited signed URLs, issued to people with `document.view`, each issue written to the audit.
+- Uploads go through the API. The API checks the real MIME type from the file content (not trusting the extension) and limits size. Images accept jpeg, png, webp; documents also accept pdf.
+- Images belong to a product, are ordered, and optionally attach to one or more variants. They have alt text.
 
-### Module nội dung
+### Content module
 
-- Trang nội dung gồm: slug, tiêu đề, nội dung rich text/markdown, loại (giới thiệu, quy trình, chính sách), trạng thái nháp/xuất bản, phiên bản.
-- Mỗi lần xuất bản tạo một phiên bản mới, giữ lại phiên bản cũ. Lý do: lời đồng ý của khách và đơn hàng ở các mốc sau phải tham chiếu được đúng phiên bản chính sách tại thời điểm đó.
-- Thông tin pháp lý của doanh nghiệp và ảnh logo Bộ Công Thương là cấu hình hệ thống, hiển thị ở chân trang.
+- Content pages have: slug, title, rich text/markdown content, kind (about, process, policy), draft/published status, versions.
+- Each publish creates a new version, keeping the old ones. Reason: customer consent and orders in later milestones must reference exactly the policy version in force at that time.
+- The business's legal information and the Ministry of Industry and Trade logo are system configuration, shown in the footer.
 
-### Module tìm kiếm và duyệt
+### Search and browsing module
 
-- Endpoint danh sách sản phẩm công khai nhận các tham số:
-  - từ khóa;
-  - thương hiệu, danh mục (gồm cả danh mục con);
-  - khoảng giá, so trên giá biến thể đang bán;
-  - các bộ lọc thuộc tính có `filterable` trong schema;
-  - sắp xếp `newest | price_asc | price_desc`;
-  - phân trang.
+- The public product list endpoint takes the parameters:
+  - keyword;
+  - brand, category (including subcategories);
+  - price range, compared against on-sale variant prices;
+  - attribute filters marked `filterable` in the schema;
+  - sort `newest | price_asc | price_desc`;
+  - paging.
 
-  Chỉ trả về sản phẩm `published`.
+  Only `published` products are returned.
 
-- Cách tìm từ khóa:
-  - Chuẩn hóa không dấu bằng `unaccent`, dùng full-text kết hợp độ tương đồng trigram trên tên sản phẩm, tên thương hiệu và mã mẫu.
-  - SKU khớp chính xác hoặc khớp tiền tố được ưu tiên lên đầu.
-  - Có index tương ứng: GIN trên tsvector và trigram. Tsvector được cập nhật khi sản phẩm hoặc biến thể thay đổi.
-- Kết quả trả về kèm **facets** của bộ lọc (giá trị thuộc tính có thể chọn, số lượng mỗi giá trị) theo nhóm hàng đang xem, cùng giá thấp nhất và cao nhất của sản phẩm.
-- Endpoint chi tiết sản phẩm theo slug trả về: thông tin sản phẩm, schema thuộc tính dùng để hiển thị nhãn, danh sách biến thể với tổ hợp thuộc tính, giá, ảnh, và các chính sách liên kết. Chọn biến thể qua tham số SKU trên URL.
+- Keyword search:
+  - Normalise away diacritics with `unaccent`, using full-text combined with trigram similarity over product name, brand name and model code.
+  - Exact or prefix SKU matches are ranked first.
+  - Matching indexes: GIN on the tsvector and trigrams. The tsvector is updated when a product or variant changes.
+- Results come with filter **facets** (selectable attribute values, count per value) for the product group being viewed, plus the lowest and highest product price.
+- The product detail endpoint by slug returns: product information, the attribute schema used to display labels, the variant list with attribute combinations, prices, images, and linked policies. The variant is chosen through an SKU parameter in the URL.
 
 ### SEO
 
-- Trang sản phẩm và danh mục render phía server, có thẻ meta và canonical. Có sitemap sinh từ sản phẩm `published`.
-- Dữ liệu cấu trúc schema.org Product/Offer gồm giá VND. `availability` chưa được khai báo cho đến khi có M2.
+- Product and category pages are server rendered, with meta tags and canonical. A sitemap is generated from `published` products.
+- schema.org Product/Offer structured data with VND prices. `availability` is not declared until M2.
 
-### Hạ tầng và vận hành
+### Infrastructure and operations
 
-- Docker Compose cho local; staging và production chạy chung VPS nhưng tách DB và tách bucket.
-- CI (GitHub Actions): lint, typecheck, test (Testcontainers), build image đẩy lên GHCR, deploy qua SSH + `docker compose pull`. Migration Prisma chạy thành một bước riêng trước khi khởi động app.
-- Log JSON bằng pino, mỗi request có request id. Sentry cho cả API và Nuxt. `/healthz` kiểm tra kết nối DB; Uptime Kuma theo dõi endpoint này.
-- Mỗi đêm `pg_dump`, mã hóa rồi đẩy lên một bucket R2 riêng, giữ 30 ngày. Có tài liệu quy trình khôi phục và chạy thử một lần trên staging trong mốc này.
-- Interface gửi email trừu tượng: production dùng một nhà cung cấp email transactional, test dùng bản ghi vào bộ nhớ. Email gửi qua job pg-boss.
+- Docker Compose for local; staging and production share a VPS with separate DBs and buckets.
+- CI (GitHub Actions): lint, typecheck, test (Testcontainers), build images pushed to GHCR, deploy over SSH + `docker compose pull`. Prisma migrations run as a separate step before the app starts.
+- JSON logs with pino, a request id per request. Sentry for both API and Nuxt. `/healthz` checks the DB connection; Uptime Kuma monitors this endpoint.
+- A nightly `pg_dump`, encrypted then pushed to a separate R2 bucket, kept 30 days. A documented restore procedure, tried once on staging in this milestone.
+- An abstract email sending interface: production uses a transactional email provider, tests use an in-memory recorder. Emails are sent through a pg-boss job.
 
 ## Testing Decisions
 
-- **Test tốt** là test chỉ kiểm hành vi nhìn thấy từ bên ngoài: gửi HTTP request rồi kiểm status, body, và các hành vi tiếp theo qua API. Không assert vào service hay repository bên trong, không assert cấu trúc bảng. Test vẫn phải xanh khi refactor bên trong.
-- **Seam duy nhất** (đã thống nhất với người dùng): HTTP API của Express, gọi in-process qua supertest, chạy trên **PostgreSQL thật bằng Testcontainers** (có `unaccent` và `pg_trgm`). Hai phụ thuộc bên ngoài được thay bằng bản giả lưu trong bộ nhớ, inject qua cấu hình app:
-  - lưu trữ (storage);
-  - gửi email (mailer). Test đọc email đã "gửi", chẳng hạn link xác minh hoặc link đặt lại mật khẩu, từ bản giả này.
-- Code phát triển theo `/tdd`, mỗi lần một lát red-green.
-- Các hành vi bắt buộc có test:
-  - **Xác thực:** đăng ký (cả trường hợp thiếu đồng ý thì bị từ chối), đăng nhập, refresh có rotation, dùng lại refresh token cũ thì thu hồi cả family, đổi mật khẩu thì thu hồi phiên, khóa staff thì refresh bị từ chối, cả hai kênh `web` (cookie) và `mobile` (body), giới hạn tần suất đăng nhập.
-  - **Tách miền:** token khách gọi `/api/admin/*` bị 401/403.
-  - **Phân quyền:** thiếu permission thì 403. Đổi role có hiệu lực ngay với access token đang còn hạn. `catalog.edit` không có `price.edit` thì không đổi được giá.
-  - **Audit:** sửa giá tạo bản ghi có giá cũ và giá mới. Thao tác bị lỗi hoặc rollback thì không để lại bản ghi audit. Không có cách sửa hay xóa audit.
-  - **Schema thuộc tính:** thiếu trường bắt buộc, sai kiểu, giá trị enum không hợp lệ thì trả lỗi theo trường. Đổi schema có sản phẩm vi phạm thì bị từ chối kèm danh sách sản phẩm.
-  - **Biến thể:** trùng SKU, trùng tổ hợp, `compare_at_price < price` đều bị từ chối. Xuất bản sản phẩm khi chưa có biến thể hoặc chưa có ảnh bị từ chối.
-  - **Tìm kiếm:** "giay" tìm ra "Giày". Tìm theo SKU thì SKU đó lên đầu. Lọc theo giá dựa trên giá biến thể. Facets đúng theo nhóm hàng. Sản phẩm draft hoặc archived không xuất hiện.
-  - **Media:** sai MIME type hoặc quá dung lượng thì bị từ chối. Chứng từ private chỉ lấy được URL ký khi có `document.view`, và mỗi lần lấy đều ghi audit.
-  - **Nội dung:** xuất bản tạo phiên bản mới, phiên bản cũ vẫn đọc được.
-- Mỗi test có DB sạch: dùng một container cho cả lượt chạy, mỗi test chạy trong schema riêng hoặc được truncate trước khi chạy. Dữ liệu dựng bằng builder hoặc factory qua chính API, hoặc seed tối thiểu.
-- Chưa có tiền lệ test nào trong repo vì đây là dự án mới; các test của spec này sẽ là tiền lệ cho các mốc sau.
-- Chưa test Nuxt hay E2E trong mốc này. Playwright bắt đầu từ M3, với luồng mua hàng.
+- **A good test** checks only externally visible behaviour: send an HTTP request, then check status, body and later behaviour through the API. No asserting on internal services or repositories, no asserting on table structure. Tests must stay green through internal refactors.
+- **The only seam** (agreed with the user): Express's HTTP API, called in-process through supertest, running on **real PostgreSQL through Testcontainers** (with `unaccent` and `pg_trgm`). Two external dependencies are replaced by in-memory fakes, injected through app configuration:
+  - storage;
+  - email sending (mailer). Tests read "sent" emails, such as verification or password reset links, from this fake.
+- Code is developed with `/tdd`, one red-green slice at a time.
+- Behaviours that must be tested:
+  - **Authentication:** sign-up (including rejection without consent), sign-in, refresh with rotation, reusing an old refresh token revokes the whole family, changing password revokes sessions, locking staff makes refresh fail, both the `web` (cookie) and `mobile` (body) channels, sign-in rate limiting.
+  - **Domain separation:** a customer token calling `/api/admin/*` gets 401/403.
+  - **Authorisation:** missing permission gives 403. Role changes take effect immediately for access tokens still valid. `catalog.edit` without `price.edit` cannot change prices.
+  - **Audit:** a price edit creates a record with the old and new price. A failed or rolled-back action leaves no audit record. There is no way to edit or delete audit records.
+  - **Attribute schema:** missing required fields, wrong types, invalid enum values return per-field errors. Changing a schema with violating products is rejected with the product list.
+  - **Variants:** duplicate SKU, duplicate combination, `compare_at_price < price` are all rejected. Publishing a product without variants or without images is rejected.
+  - **Search:** "giay" finds "Giày". Searching by SKU puts that SKU first. Price filtering uses variant prices. Facets match the product group. Draft or archived products do not appear.
+  - **Media:** wrong MIME type or oversized files are rejected. Private document signed URLs are only available with `document.view`, and each issue writes an audit record.
+  - **Content:** publishing creates a new version, old versions stay readable.
+- Each test gets a clean DB: one container for the whole run, each test in its own schema or truncated beforehand. Data is built with builders or factories through the API itself, or minimal seeds.
+- There is no test precedent in the repo since this is a new project; this spec's tests set the precedent for later milestones.
+- No Nuxt or E2E tests in this milestone. Playwright starts in M3, with the purchase flow.
 
 ## Out of Scope
 
-- Tồn kho, sổ xuất nhập kho, tình trạng còn hàng/hết hàng/đặt trước trên trang sản phẩm (M2, M4).
-- Import sản phẩm, biến thể và tồn đầu kỳ bằng CSV/Excel, tải ảnh hàng loạt ghép theo SKU (cuối M2).
-- Giỏ hàng, checkout, giữ hàng, thanh toán PayOS (sau đổi sang ZaloPay, ADR 0009, rồi VNPAY, ADR 0010), báo giá vận chuyển, địa chỉ hai cấp tỉnh/xã (M3).
-- Đặt trước, đặt cọc, đợt đặt trước (M4). Voucher (M5). Hủy đơn, hoàn tiền, đổi trả, bảo hành, ticket hỗ trợ (M6). Báo cáo (M7). Chatbot (M8).
-- Tra cứu đơn cho khách không có tài khoản qua OTP email (M3).
-- Yêu cầu xóa dữ liệu cá nhân của khách (ghi nhận ở mốc hậu mãi).
-- 2FA cho nhân viên, owner tự tạo role, Zalo ZNS, đăng nhập Google.
-- Sale tự động theo thương hiệu hoặc danh mục. Đánh giá sản phẩm, danh sách yêu thích (giai đoạn 2).
+- Stock, the stock ledger, in stock/out of stock/pre-order status on product pages (M2, M4).
+- Importing products, variants and opening stock by CSV/Excel, bulk image upload matched by SKU (end of M2).
+- Cart, checkout, reservation, PayOS payments (later switched to ZaloPay, ADR 0009, then VNPAY, ADR 0010), shipping quotes, two-level province/ward addresses (M3).
+- Pre-orders, deposits, pre-order campaigns (M4). Vouchers (M5). Order cancellation, refunds, returns, warranty, support tickets (M6). Reports (M7). Chatbot (M8).
+- Order lookup for customers without an account through email OTP (M3).
+- Customer requests to delete personal data (recorded for the after-sales milestone).
+- 2FA for staff, owner-defined roles, Zalo ZNS, Google sign-in.
+- Automatic sales by brand or category. Product reviews, wishlists (phase 2).
 
 ## Further Notes
 
-- Thư mục dự án **chưa phải git repo** và chưa có remote. Bước CI/CD cần một repo GitHub (dùng cho Actions và GHCR), dù ticket vẫn lưu dạng local markdown. Cần `git init` và tạo remote trước ticket hạ tầng.
-- Thuật ngữ dùng trong spec này theo `GLOSSARY.md` ở gốc repo; các quyết định khó đảo ngược ghi ở `docs/adr/` (2026-10-22).
-- Cây danh mục có gốc là 5 nhóm hàng; giới tính (Nam / Nữ / Unisex) là thuộc tính cấp sản phẩm có trong schema của mọi nhóm hàng, menu Nam/Nữ là trang tìm kiếm có lọc giới tính (ADR 0004). Bộ sưu tập (gom sản phẩm nhiều nhóm hàng) để sau.
-- Ẩn thương hiệu hoặc danh mục chỉ gỡ khỏi menu và trang riêng của nó; sản phẩm đã xuất bản bên trong vẫn hiện ở tìm kiếm và nơi khác.
-- Giá hãng là giá bán lẻ chính thức của thương hiệu, không phải giá trước khuyến mại; giảm giá theo chương trình thuộc mốc khuyến mại. Cần chủ doanh nghiệp xác nhận cách thể hiện giá hãng có đúng quy định pháp luật về giá và khuyến mại.
-- Đã chốt (2026-10-21) cách xử lý ảnh khi upload: sinh sẵn các cỡ ảnh webp bằng sharp ngay lúc upload, giữ cả bản gốc. Không phụ thuộc tính năng biến đổi ảnh có tính phí của CDN.
-- Các nội dung do chủ doanh nghiệp cung cấp vẫn còn mở: chính sách nguồn gốc và bảo hành, nội dung các trang chính sách, thông tin pháp lý và việc thông báo website với Bộ Công Thương. Hệ thống chỉ cung cấp chỗ soạn và hiển thị, không tự điền nội dung.
-- Lựa chọn nhà cung cấp email transactional (Resend, SES, SMTP) nằm sau interface mailer và có thể chốt khi làm ticket email.
+- The project folder is **not a git repo yet** and has no remote. The CI/CD step needs a GitHub repo (for Actions and GHCR), even though tickets stay as local markdown. `git init` and a remote are needed before the infrastructure ticket.
+- Terms in this spec follow `GLOSSARY.md` at the repo root; hard-to-reverse decisions are recorded in `docs/adr/` (2026-10-22).
+- The category tree's roots are the 5 product groups; gender (Men / Women / Unisex) is a product-level attribute in every product group's schema, and the Men/Women menus are search pages filtered by gender (ADR 0004). Collections (grouping products from several product groups) come later.
+- Hiding a brand or category only removes it from menus and its own page; published products inside still show in search and elsewhere.
+- The brand price is the brand's official retail price, not a pre-promotion price; promotional discounts belong to the promotions milestone. The owner needs to confirm that the way the brand price is shown complies with the law on pricing and promotions.
+- Decided (2026-10-21) how images are processed on upload: generate the webp sizes with sharp right at upload, keeping the original too. No dependency on a CDN's paid image transformation features.
+- Content the owner provides is still open: the origin and warranty policies, the policy pages' content, the legal information and notifying the Ministry of Industry and Trade about the website. The system only provides a place to write and display it, it does not fill in content itself.
+- The choice of transactional email provider (Resend, SES, SMTP) sits behind the mailer interface and can be decided in the email ticket.

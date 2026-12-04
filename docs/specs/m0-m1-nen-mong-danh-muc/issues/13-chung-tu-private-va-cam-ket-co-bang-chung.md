@@ -1,46 +1,46 @@
-# 13: Chứng từ private và cam kết có bằng chứng
+# 13: Private documents and evidence-backed commitments
 
 **What to build:**
-- Nhân viên đính kèm chứng từ nguồn hàng nội bộ (hóa đơn nhập, giấy tờ của nhà cung cấp) vào sản phẩm. Chứng từ không bao giờ công khai.
-- Chỉ người có quyền `document.view` mới mở được chứng từ, qua một đường dẫn có hạn. Mỗi lần mở đều được ghi lại.
-- Người có quyền `commitment.edit` (permission mới, mặc định chỉ owner) ghi **cam kết có bằng chứng** cho sản phẩm (ví dụ "bảo hành chính hãng"), tham chiếu tới chứng từ đã đính kèm, và quản lý danh sách **loại cam kết**.
-- Bảo hành chỉ hiển thị cho khách dưới dạng cam kết có bằng chứng thuộc loại bảo hành; sản phẩm không có trường bảo hành riêng (ADR 0005).
-- Trang chi tiết sản phẩm hiển thị cam kết có bằng chứng tách biệt khỏi thông tin công bố thông thường, để khách biết mức độ tin cậy. Nội dung chứng từ không bị lộ ra.
+- Staff attach internal sourcing documents (import invoices, supplier papers) to a product. Documents are never public.
+- Only people with `document.view` can open documents, through a time-limited link. Each opening is recorded.
+- People with `commitment.edit` (a new permission, owner only by default) record **evidence-backed commitments** for a product (e.g. "bảo hành chính hãng", official warranty), referencing attached documents, and manage the list of **commitment types**.
+- Warranties are only shown to customers as evidence-backed commitments of a warranty type; products have no separate warranty field (ADR 0005).
+- The product detail page shows evidence-backed commitments separately from ordinary published information, so customers know how much to trust them. Document content is never exposed.
 
-**Blocked by:** 10 (Ảnh sản phẩm và logo thương hiệu)
+**Blocked by:** 10 (Product images and brand logos)
 
 **Status:** resolved
 
-- [x] Chứng từ lưu trong bucket private qua interface storage của ticket 10. Nhận pdf, jpeg, png, webp; kiểm MIME type thật và giới hạn dung lượng
-- [x] Không có URL công khai nào cho chứng từ. Người có `document.view` lấy được URL ký có hạn; thiếu quyền thì 403
-- [x] Mỗi lần cấp URL ký đều ghi audit (ai mở, chứng từ nào, lúc nào)
-- [x] Thêm permission `commitment.edit` vào danh sách permission dùng chung; chỉ owner có theo mặc định
-- [x] Loại cam kết là danh sách đóng, seed sẵn (ít nhất: Bảo hành chính hãng, Bảo hành quốc tế, Có hóa đơn nhập khẩu); chạy seed lại không tạo trùng. Thêm, sửa loại cam kết yêu cầu `commitment.edit` và ghi audit
-- [x] Cam kết có bằng chứng gắn ở cấp sản phẩm, gồm một loại cam kết trong danh sách, nội dung hiển thị cho khách và tham chiếu tới một hoặc nhiều chứng từ của chính sản phẩm đó. Không tạo được cam kết khi không có chứng từ. Tạo, sửa, gỡ cam kết yêu cầu `commitment.edit` và ghi audit
-- [x] Không xóa được chứng từ đang được cam kết tham chiếu; lỗi kèm danh sách các cam kết đó
-- [x] API công khai của trang chi tiết sản phẩm trả về cam kết có bằng chứng (loại và nội dung hiển thị), không trả về chứng từ hay URL của chứng từ
-- [x] Trình soạn sản phẩm trong admin có mục chứng từ (tải lên, xem qua URL ký) và mục cam kết. Trang chi tiết sản phẩm hiển thị cam kết có bằng chứng có nhãn phân biệt _(trang chi tiết sản phẩm gắn ở ticket 11)_
-- [x] Có test qua HTTP với storage giả cho các trường hợp:
-  - thiếu `document.view` thì không lấy được URL;
-  - mỗi lần lấy URL đều ghi audit;
-  - API công khai không chứa chứng từ;
-  - cam kết không có chứng từ bị từ chối;
-  - có `catalog.edit` nhưng không có `commitment.edit` thì bị 403 khi tạo cam kết;
-  - cam kết với loại không có trong danh sách bị từ chối;
-  - xóa chứng từ đang được tham chiếu bị từ chối;
-  - sản phẩm không có cam kết bảo hành thì API công khai không trả về bảo hành nào
+- [x] Documents are stored in the private bucket through ticket 10's storage interface. Accepts pdf, jpeg, png, webp; checks the real MIME type and limits size
+- [x] No public URL exists for documents. People with `document.view` get a time-limited signed URL; without permission, 403
+- [x] Each signed URL issue writes an audit record (who opened, which document, when)
+- [x] Add the permission `commitment.edit` to the shared permission list; only owner has it by default
+- [x] Commitment types are a closed, seeded list (at least: Bảo hành chính hãng, Bảo hành quốc tế, Có hóa đơn nhập khẩu, i.e. official warranty, international warranty, has an import invoice); rerunning the seed creates no duplicates. Adding and editing commitment types requires `commitment.edit` and writes an audit
+- [x] Evidence-backed commitments attach at product level, with a commitment type from the list, customer-facing text and references to one or more of that product's own documents. A commitment cannot be created without documents. Creating, editing and removing commitments requires `commitment.edit` and writes an audit
+- [x] A document referenced by a commitment cannot be deleted; the error lists those commitments
+- [x] The public product detail API returns evidence-backed commitments (type and customer-facing text), never documents or document URLs
+- [x] The admin product editor has a documents section (upload, view through a signed URL) and a commitments section. The product detail page shows evidence-backed commitments with a distinguishing label _(attached to the product detail page in ticket 11)_
+- [x] HTTP tests with the fake storage for:
+  - without `document.view` no URL can be obtained;
+  - each URL issue writes an audit;
+  - the public API contains no documents;
+  - a commitment without documents is rejected;
+  - `catalog.edit` without `commitment.edit` gets 403 when creating a commitment;
+  - a commitment with a type not in the list is rejected;
+  - deleting a referenced document is rejected;
+  - a product without a warranty commitment returns no warranty in the public API
 
-**Quyết định khi triển khai (2026-10-23):**
-- Lưu trữ: migration `20261025001300_documents_commitments`. Bảng `product_document` (file ở bucket private, key `products/<productId>/documents/<id>`, `file_name`, `content_type` thật, `size_bytes`), `commitment_type` (`name` duy nhất, `kind` enum `warranty | other`), `product_commitment` (`product_id`, `type_id`, `statement`; unique `(product_id, type_id)`: mỗi loại tối đa một cam kết trên một sản phẩm), `product_commitment_document` (FK tới chứng từ `ON DELETE RESTRICT` làm chốt chặn cuối). Seed 3 loại (Bảo hành chính hãng, Bảo hành quốc tế: `warranty`; Có hóa đơn nhập khẩu: `other`) ngay trong migration với `ON CONFLICT ("name") DO NOTHING`, theo cách ticket 08 seed schema thuộc tính.
-- "Loại bảo hành" được xác định bằng `kind = 'warranty'` của loại cam kết, không dựa vào tên. Không có xóa loại cam kết (chỉ thêm, sửa) để cam kết đã ghi luôn trỏ tới loại còn tồn tại.
-- Upload: `api/src/media/upload.ts` tách khung multer của ticket 10 (`receiveFile(maxBytes, msg)`, `requiredFile`, `fileError`; thêm `defParamCharset: 'utf8'` để giữ tên file tiếng Việt). `api/src/media/documents.ts` kiểm loại thật bằng chữ ký đầu file (`%PDF-`, JPEG, PNG, RIFF/WEBP); sai thì 400 trên `file`. Giới hạn `MAX_DOCUMENT_BYTES` = 20 MB (413). URL ký sống `DOCUMENT_URL_TTL_SECONDS` = 300 giây.
-- API admin (schema shared trong `shared/src/commitments.ts`):
-  - `GET|POST /api/admin/products/:id/documents` (`AdminProductDocumentList`, multipart `file` → 201 `AdminProductDocument`), `POST …/documents/:documentId/url` → `DocumentUrl { url, expiresAt }` (POST vì mỗi lần cấp ghi audit), `DELETE …/documents/:documentId` (204; đang được cam kết tham chiếu thì 409 `CONFLICT`, `fields` gồm `{ path: 'commitments.<id>', message: '<tên loại>: <nội dung>' }` cho từng cam kết).
-  - `GET /api/admin/commitment-types` (`CommitmentTypeList`, xếp theo tên), `POST` (201), `PUT /:id`; trùng tên 409 trên `name`.
-  - `GET|POST /api/admin/products/:id/commitments`, `PUT|DELETE …/commitments/:commitmentId`. Body `CommitmentRequest { typeId, statement, documentIds (≥1) }`; trả `AdminCommitment { id, typeId, typeName, kind, statement, documentIds }`. Không có chứng từ thì 400 trên `documentIds`; chứng từ của sản phẩm khác 400 trên `documentIds.N`; loại không có trong danh sách 400 trên `typeId`; trùng loại 409 trên `typeId`.
-- API công khai: hàm `publicCommitments(db, productId): Promise<PublicCommitment[]>` trong `api/src/catalog/commitments.ts`, trả `{ type, kind, statement }[]` (không bao giờ có chứng từ hay URL), xếp theo tên loại. Ticket 11 gộp vào `GET /api/products/:slug` thành trường `commitments` và bỏ route tạm `GET /api/products/:slug/commitments` cùng `PublicCommitmentList`. Bảo hành với khách = các phần tử `kind === 'warranty'`; không có thì không hiện bảo hành nào.
-- Web: `ProductDocuments` (tải lên, mở qua URL ký ở tab mới, xóa; chỉ hiện khi có `document.view`) và `ProductCommitments` trong `/admin/products/:id`; trang `/admin/commitment-types` (menu "Loại cam kết", cần `commitment.edit`). Component khách `EvidencedCommitments` (prop `commitments: PublicCommitment[]`, khung "Cam kết có chứng từ" với nhãn "Bảo hành"/"Đã xác minh", không hiện gì khi rỗng) để ticket 11 đặt tách khỏi thông tin nguồn gốc công bố. Chưa trang khách nào dùng nên `scripts/smoke.ts` không đổi.
-- Quyền: thêm `commitment.edit` vào `Permission` (chỉ owner có, vì owner có tất cả). Dùng `document.view` cho mọi thao tác chứng từ (xem danh sách, tải lên, lấy URL ký, xóa): chứng từ là tài liệu của đối tác, nên người không được xem cũng không tải lên hay xóa; kế toán (không có `media.upload`) vẫn tải được hóa đơn nhập. Xem danh sách cam kết và loại cam kết: `catalog.edit`, `price.edit`, `document.view` hoặc `commitment.edit`. Ghi cam kết, loại cam kết: `commitment.edit`.
-- Audit: `document.upload|delete` và `document.view` (mỗi lần cấp URL ký; `entityType: 'product_document'`, `after: { productId, fileName, expiresAt }`, người mở là actor); `commitment_type.create|update` (`{ name, kind }`); `commitment.create|update|delete` (`entityType: 'product_commitment'`, `{ productId, typeId, statement, documentIds }`). Ghi cam kết và xóa chứng từ cùng khóa dòng sản phẩm `FOR UPDATE`. Lưu không đổi gì thì không ghi.
-- Còn mở: cam kết không đi qua bản nháp/snapshot xuất bản của ticket 11: owner sửa là khách thấy ngay (cam kết đã có quyền riêng và chứng từ làm căn cứ). **Cần chủ doanh nghiệp xác nhận** điều này, hoặc ticket 11 chép cam kết vào snapshot lúc xuất bản. Chưa test URL ký của `R2Storage` với R2 thật.
-- Sau code review (2026-10-24): đã quyết: cam kết đi theo bản xuất bản (ticket 11 chép vào snapshot), sửa cam kết chỉ hiện với khách khi xuất bản lại. Quyền tải chứng từ giữ `document.view` (ticket không nêu quyền riêng). Nhãn loại cam kết dùng chung `web/app/utils/commitmentKind.ts`.
+**Implementation decisions (2026-10-23):**
+- Storage: migration `20261025001300_documents_commitments`. Tables `product_document` (files in the private bucket, key `products/<productId>/documents/<id>`, `file_name`, the real `content_type`, `size_bytes`), `commitment_type` (unique `name`, `kind` enum `warranty | other`), `product_commitment` (`product_id`, `type_id`, `statement`; unique `(product_id, type_id)`: at most one commitment per type per product), `product_commitment_document` (FK to the document `ON DELETE RESTRICT` as the last line of defence). The 3 types (Bảo hành chính hãng, Bảo hành quốc tế: `warranty`; Có hóa đơn nhập khẩu: `other`) are seeded in the migration itself with `ON CONFLICT ("name") DO NOTHING`, the way ticket 08 seeds attribute schemas.
+- "Warranty type" is determined by the commitment type's `kind = 'warranty'`, not by its name. Commitment types cannot be deleted (only added and edited), so recorded commitments always point at an existing type.
+- Upload: `api/src/media/upload.ts` extracts ticket 10's multer setup (`receiveFile(maxBytes, msg)`, `requiredFile`, `fileError`; adding `defParamCharset: 'utf8'` to keep Vietnamese file names). `api/src/media/documents.ts` checks the real type from the file's leading signature (`%PDF-`, JPEG, PNG, RIFF/WEBP); otherwise 400 on `file`. Limit `MAX_DOCUMENT_BYTES` = 20 MB (413). Signed URLs live `DOCUMENT_URL_TTL_SECONDS` = 300 seconds.
+- Admin API (shared schemas in `shared/src/commitments.ts`):
+  - `GET|POST /api/admin/products/:id/documents` (`AdminProductDocumentList`, multipart `file` → 201 `AdminProductDocument`), `POST …/documents/:documentId/url` → `DocumentUrl { url, expiresAt }` (POST since each issue writes an audit), `DELETE …/documents/:documentId` (204; referenced by a commitment is 409 `CONFLICT`, with `fields` holding `{ path: 'commitments.<id>', message: '<type name>: <text>' }` for each commitment).
+  - `GET /api/admin/commitment-types` (`CommitmentTypeList`, sorted by name), `POST` (201), `PUT /:id`; a duplicate name is 409 on `name`.
+  - `GET|POST /api/admin/products/:id/commitments`, `PUT|DELETE …/commitments/:commitmentId`. Body `CommitmentRequest { typeId, statement, documentIds (≥1) }`; returns `AdminCommitment { id, typeId, typeName, kind, statement, documentIds }`. No documents is 400 on `documentIds`; another product's document is 400 on `documentIds.N`; a type not in the list is 400 on `typeId`; a repeated type is 409 on `typeId`.
+- Public API: the function `publicCommitments(db, productId): Promise<PublicCommitment[]>` in `api/src/catalog/commitments.ts`, returning `{ type, kind, statement }[]` (never documents or URLs), sorted by type name. Ticket 11 merges it into `GET /api/products/:slug` as the `commitments` field and drops the temporary route `GET /api/products/:slug/commitments` along with `PublicCommitmentList`. Warranty for customers = the items with `kind === 'warranty'`; none means no warranty is shown.
+- Web: `ProductDocuments` (upload, open through a signed URL in a new tab, delete; shown only with `document.view`) and `ProductCommitments` in `/admin/products/:id`; the page `/admin/commitment-types` (menu "Loại cam kết", commitment types, needs `commitment.edit`). The customer component `EvidencedCommitments` (prop `commitments: PublicCommitment[]`, a "Cam kết có chứng từ" (commitments backed by documents) box with labels "Bảo hành"/"Đã xác minh" (warranty / verified), showing nothing when empty) for ticket 11 to place apart from the published origin information. No customer page uses it yet so `scripts/smoke.ts` is unchanged.
+- Permissions: `commitment.edit` added to `Permission` (only owner has it, since owner has everything). `document.view` is used for every document action (list, upload, get a signed URL, delete): documents belong to partners, so people who may not view them may not upload or delete them either; the accountant (without `media.upload`) can still upload import invoices. Viewing commitments and commitment types: `catalog.edit`, `price.edit`, `document.view` or `commitment.edit`. Writing commitments and commitment types: `commitment.edit`.
+- Audit: `document.upload|delete` and `document.view` (each signed URL issue; `entityType: 'product_document'`, `after: { productId, fileName, expiresAt }`, the opener is the actor); `commitment_type.create|update` (`{ name, kind }`); `commitment.create|update|delete` (`entityType: 'product_commitment'`, `{ productId, typeId, statement, documentIds }`). Writing commitments and deleting documents both lock the product row `FOR UPDATE`. Saving with no changes writes nothing.
+- Still open: commitments do not go through ticket 11's draft/published snapshot: an owner's edit is visible to customers immediately (commitments already have their own permission and documents as grounds). **Needs owner confirmation** of this, or ticket 11 copies commitments into the snapshot at publish. `R2Storage` signed URLs have not been tested against real R2.
+- After code review (2026-10-24): decided: commitments follow the published version (ticket 11 copies them into the snapshot), commitment edits only show to customers after republishing. Document upload permission stays `document.view` (the ticket names no separate permission). Commitment type labels are shared through `web/app/utils/commitmentKind.ts`.

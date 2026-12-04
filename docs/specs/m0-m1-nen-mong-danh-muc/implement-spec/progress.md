@@ -1,37 +1,37 @@
-# Tiến độ /implement-spec: cập nhật 2026-10-24 (phiên 2)
+# /implement-spec progress: updated 2026-10-24 (session 2)
 
-Nhánh tích hợp: `spec/m0-m1-nen-mong-danh-muc` (tip `fd0ffbc` trước commit ghi chú này), tách từ `main` (`e3aa9f9`).
-Ghi chú cho subagent: `implement-spec-notes.md`. Danh sách sửa sau code review: `review-fixes.md` (cùng thư mục này).
+Integration branch: `spec/m0-m1-nen-mong-danh-muc` (tip `fd0ffbc` before this notes commit), branched from `main` (`e3aa9f9`).
+Notes for subagents: `implement-spec-notes.md`. Fixes after code review: `review-fixes.md` (same folder).
 
-## Đã xong
-- Đã merge, resolved: 04 (chỉ đổi trạng thái), 17, 08, 05, 06, 09, 10, 13, 11, 12, 14. Sau merge 14: typecheck, lint, 238/238 test, smoke đều qua.
-- 15, 16: `ready-for-human`, ngoài phạm vi lượt này.
-- Code review toàn nhánh (Standards + Spec) đã chạy; kết quả gom trong `review-fixes.md`.
+## Done
+- Merged and resolved: 04 (status change only), 17, 08, 05, 06, 09, 10, 13, 11, 12, 14. After merging 14: typecheck, lint, 238/238 tests, smoke all pass.
+- 15, 16: `ready-for-human`, outside this round's scope.
+- Whole-branch code review (Standards + Spec) ran; results gathered in `review-fixes.md`.
 
-## Đã xong ở phiên 2
-- Bước 7: đủ 11 mục của `review-fixes.md` trên `fix/review`, đã merge (`fd0ffbc`). Sau merge: typecheck, lint, 244/244 test, smoke đều qua.
-- Lỗi 500 ngẫu nhiên trong test (mục 5): Postgres test khựng I/O, transaction Prisma quá 5s thì hết hạn. Đã tắt fsync cho Postgres test và đặt pool nhỏ; trước đó cứ khoảng 3 lượt chạy toàn bộ test thì 1 lượt lỗi, giờ khoảng 1/14 lượt còn một test lỗi (timeout khi lấy kết nối, hoặc 500 không rõ nguyên nhân). Còn mở, chưa xử lý tiếp.
-- Bước 3: đã xóa mọi worktree agent và các nhánh ticket/*, fix/review đã merge.
+## Done in session 2
+- Step 7: all 11 items of `review-fixes.md` on `fix/review`, merged (`fd0ffbc`). After merging: typecheck, lint, 244/244 tests, smoke all pass.
+- Random 500s in tests (item 5): the test Postgres stalls on I/O, and Prisma transactions over 5s expire. Turned off fsync for the test Postgres and set a small pool; before that about 1 in 3 full test runs failed, now about 1 in 14 runs has one failing test (a timeout acquiring a connection, or a 500 of unknown cause). Still open, not pursued further.
+- Step 3: deleted every agent worktree and the merged ticket/*, fix/review branches.
 
-## Còn lại
-1. Giao diện Tailwind: đã chuyển thẳng trên nhánh tích hợp (`b3dbbda`, 2026-10-28), không merge `ui/tailwind`. Website dùng Tailwind/Shadcn, admin giữ `admin.css` (selector chung đã gắn phạm vi `.admin-shell`). Typecheck, lint, smoke qua; đã xem bằng mắt các trang khách và /admin/login (sửa /admin/login bỏ layout website, `b32274a`). Còn: xem các trang admin sau đăng nhập, quyết định xóa nhánh `ui/tailwind`.
-2. Báo cáo nhánh tích hợp và danh sách cần chủ doanh nghiệp xác nhận (dưới đây).
+## Remaining
+1. Tailwind UI: moved directly onto the integration branch (`b3dbbda`, 2026-10-28), without merging `ui/tailwind`. The website uses Tailwind/Shadcn, the admin keeps `admin.css` (shared selectors scoped to `.admin-shell`). Typecheck, lint, smoke pass; the customer pages and /admin/login were checked by eye (fixed /admin/login to drop the website layout, `b32274a`). Left: look at the admin pages after sign-in, decide whether to delete the `ui/tailwind` branch.
+2. Report on the integration branch and the list needing owner confirmation (below).
 
-## Cần chủ doanh nghiệp xác nhận
-- 07: ẩn danh mục thì ẩn cả nhánh con trên website.
-- 08: giá trị seed của schema thuộc tính; size/màu nhập tự do.
-- 05: Resend làm nhà cung cấp email; chặn đăng ký (503) khi chưa xuất bản chính sách bảo mật.
-- 06: ngưỡng giới hạn tần suất (đăng nhập 10/15 phút theo email, 50 theo IP; quên mật khẩu 3/giờ theo email, 20 theo IP); link đặt lại hết hạn sau 1 giờ.
-- 12: ngưỡng gõ sai 0,6; khớp tiền tố SKU từ 3 ký tự; chưa chọn nhóm hàng thì chỉ lọc được giới tính, giá, nhóm hàng; chỉ mục tìm kiếm cập nhật khi xuất bản.
-- Đã quyết khi review (đã làm): đổi giá của sản phẩm đã xuất bản lên website ngay, không cần xuất bản lại; cam kết có bằng chứng đi theo bản xuất bản.
+## Needs owner confirmation
+- 07: hiding a category hides its whole subtree on the website.
+- 08: the seeded attribute schema values; free-text size/colour.
+- 05: Resend as the email provider; blocking sign-up (503) until the privacy policy is published.
+- 06: rate limit thresholds (sign-in 10/15 minutes per email, 50 per IP; forgotten password 3/hour per email, 20 per IP); reset links expire after 1 hour.
+- 12: typo threshold 0.6; SKU prefix matching from 3 characters; without a product group selected only gender, price and product group can be filtered; the search index updates only on publish.
+- Decided during review (done): price changes on a published product reach the website immediately, without republishing; evidence-backed commitments follow the published version.
 
-## Chẩn đoán test chập chờn (/diagnosing-bugs), 2026-10-28
-- Triệu chứng: `Connection terminated due to connection timeout` (pg-pool). Tái hiện: 3 bộ test đầy đủ song song thì 5/6 lượt đỏ.
-- Nguyên nhân (đã đo): có những khoảng 10–40 giây mà kết nối mới từ Windows vào container Postgres test không tới được Postgres. Trong lúc đó Postgres vẫn khỏe (`pg_isready` bên trong container chạy đều, log không có `connection received` của test), worker Node vẫn khỏe (độ trễ event loop khoảng 50 ms), TCP tới proxy cục bộ của Docker vẫn xong ngay (`SYN_SENT`=0). Đợt treo xảy ra riêng theo từng container. Tức là lớp chuyển cổng của Docker Desktop trên Windows bị đứng.
-- Đã loại: Postgres thiếu CPU; event loop nghẽn; cạn cổng tạm (khoảng 1.600 TIME_WAIT/15.700); riêng đường IPv6 (127.0.0.1 vẫn đỏ); mở kết nối quá dày (bỏ pg-boss khỏi test không gửi mail, giảm khoảng 75% kết nối, vẫn treo và còn tệ hơn vì truy vấn đầu tiên của pg-boss chờ 10s rồi nuốt lỗi, vô tình che đợt treo cho Prisma). Đã khôi phục.
-- Chưa sửa. Code app không có lỗi; cần chọn cách xử lý môi trường (chạy test API trong container Linux, dựa vào CI Linux, hoặc nới timeout kết nối trong test).
+## Diagnosing flaky tests (/diagnosing-bugs), 2026-10-28
+- Symptom: `Connection terminated due to connection timeout` (pg-pool). Reproduction: 3 full suites in parallel fail 5 runs out of 6.
+- Cause (measured): there are 10–40 second windows in which new connections from Windows into the test Postgres container never reach Postgres. Meanwhile Postgres stays healthy (`pg_isready` inside the container runs steadily, the log has no `connection received` from the tests), the Node workers stay healthy (event loop latency around 50 ms), TCP to Docker's local proxy completes immediately (`SYN_SENT`=0). Stalls happen per container. So Docker Desktop's port forwarding layer on Windows freezes.
+- Ruled out: Postgres short of CPU; a blocked event loop; ephemeral port exhaustion (about 1,600 TIME_WAIT/15,700); the IPv6 path alone (127.0.0.1 still fails); opening connections too often (removing pg-boss from tests that send no mail cut about 75% of connections, still stalled and even worse because pg-boss's first query waits 10s then swallows the error, accidentally masking stalls for Prisma). Restored.
+- Not fixed. The app code has no bug; an environment approach is needed (run API tests in a Linux container, rely on Linux CI, or loosen the connection timeout in tests).
 
-## Chạy local để xem sản phẩm (2026-10-28)
-- `.env` local bật `COMPOSE_PROFILES=local` (SeaweedFS làm S3, `s3.localhost:9000`); `pnpm demo-seed` dựng cửa hàng mẫu. Owner demo: `chu-shop@example.com` / `mat-khau-demo-local`.
-- DB dev còn dữ liệu rác từ 22–23/10: trang `smoke-chinh-sach` (tiêu đề lỗi encoding, hiện ở chân trang), 3 nhân viên cũ không rõ mật khẩu.
-- Chủ dự án tạm chưa làm VPS/Cloudflare/Sentry (ticket 15/16).
+## Running locally to see the product (2026-10-28)
+- The local `.env` sets `COMPOSE_PROFILES=local` (SeaweedFS as S3, `s3.localhost:9000`); `pnpm demo-seed` builds a sample shop. Demo owner: `chu-shop@example.com` / `mat-khau-demo-local`.
+- The dev DB still has junk data from 22–23/10: page `smoke-chinh-sach` (title with broken encoding, shown in the footer), 3 old staff accounts with unknown passwords.
+- The project owner is holding off on VPS/Cloudflare/Sentry for now (tickets 15/16).

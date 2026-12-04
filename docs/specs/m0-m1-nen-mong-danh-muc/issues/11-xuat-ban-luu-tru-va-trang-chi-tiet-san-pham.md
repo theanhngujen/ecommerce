@@ -1,52 +1,52 @@
-# 11: Xuất bản, lưu trữ và trang chi tiết sản phẩm
+# 11: Publishing, archiving and the product detail page
 
 **What to build:**
-- Nhân viên xuất bản sản phẩm khi đã đủ điều kiện, hoặc lưu trữ sản phẩm không còn kinh doanh mà không mất lịch sử.
-- Nhân viên gắn các chính sách áp dụng (đổi trả, bảo hành) vào sản phẩm.
-- Khách mở trang chi tiết sản phẩm trên điện thoại và thấy:
-  - ảnh lớn;
-  - bộ chọn biến thể, chỉ cho chọn những tổ hợp có thật; khi chọn thì giá, SKU và ảnh đổi theo; mỗi biến thể có URL riêng theo SKU, chia sẻ được;
-  - giá hãng gạch ngang có nhãn "Giá hãng" (nếu có) và giá bán;
-  - thông số đặc trưng của nhóm hàng, có nhãn lấy từ schema;
-  - bảng size, hướng dẫn sử dụng/bảo quản;
-  - thông tin nguồn gốc công bố;
-  - liên kết tới các chính sách áp dụng.
-- Trang danh mục và trang thương hiệu hiển thị thẻ sản phẩm có giá "từ X ₫".
+- Staff publish a product once it qualifies, or archive a product no longer sold without losing history.
+- Staff attach the applicable policies (returns, warranty) to a product.
+- Customers open the product detail page on a phone and see:
+  - large images;
+  - a variant picker allowing only combinations that exist; choosing changes the price, SKU and image; each variant has its own shareable URL by SKU;
+  - the struck-through brand price labelled "Giá hãng" (brand price, if any) and the sale price;
+  - the product group's characteristic specs, with labels from the schema;
+  - the size chart, usage/care instructions;
+  - published origin information;
+  - links to the applicable policies.
+- Category pages and brand pages show product cards with a "từ X ₫" (from X ₫) price.
 
-**Blocked by:** 04 (Trang nội dung có phiên bản và footer pháp lý), 10 (Ảnh sản phẩm và logo thương hiệu)
+**Blocked by:** 04 (Versioned content pages and the legal footer), 10 (Product images and brand logos)
 
-**Prototype:** nhánh `prototype/vong-doi-san-pham`, file `api/src/catalog/PROTOTYPE-vong-doi-san-pham.html`. Module `Catalog` trong file (hàm `apply`, `customerView`, `invariants`) đã được chạy thử với các quy tắc vòng đời ở ticket 09 và 11; có thể lấy làm điểm xuất phát.
+**Prototype:** branch `prototype/vong-doi-san-pham`, file `api/src/catalog/PROTOTYPE-vong-doi-san-pham.html`. The `Catalog` module in the file (functions `apply`, `customerView`, `invariants`) was tried out with the lifecycle rules of tickets 09 and 11; it can serve as a starting point.
 
 **Status:** resolved
 
-- [x] Chỉ xuất bản được sản phẩm có ít nhất 1 biến thể đang bán và ít nhất 1 ảnh. Không đủ thì bị từ chối kèm lý do
-- [x] Lưu trữ thì sản phẩm biến mất khỏi API công khai nhưng vẫn còn trong admin cùng toàn bộ audit. Có thể đưa về nháp
-- [x] Chuyển trạng thái hợp lệ: Nháp → Đã xuất bản; Nháp → Lưu trữ; Đã xuất bản → Lưu trữ; Lưu trữ → Nháp. Không gỡ xuất bản thẳng về Nháp: lưu trữ là cách duy nhất để gỡ sản phẩm khỏi website
-- [x] Không gỡ được ảnh cuối cùng của sản phẩm `published` (giống quy tắc biến thể đang bán cuối cùng ở ticket 09); lỗi gợi ý lưu trữ sản phẩm
-- [x] Gắn được chính sách vào sản phẩm (tham chiếu trang nội dung loại chính sách ở ticket 04)
-- [x] API công khai lấy chi tiết sản phẩm theo slug, trả về: thông tin sản phẩm, schema để hiển thị nhãn, các biến thể đang bán kèm tổ hợp thuộc tính, giá và ảnh, và các chính sách. Sản phẩm draft hoặc archived trả 404
-- [x] API danh sách theo danh mục (gồm cả danh mục con) và theo thương hiệu trả về thẻ sản phẩm: giá thấp nhất trong các biến thể đang bán, giá hãng tương ứng, ảnh đại diện
-- [x] Trang chi tiết sản phẩm render SSR. Chọn biến thể qua tham số SKU trên URL; mở URL có SKU thì biến thể đó được chọn sẵn
-- [x] Xuất bản và lưu trữ đều ghi audit
-- [x] Có test qua HTTP cho các trường hợp:
-  - xuất bản thiếu biến thể hoặc thiếu ảnh bị từ chối;
-  - gỡ ảnh cuối cùng của sản phẩm `published` bị từ chối;
-  - đưa sản phẩm `published` thẳng về nháp bị từ chối; lưu trữ từ nháp được chấp nhận;
-  - sản phẩm draft hoặc archived không xuất hiện ở API công khai;
-  - giá "từ X" đúng là giá thấp nhất của biến thể đang bán;
-  - biến thể ngừng bán không được trả về
+- [x] Only products with at least 1 on-sale variant and at least 1 image can be published. Otherwise rejected with the reason
+- [x] Archiving makes the product disappear from the public API but it stays in the admin with its full audit. It can be moved back to draft
+- [x] Valid transitions: Draft → Published; Draft → Archived; Published → Archived; Archived → Draft. No direct unpublish back to Draft: archiving is the only way to take a product off the website
+- [x] The last image of a `published` product cannot be removed (like the last on-sale variant rule in ticket 09); the error suggests archiving the product
+- [x] Policies can be attached to a product (referencing ticket 04's policy content pages)
+- [x] The public API gets product detail by slug, returning: product information, the schema for displaying labels, the on-sale variants with their attribute combinations, prices and images, and the policies. Draft or archived products return 404
+- [x] List APIs by category (including subcategories) and by brand return product cards: the lowest price among on-sale variants, the matching brand price, a main image
+- [x] The product detail page is SSR rendered. The variant is chosen through an SKU parameter in the URL; opening a URL with an SKU preselects that variant
+- [x] Publishing and archiving both write audit records
+- [x] HTTP tests for:
+  - publishing without variants or without images is rejected;
+  - removing the last image of a `published` product is rejected;
+  - moving a `published` product straight to draft is rejected; archiving from draft is accepted;
+  - draft or archived products do not appear in the public API;
+  - the "from X" price really is the lowest on-sale variant price;
+  - discontinued variants are not returned
 
-**Quyết định khi triển khai (2026-10-23):**
-- Snapshot đã xuất bản (CODING_STANDARDS): mỗi lần xuất bản tạo một dòng `product_version` (migration `20261025001100_product_publishing`, append-only bằng trigger như `content_page_version`) chứa `snapshot` JSONB `ProductSnapshot` (`api/src/catalog/publication.ts`): mọi trường khách thấy, chỉ biến thể đang bán kèm giá, ảnh (key storage, alt, biến thể gắn), id trang chính sách. Cột chép ra để lọc/sắp xếp: `slug, product_type, brand_id, category_id, from_price, from_compare_at_price, published_at`. `product.live_version_id` trỏ phiên bản khách đang thấy; check constraint `status = published` ⇔ có `live_version_id`. API công khai chỉ đọc từ phiên bản này; tên thương hiệu, danh mục, schema thuộc tính và tiêu đề trang chính sách đọc từ chính chúng (không phải trường của bản soạn sản phẩm). Ticket 12 nên lọc/tìm trên `product_version` của `live_version_id`.
-- Hệ quả: sửa sản phẩm, biến thể, **giá**, ảnh, chính sách của sản phẩm đã xuất bản chỉ hiện với khách sau khi "Xuất bản thay đổi" (`PUT …/status` với `published` khi đang xuất bản). Admin có `hasUnpublishedChanges`. **Cần chủ doanh nghiệp xác nhận**: kế toán (`price.edit`) đổi giá thì cần người có `catalog.edit` xuất bản lại mới có hiệu lực; chưa cấp quyền xuất bản cho `price.edit`.
-- Vì vậy không cần chặn xóa giá biến thể đang bán của sản phẩm `published` (mục mở của ticket 09): giá khách thấy nằm trong snapshot; xuất bản lại thì bị từ chối tới khi có giá. Điều kiện xuất bản: ít nhất một biến thể đang bán, mọi biến thể đang bán có giá, ít nhất một ảnh; lỗi 409 kèm `fields` (`variants`, `variants.N.price`, `images`).
-- API quản trị (quyền `catalog.edit`, quyền có sẵn): `PUT /api/admin/products/:id/status` (`ChangeProductStatusRequest`), `PUT /api/admin/products/:id/policies` (`ProductPoliciesRequest { pageIds }`, chỉ trang loại `policy`, sai thì 400 trên `pageIds.N`), `GET /api/admin/products/policy-pages` (`PolicyPageOptionList`, quyền xem sản phẩm, để người soạn sản phẩm không cần `content.edit`). `GET /api/admin/products/:id` nay trả `AdminProductDetail` (thêm `policyPageIds, liveVersion, hasUnpublishedChanges`). Route trong `api/src/routes/admin-product-publishing.ts`.
-- Chuyển trạng thái: published → draft và archived → published bị 409 trên `status`; giữ nguyên trạng thái hoặc xuất bản lại không đổi gì thì 200, không ghi audit, không tạo phiên bản. Audit `catalog.product.publish|archive|unarchive` (`entityType: 'product'`, `{ status, liveVersion }`), `catalog.product.policies` (`{ policyPageIds }`). Lưu trữ giữ nguyên sản phẩm, phiên bản cũ và audit.
-- Slug chỉ duy nhất trong bản soạn, nên khi xuất bản kiểm thêm không sản phẩm nào khác đang dùng slug đó trên website (khóa `pg_advisory_xact_lock`), trùng thì 409 trên `slug`. Đổi slug rồi xuất bản lại thì URL cũ 404 (chuyển hướng để ticket 14).
-- Ảnh: không gỡ được ảnh cuối cùng của sản phẩm `published` (409 trên `imageId`, gợi ý lưu trữ). Gỡ ảnh còn nằm trong phiên bản khách đang thấy thì giữ file trên storage; file được xóa khi xuất bản lại hoặc lưu trữ. Ảnh chỉ gắn với biến thể ngừng bán không vào snapshot.
-- Xóa danh mục mà phiên bản đã xuất bản (kể cả phiên bản cũ) còn tham chiếu thì 409.
-- API công khai: `GET /api/products?category=&brand=&page=` (`ProductCardList`, 24/trang, mới xuất bản trước; danh mục gồm mọi danh mục con kể cả đang ẩn; slug không có thì rỗng) và `GET /api/products/:slug` (`PublicProduct`: `attributeSchema` để hiển thị nhãn, `variants` đang bán, `images` kèm `skus`, `policies` chỉ trang đã xuất bản, `brand.slug`/`category` là `null` khi đang ẩn). Thẻ: `fromPrice` thấp nhất, `compareAtPrice` của chính biến thể đó, ảnh đầu tiên. `GET /api/brands/:slug` nay trả `logo`.
-- Web: `/san-pham/[slug]` SSR, `?sku=` chọn biến thể; mỗi lựa chọn là link tới SKU của một biến thể có thật gần nhất với lựa chọn hiện tại (chọn được cả khi chưa có JavaScript). `ProductCardGrid` trên `/danh-muc/[slug]` và `/thuong-hieu/[slug]` (phân trang `?trang=`, trang thương hiệu có logo). Admin: mục "Xuất bản" và "Chính sách áp dụng" trong `/admin/products/:id`. `scripts/smoke.ts` dựng một sản phẩm đã xuất bản và kiểm các trang trên.
-- Gộp ticket 13: `PublicProduct.commitments` (`publicCommitments`), hiển thị bằng `EvidencedCommitments` ngay sau thông tin nguồn gốc công bố; bỏ route tạm `GET /api/products/:slug/commitments`. Cam kết đọc trực tiếp, không qua snapshot (giữ quyết định đang chờ chủ doanh nghiệp xác nhận ở ticket 13). Smoke dựng thêm một cam kết bảo hành.
-- Còn mở: thẻ meta/canonical/schema.org để ticket 14; tìm kiếm, bộ lọc để ticket 12.
-- Sau code review (2026-10-24): cam kết có bằng chứng giờ nằm trong `ProductSnapshot.commitments`, chép lúc xuất bản; trang khách đọc từ snapshot. Phiên bản cũ chưa có trường này đọc ra rỗng. Đổi giá biến thể đã xuất bản lên website ngay (xem ticket 09). Nhãn thuộc tính trên trang khách vẫn đọc từ schema hiện tại, không theo snapshot: đã biết, giữ nguyên.
+**Implementation decisions (2026-10-23):**
+- Published snapshot (CODING_STANDARDS): each publish creates a `product_version` row (migration `20261025001100_product_publishing`, append-only through a trigger like `content_page_version`) holding a `snapshot` JSONB `ProductSnapshot` (`api/src/catalog/publication.ts`): every field customers see, only on-sale variants with prices, images (storage key, alt, attached variants), policy page ids. Columns copied out for filtering/sorting: `slug, product_type, brand_id, category_id, from_price, from_compare_at_price, published_at`. `product.live_version_id` points at the version customers see; check constraint `status = published` ⇔ has a `live_version_id`. The public API reads only from this version; brand and category names, the attribute schema and policy page titles are read from their own records (not fields of the product draft). Ticket 12 should filter/search on the `product_version` of `live_version_id`.
+- Consequence: edits to the product, variants, **prices**, images and policies of a published product only show to customers after "Xuất bản thay đổi" (publish changes; `PUT …/status` with `published` while already published). The admin has `hasUnpublishedChanges`. **Needs owner confirmation**: an accountant (`price.edit`) changing a price needs someone with `catalog.edit` to republish before it takes effect; `price.edit` has not been given publish rights.
+- So there is no need to block clearing the price of an on-sale variant of a `published` product (ticket 09's open item): the price customers see is in the snapshot; republishing is rejected until there is a price. Publish conditions: at least one on-sale variant, every on-sale variant has a price, at least one image; errors are 409 with `fields` (`variants`, `variants.N.price`, `images`).
+- Admin API (permission `catalog.edit`, an existing one): `PUT /api/admin/products/:id/status` (`ChangeProductStatusRequest`), `PUT /api/admin/products/:id/policies` (`ProductPoliciesRequest { pageIds }`, only `policy` pages, otherwise 400 on `pageIds.N`), `GET /api/admin/products/policy-pages` (`PolicyPageOptionList`, product view permission, so product editors don't need `content.edit`). `GET /api/admin/products/:id` now returns `AdminProductDetail` (adding `policyPageIds, liveVersion, hasUnpublishedChanges`). Routes in `api/src/routes/admin-product-publishing.ts`.
+- Transitions: published → draft and archived → published are 409 on `status`; keeping the same status or republishing with no change gives 200, writes no audit, creates no version. Audits `catalog.product.publish|archive|unarchive` (`entityType: 'product'`, `{ status, liveVersion }`), `catalog.product.policies` (`{ policyPageIds }`). Archiving keeps the product, old versions and audit.
+- Slugs are only unique among drafts, so publishing also checks that no other product on the website uses that slug (locked with `pg_advisory_xact_lock`), a clash is 409 on `slug`. Changing the slug and republishing makes the old URL 404 (redirects left for ticket 14).
+- Images: the last image of a `published` product cannot be removed (409 on `imageId`, suggesting archiving). Removing an image still in the version customers see keeps its files on storage; the files are deleted on republish or archive. Images attached only to discontinued variants do not enter the snapshot.
+- Deleting a category still referenced by a published version (including old versions) is 409.
+- Public API: `GET /api/products?category=&brand=&page=` (`ProductCardList`, 24 per page, most recently published first; a category includes all subcategories even hidden ones; an unknown slug gives an empty list) and `GET /api/products/:slug` (`PublicProduct`: `attributeSchema` for displaying labels, on-sale `variants`, `images` with `skus`, `policies` only published pages, `brand.slug`/`category` are `null` when hidden). Cards: the lowest `fromPrice`, that same variant's `compareAtPrice`, the first image. `GET /api/brands/:slug` now returns `logo`.
+- Web: `/san-pham/[slug]` SSR, `?sku=` selects the variant; each option is a link to the SKU of the existing variant closest to the current selection (works even without JavaScript). `ProductCardGrid` on `/danh-muc/[slug]` and `/thuong-hieu/[slug]` (paging with `?trang=`, the brand page shows the logo). Admin: "Xuất bản" (publish) and "Chính sách áp dụng" (applicable policies) sections in `/admin/products/:id`. `scripts/smoke.ts` builds a published product and checks the pages above.
+- Merged with ticket 13: `PublicProduct.commitments` (`publicCommitments`), shown with `EvidencedCommitments` right after the published origin information; the temporary route `GET /api/products/:slug/commitments` was dropped. Commitments are read live, not through the snapshot (keeping the decision awaiting owner confirmation in ticket 13). Smoke also builds a warranty commitment.
+- Still open: meta tags/canonical/schema.org left for ticket 14; search and filters left for ticket 12.
+- After code review (2026-10-24): evidence-backed commitments now live in `ProductSnapshot.commitments`, copied at publish; the customer page reads them from the snapshot. Old versions without this field read as empty. Price changes on published variants reach the website immediately (see ticket 09). Attribute labels on the customer page still read from the current schema, not the snapshot: known, kept as is.
