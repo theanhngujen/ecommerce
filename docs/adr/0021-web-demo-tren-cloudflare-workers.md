@@ -1,47 +1,47 @@
-# Web demo chạy trên Cloudflare Workers thay cho Netlify
+# The demo web runs on Cloudflare Workers instead of Netlify
 
-Thay phần web của ADR 0011. Từ 2026-12-02, web Nuxt, admin SPA (ADR 0019) và proxy `/api` chạy trên một Cloudflare Worker gói Free, tên `shop`, ở địa chỉ `https://shop.ateliere.workers.dev`. Các phần khác giữ nguyên: API ở Render, Postgres ở Neon, ảnh ở R2.
+Replaces the web part of ADR 0011. Since 2026-12-02 the Nuxt web, the admin SPA (ADR 0019) and the `/api` proxy run on one Cloudflare Worker on the Free plan, named `shop`, at `https://shop.ateliere.workers.dev`. Everything else stays: the API on Render, Postgres on Neon, images on R2.
 
-Lý do bỏ Netlify:
+Why Netlify was dropped:
 
-- Netlify Free hết credit từ 2026-11-23 và dừng deploy production, nên các bản sửa web (PR #17, admin SPA của PR #33) không lên được.
-- Người dùng đã có tài khoản Cloudflare cho R2.
-- Người dùng chưa có tên miền, nên dùng subdomain `workers.dev`.
+- Netlify Free ran out of credits on 2026-11-23 and stopped production deploys, so web fixes (PR #17, the admin SPA of PR #33) could not go live.
+- The user already had a Cloudflare account for R2.
+- The user has no domain yet, so the `workers.dev` subdomain is used.
 
-## Cách chạy
+## How it runs
 
-- **Build:** `node scripts/build-web-cloudflare.ts` build Nuxt với `NITRO_PRESET=cloudflare_module`, rồi chép `admin/dist` vào `web/.output/public/admin`. `pnpm deploy:web` build xong thì chạy luôn `wrangler deploy`, cấu hình đọc từ `web/wrangler.jsonc`.
-- **Proxy `/api`:** `web/cloudflare/api-proxy.ts` chuyển request sang `NUXT_API_BASE`. Web và API vẫn cùng origin như sau Caddy, nên cookie refresh (host-only, `SameSite=Strict`) chạy mà không cần CORS.
-- **IP khách:** proxy **ghi đè** `X-Forwarded-For` bằng `CF-Connecting-IP`. Header này do Cloudflare đặt, khách không giả được.
-- **Admin:** file tĩnh dưới `/admin` do Workers assets trả thẳng. Đường dẫn nào không có file (route của SPA) thì `web/cloudflare/admin-fallback.ts` trả `/admin/`, với `no-store` và `noindex`. File thiếu dưới `/admin/assets/` trả 404.
-- **Chỉ bật trên Cloudflare:** hai handler trên chỉ đăng ký khi build cho Cloudflare. Local vẫn chạy Caddy như cũ.
+- **Build:** `node scripts/build-web-cloudflare.ts` builds Nuxt with `NITRO_PRESET=cloudflare_module`, then copies `admin/dist` into `web/.output/public/admin`. `pnpm deploy:web` runs `wrangler deploy` right after the build, with configuration read from `web/wrangler.jsonc`.
+- **`/api` proxy:** `web/cloudflare/api-proxy.ts` forwards requests to `NUXT_API_BASE`. The web and the API still share one origin as they do behind Caddy, so the refresh cookie (host-only, `SameSite=Strict`) works without CORS.
+- **Customer IP:** the proxy **overwrites** `X-Forwarded-For` with `CF-Connecting-IP`. Cloudflare sets that header, so customers cannot fake it.
+- **Admin:** static files under `/admin` are served directly by Workers assets. For paths with no file (SPA routes), `web/cloudflare/admin-fallback.ts` returns `/admin/`, with `no-store` and `noindex`. Missing files under `/admin/assets/` return 404.
+- **Cloudflare only:** both handlers are registered only in the Cloudflare build. Local runs still use Caddy as before.
 
-## Bản thử 2026-12-01
+## Trial 2026-12-01
 
-Thử trước bằng `wrangler dev` trên máy, rồi deploy thật song song với Netlify. Đo bằng curl, `wrangler tail` và truy vấn chỉ đọc vào Neon. Người dùng tự thử trên trình duyệt: đăng nhập khách và admin, tải lại trang, đặt đơn.
+First tried with `wrangler dev` locally, then deployed for real alongside Netlify. Measured with curl, `wrangler tail` and read-only queries against Neon. The user tried it in a browser: customer and admin sign-in, page reloads, placing an order.
 
-| Kiểm tra                                                        | Kết quả                                                                                           |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| SSR trang chủ, sản phẩm, danh mục, tìm kiếm, đăng nhập, sitemap | 200, 0,2–1 giây khi API thức                                                                      |
-| Admin `/admin/`, `/admin/login`, `/admin/orders/...`            | 200, `no-store`                                                                                   |
-| Proxy `/api`, GET và POST kèm body, header `x-client`           | Chạy, lỗi đăng nhập trả đúng 401                                                                  |
-| CPU mỗi request                                                 | Khi nóng: 11–44 ms. Khi isolate mới khởi động: tới 190 ms. Lấy từ cache: 2 ms. 34/34 request `ok` |
-| Bundle                                                          | Khoảng 355 KB gzip, giới hạn gói Free là 3 MB                                                     |
+| Check                                                           | Result                                                                                              |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| SSR of home, product, category, search, sign-in pages, sitemap  | 200, 0.2–1 seconds while the API is awake                                                           |
+| Admin `/admin/`, `/admin/login`, `/admin/orders/...`            | 200, `no-store`                                                                                     |
+| `/api` proxy, GET and POST with a body, `x-client` header       | Works; a sign-in error correctly returns 401                                                        |
+| CPU per request                                                 | Warm: 11–44 ms. Fresh isolate: up to 190 ms. From cache: 2 ms. 34/34 requests `ok`                  |
+| Bundle                                                          | About 355 KB gzipped; the Free plan limit is 3 MB                                                   |
 
-**Lỗi tìm thấy khi thử.** Bản đầu dùng `routeRules` với `proxy`. Nó chuyển nguyên `X-Forwarded-For` khách tự gửi, nên khi gửi kèm `203.0.113.7`, API ghi IP giả đó vào rate limit. Request bình thường thì không ra IP của khách. Đã kiểm bằng cách băm `login:ip:customer:<ip>` rồi so với `rate_limit_bucket`. Sau khi ghi đè header, cả request thường lẫn request có IP giả đều được tính vào đúng IPv6 thật của người thử.
+**A bug found during the trial.** The first version used `routeRules` with `proxy`. It passed on the `X-Forwarded-For` the customer sent, so when `203.0.113.7` was sent along, the API recorded that fake IP in the rate limit. Normal requests did not produce the customer's IP either. Checked by hashing `login:ip:customer:<ip>` and comparing with `rate_limit_bucket`. After overwriting the header, both normal requests and requests with a fake IP were counted against the tester's real IPv6 address.
 
 ## Considered Options
 
-- **Giữ Netlify:** phải chờ chu kỳ credit sau, hoặc trả tiền.
-- **Cloudflare Pages:** chạy cùng runtime Workers. Cloudflare khuyên dùng Workers cho dự án mới.
-- **Workers Paid (5 USD/tháng):** CPU tới 30 giây mỗi request. Người dùng chọn gói Free.
-- **Chuyển cả API lên Workers:** phải viết lại `pg-boss` bằng Cron Triggers/Queues. Sửa quá lớn.
+- **Keep Netlify:** wait for the next credit cycle, or pay.
+- **Cloudflare Pages:** runs on the same Workers runtime. Cloudflare recommends Workers for new projects.
+- **Workers Paid (5 USD/month):** up to 30 seconds of CPU per request. The user chose the Free plan.
+- **Move the API to Workers too:** `pg-boss` would have to be rewritten with Cron Triggers/Queues. Too large a change.
 
 ## Consequences
 
-- **CPU vượt mức gói Free.** Gói Free cho 10 ms CPU mỗi request, SSR dùng nhiều hơn. Cloudflare hiện vẫn cho chạy, nhưng khi bị siết thì khách thấy lỗi 1102. Nếu lỗi này xuất hiện thì lên gói Paid; không phải sửa code.
-- **`TRUST_PROXY=5` vẫn đúng cho đường đi qua Worker.** Worker chỉ ghi một IP vào `X-Forwarded-For`, nên chuỗi ngắn hơn 5 tầng và Express lấy địa chỉ trái nhất, chính là IP Worker vừa ghi. Với lưu lượng qua Worker, mọi giá trị bằng hoặc lớn hơn số tầng thật đều cho ra đúng IP.
-- **Khóa giữa Worker và API (2026-12-02):** trước đó, ai gọi thẳng `atelier-demo-api.onrender.com` thì chuỗi proxy ngắn hơn 5 tầng, nên giả được IP và lách rate limit theo IP. Nay Worker gửi kèm `X-Proxy-Secret` (Worker secret `NUXT_PROXY_SECRET`), và API chỉ đọc `X-Forwarded-For` khi khóa khớp (`PROXY_SECRET`, `api/src/core/middleware/proxy-secret.ts`). Không có khóa thì header bị bỏ, `req.ip` là địa chỉ kết nối, nên mọi người gọi thẳng dùng chung một IP. Request SSR của Worker không mang khóa nhưng không đụng route nào có rate limit theo IP. Thứ tự bật: đặt khóa cho Worker và deploy web trước, rồi mới đặt `PROXY_SECRET` trên Render; làm ngược lại thì mọi khách bị tính chung một IP.
-- **Deploy:** chạy tay bằng `pnpm deploy:web`. Muốn tự deploy khi merge vào `main` thì nối repo trong mục Builds của Worker (`docs/deploy.md`).
-- **Cache:** cache SWR 60 giây của Nuxt chỉ nằm trong bộ nhớ từng isolate, nên mất khi isolate được thay mới.
-- **Đổi tên miền:** chỉ cần sửa `NUXT_PUBLIC_SITE_URL` trong `web/wrangler.jsonc` và `SITE_URL` trên Render.
+- **CPU exceeds the Free plan.** The Free plan gives 10 ms of CPU per request, and SSR uses more. Cloudflare currently still lets it run, but if it tightens, customers see error 1102. If that error appears, move to the Paid plan; no code changes needed.
+- **`TRUST_PROXY=5` still holds for traffic through the Worker.** The Worker writes only one IP into `X-Forwarded-For`, so the chain is shorter than 5 hops and Express takes the leftmost address, which is the IP the Worker just wrote. For traffic through the Worker, any value equal to or greater than the real hop count yields the right IP.
+- **Key between the Worker and the API (2026-12-02):** previously, anyone calling `atelier-demo-api.onrender.com` directly had a proxy chain shorter than 5 hops, so they could fake an IP and bypass the per-IP rate limit. Now the Worker sends `X-Proxy-Secret` (Worker secret `NUXT_PROXY_SECRET`), and the API reads `X-Forwarded-For` only when the key matches (`PROXY_SECRET`, `api/src/core/middleware/proxy-secret.ts`). Without the key the header is dropped and `req.ip` is the connection address, so everyone calling directly shares one IP. The Worker's SSR requests carry no key but touch no route with a per-IP rate limit. Order of enabling: set the key on the Worker and deploy the web first, then set `PROXY_SECRET` on Render; done the other way round, every customer is counted under one IP.
+- **Deploys:** run by hand with `pnpm deploy:web`. To deploy automatically on merge to `main`, connect the repo under the Worker's Builds section (`docs/deploy.md`).
+- **Cache:** Nuxt's 60-second SWR cache lives only in each isolate's memory, so it is lost when the isolate is replaced.
+- **Changing the domain:** only `NUXT_PUBLIC_SITE_URL` in `web/wrangler.jsonc` and `SITE_URL` on Render need changing.

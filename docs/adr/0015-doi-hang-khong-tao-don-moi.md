@@ -1,20 +1,20 @@
-# Đổi hàng không tạo đơn mới; chỉ đổi cùng sản phẩm, cùng giá
+# An exchange does not create a new order; only the same product at the same price
 
-Đổi hàng (GLOSSARY) là một phần của **yêu cầu hỗ trợ** gắn với đơn gốc, không phải một đơn mới. Khách chỉ đổi được sang một biến thể khác của **cùng sản phẩm** mà giá bán hiện tại **bằng** giá của dòng đơn, nên không có tiền nào đổi chủ. Trình tự:
+An exchange (GLOSSARY) is part of a **support request** attached to the original order, not a new order. Customers can only exchange for another variant of the **same product** whose current price **equals** the order line's price, so no money changes hands. The sequence:
 
-1. Nhân viên chấp nhận yêu cầu: hệ thống giữ hàng biến thể mới ngay, để không bị bán mất.
-2. Kho nhận hàng khách gửi về: nhập lại tồn hoặc ghi hỏng, sổ loại `return`.
-3. Kho bàn giao biến thể mới, có mã vận đơn: sổ xuất bán, trỏ về đơn gốc.
+1. Staff accept the request: the system reserves the new variant right away, so it is not sold to someone else.
+2. The warehouse receives the goods the customer sends back: return to stock or record as damaged, ledger type `return`.
+3. The warehouse hands over the new variant, with a tracking number: a sale issue line, pointing back to the original order.
 
-Dòng đơn giữ nguyên snapshot lúc đặt mua. Yêu cầu ghi lại "từ biến thể A sang biến thể B, số lượng n", nên hệ thống biết khách đang giữ biến thể nào.
+The order line keeps its snapshot from checkout. The request records "from variant A to variant B, quantity n", so the system knows which variant the customer holds.
 
 ## Considered Options
 
-- **Đơn đổi riêng** (đơn giá 0 hoặc thu chênh lệch). Cách này phải xử lý chênh lệch giá, mã giảm giá đã dùng, phí giao và một lần thanh toán mới, trong khi nhu cầu thật là đổi size hay đổi màu cùng giá.
-- **Trả hàng rồi đặt mua lại.** Khách phải nhận tiền hoàn rồi trả tiền lại. Giá có thể đã đổi, hoặc hàng có thể đã hết, giữa hai bước. Đổi sang sản phẩm khác hay giá khác vẫn đi đường này.
+- **A separate exchange order** (zero price, or charging the difference). This means handling price differences, vouchers already used, shipping fees and a new payment, while the real need is changing size or colour at the same price.
+- **Return, then check out again.** The customer has to receive a refund and then pay again. The price may change, or the goods may sell out, between the two steps. Exchanges for a different product or a different price still go this way.
 
 ## Consequences
 
-- Báo cáo (M7) đọc hàng xuất đi từ sổ xuất nhập: một đơn có thể có nhiều dòng xuất bán (lần giao đầu và các lần giao đổi), không chỉ một.
-- Giao biến thể mới chỉ sau khi đã nhận hàng cũ. Như vậy đổi hàng chậm hơn, nhưng không mất hàng khi khách không gửi trả.
-- Nếu sau này cần đổi khác giá, phải đổi quyết định này hoặc thêm phương án đơn đổi.
+- Reports (M7) read outgoing goods from the stock ledger: an order can have several sale issue lines (the first delivery and each exchange delivery), not just one.
+- The new variant is shipped only after the old goods are received. Exchanges are slower, but no goods are lost when a customer never sends theirs back.
+- If exchanges at a different price are needed later, this decision must change or the exchange-order option be added.

@@ -1,16 +1,16 @@
-# Hàng nhập về được chia cho đơn đặt trước ngay trong phiếu nhập, từng cái, theo thứ tự cọc
+# Incoming goods are allocated to pre-orders inside the stock receipt, one unit at a time, in deposit order
 
-Đơn đặt trước không giữ hàng khi khách cọc, vì hàng chưa có trong kho. Lúc đó đơn chỉ chiếm suất của đợt, và suất không phải là giữ hàng. Hàng chỉ được giữ cho đơn đặt trước khi đã về kho. Mọi phiếu nhập, dù không gắn với đợt nào, đều tự chia hàng của từng biến thể cho các đơn đặt trước đã cọc đang chờ biến thể đó. Việc chia diễn ra trong cùng transaction với phiếu nhập, theo thứ tự thời điểm cọc trên toàn hệ thống, và mỗi lần chia một cái, nên một đơn có thể được giữ một phần. Chỉ phần dư mới thành hàng sẵn. Nếu cách làm là cộng tồn trước rồi phân hàng sau, thì ở khoảng giữa hai bước biến thể thành "còn hàng" (ADR 0007), và khách mua ngay có thể lấy mất hàng của người đã cọc. Nếu bắt nhân viên kho gắn phiếu nhập với đợt, thì chỉ cần quên gắn là hàng cũng bị bán mất như vậy.
+A pre-order does not reserve goods when the customer pays the deposit, because the goods are not in the warehouse yet. At that point the order only takes a pre-order allocation of the campaign, and an allocation is not a reservation. Goods are reserved for a pre-order only once they have arrived at the warehouse. Every stock receipt, whether linked to a campaign or not, automatically allocates each variant's goods to the deposit-paid pre-orders waiting for that variant. The allocation happens in the same transaction as the stock receipt, in order of deposit time across the whole system, one unit at a time, so an order can be partially reserved. Only the surplus becomes in-stock goods. If on hand were increased first and goods allocated afterwards, then between the two steps the variant would be "in stock" (ADR 0007), and a customer buying right then could take goods belonging to someone who paid a deposit. If warehouse staff had to link the stock receipt to a campaign, simply forgetting to link it would get the goods sold the same way.
 
 ## Considered Options
 
-- Thao tác "phân hàng cho đợt" tách khỏi phiếu nhập: có khoảng hở bán mất hàng của người đã cọc.
-- Phiếu nhập gắn với một đợt: phụ thuộc vào việc nhân viên kho nhớ gắn.
-- Chia trọn đơn, bỏ qua đơn không vừa: hàng dư có thể thành hàng sẵn trong khi một đơn cọc sớm hơn vẫn đang chờ.
+- An "allocate to campaign" action separate from the stock receipt: leaves a gap in which deposit holders' goods can be sold.
+- Stock receipts linked to a campaign: depends on warehouse staff remembering to link them.
+- Allocate whole orders only, skipping orders that do not fit: surplus goods could become in-stock goods while an earlier-deposit order is still waiting.
 
 ## Consequences
 
-- Đơn đặt trước có số lượng đã được giữ hàng. Đơn chỉ thành "hàng đã về" và được mời trả phần còn lại khi số này bằng số lượng của dòng đơn. Hàng đã giữ cho đơn đặt trước không có thời hạn.
-- Điều chỉnh tồn và tồn đầu kỳ không chia hàng. Hàng có lại qua điều chỉnh thì thành hàng sẵn.
-- Màn hình phiếu nhập phải báo trước bao nhiêu hàng sẽ được giữ cho đơn đặt trước.
-- Đơn chỉ đang chờ cọc lúc hàng về thì không được chia. Nếu đơn đó trả cọc sau, nó chờ phiếu nhập kế tiếp.
+- A pre-order has a reserved quantity. The order becomes "arrived" and is invited to pay the remaining balance only when this number equals the order line's quantity. Goods reserved for a pre-order have no time limit.
+- Stock adjustments and opening stock do not allocate. Goods that come back through an adjustment become in-stock goods.
+- The stock receipt screen must say beforehand how many units will be reserved for pre-orders.
+- An order still awaiting its deposit when goods arrive is not allocated. If it pays the deposit later, it waits for the next stock receipt.

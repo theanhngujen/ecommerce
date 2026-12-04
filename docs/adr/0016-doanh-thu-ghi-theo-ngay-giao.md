@@ -1,20 +1,20 @@
-# Doanh thu ghi theo ngày giao, tách hẳn khỏi tiền thu
+# Revenue is recorded by delivery date, kept fully apart from collections
 
-Báo cáo có hai trục không bao giờ cộng lẫn vào nhau (GLOSSARY "Doanh thu", "Tiền thu"):
+Reports have two axes that are never added together (GLOSSARY "Revenue", "Collections"):
 
-- **Doanh thu** là tiền hàng sau giảm giá của các đơn đã giao tới khách, ghi theo ngày giao (sự kiện `delivered`). Trả hàng làm giảm doanh thu theo ngày khoản hoàn `origin = return` hoàn xong.
-- **Tiền thu** là các khoản cổng thanh toán báo về theo `paidAt`, trừ các khoản hoàn đã xong theo `completedAt`.
+- **Revenue** is the merchandise value after discounts of orders delivered to the customer, recorded by delivery date (the `delivered` event). Returns reduce revenue on the date the refund with `origin = return` completes.
+- **Collections** are the amounts the payment gateway reports, by `paidAt`, minus completed refunds by `completedAt`.
 
-Lý do: tổng quan dự án đòi báo cáo tách tiền cọc của đơn chưa giao khỏi giá trị các đơn đã hoàn tất, để chủ doanh nghiệp không nhầm tiền đã nhận với kết quả giao hàng. Với đơn đặt trước, tiền vào ở nhiều thời điểm (cọc, rồi phần còn lại) trước khi hàng tới tay khách. Nếu ghi doanh thu lúc nhận tiền thì một đơn sẽ bị chia ra nhiều kỳ, và đơn sau đó bị hủy sẽ làm sai số của kỳ đã qua.
+Reason: the project overview requires reports to separate deposits of undelivered orders from the value of completed orders, so the business owner does not confuse money received with delivery results. For pre-orders, money comes in at several points (deposit, then remaining balance) before the goods reach the customer. If revenue were recorded when money arrives, one order would be split across several periods, and an order later cancelled would falsify a past period's figures.
 
 ## Considered Options
 
-- **Ghi lúc nhận tiền.** Dễ tính nhất, nhưng gộp cọc của hàng chưa về vào doanh thu. Đây chính là điều tổng quan dự án yêu cầu tránh.
-- **Ghi lúc bàn giao vận chuyển.** Số ra sớm hơn ngày giao, nhưng đơn giao thất bại rồi bị hủy thì phải ghi đảo.
+- **Record when money arrives.** Easiest to compute, but folds deposits for goods not yet arrived into revenue. This is exactly what the project overview asks to avoid.
+- **Record at handover.** Figures appear earlier than the delivery date, but an order whose delivery fails and is then cancelled needs a reversal.
 
 ## Consequences
 
-- Ví dụ: một đơn đặt trước cọc tháng 1, giao tháng 3 thì toàn bộ tiền hàng của đơn tính vào doanh thu tháng 3. Tiền cọc nhận trong tháng 1 vẫn có trong tiền thu tháng 1. Chưa giao thì đơn nằm trong "cọc đang giữ".
-- Doanh thu không gồm phí giao (để cột riêng), không tách VAT, không gồm mất cọc (để dòng riêng).
-- Khoản hoàn của trả hàng có thể gồm cả phí gửi, vì kế toán nhập một số tổng. Toàn bộ khoản đó trừ vào cột "Hàng trả lại", không tách ra.
-- Giá vốn và lãi gộp chưa có: phiếu nhập không có giá nhập, và cách tính giá vốn cần kế toán chốt.
+- Example: a pre-order with a deposit in January and delivery in March counts its entire merchandise value in March revenue. The deposit received in January is still in January's collections. Until delivered, the order sits in "deposits held".
+- Revenue excludes the shipping fee (in a separate column), does not separate VAT, and excludes forfeited deposits (a separate line).
+- A return refund may include the return shipping cost, because the accountant enters one total. The whole amount is deducted in the "Hàng trả lại" (returns deduction) column, not split.
+- Cost and gross profit are not available yet: stock receipts have no purchase price, and the costing method needs the accountant's decision.

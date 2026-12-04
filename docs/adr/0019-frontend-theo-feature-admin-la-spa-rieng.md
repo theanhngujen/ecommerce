@@ -1,22 +1,22 @@
-# Frontend tổ chức theo feature, trang quản trị là SPA Vue 3 riêng
+# The frontend is organised by feature; the admin is a separate Vue 3 SPA
 
-Frontend chuyển sang tổ chức theo feature. Code xếp theo miền nghiệp vụ, không xếp theo loại file. Trang quản trị (`/admin/**`) tách khỏi Nuxt, thành project Vue 3 + Vite riêng ở `admin/` trong cùng monorepo. Chủ dự án chọn hướng này ngày 2026-11-28, sau đợt refactor backend theo module (ADR 0018). Lý do cũng như bên backend: có một khuôn đồng nhất, để người mới biết file của một chức năng nằm ở đâu.
+The frontend moves to a feature-based layout. Code is grouped by business domain, not by file type. The admin (`/admin/**`) leaves Nuxt and becomes a separate Vue 3 + Vite project in `admin/` within the same monorepo. The project owner chose this direction on 2026-11-28, after the backend refactor into modules (ADR 0018). The reason is the same as for the backend: one consistent pattern, so newcomers know where a feature's files are.
 
-- **Web khách (Nuxt) dùng Nuxt Layers:** mỗi feature là một layer trong `web/layers/<feature>/`, chứa đủ pages, components, composables và utils của mình. Nuxt 4 tự nhận thư mục `layers/`. `web/app/` chỉ còn phần khung: `app.vue`, `error.vue`, layout và assets.
-- **Admin là SPA Vue 3 riêng:** `/admin/**` vốn đã chạy `ssr: false` và chỉ dùng rất ít API của Nuxt (`NuxtLink`, `definePageMeta`, `navigateTo`, `useRoute`), nên không cần Nuxt. Tách ra thì bundle khách nhẹ hơn và hai phía không bị trộn component. Mỗi feature của admin nằm trong `admin/src/features/<feature>/`.
-- **Admin vẫn ở cùng origin với `/api`, trong đường dẫn `/admin/`:** refresh cookie của nhân viên là host-only, `SameSite=Strict`, path `/api/admin/auth` (ADR 0001). Phục vụ admin ở chính URL cũ thì không phải sửa API và không cần CORS. Trên demo, admin build cùng lượt với web và được chép vào `web/dist/admin` (ADR 0011). Ở local, Caddy chuyển `/admin*` sang service `admin`.
-- **Trang không gọi API trực tiếp:** lệnh gọi API và việc parse bằng schema shared nằm trong `api.ts` hoặc composable của feature; trang chỉ lo hiển thị.
-- **Ranh giới feature:** một feature chỉ dùng phần mà feature khác export ra ngoài. Code dùng chung cho cả web lẫn admin (token session, thông báo lỗi API, định dạng ngày, nhãn trạng thái, preset Tailwind, các component chọn ảnh/dòng hàng của yêu cầu hỗ trợ) chuyển vào gói `web-kit`.
+- **The customer web (Nuxt) uses Nuxt Layers:** each feature is a layer in `web/layers/<feature>/`, holding its own pages, components, composables and utils. Nuxt 4 picks up the `layers/` folder automatically. `web/app/` keeps only the shell: `app.vue`, `error.vue`, layouts and assets.
+- **The admin is a separate Vue 3 SPA:** `/admin/**` already ran with `ssr: false` and used very little of Nuxt's API (`NuxtLink`, `definePageMeta`, `navigateTo`, `useRoute`), so it does not need Nuxt. Separating it makes the customer bundle lighter and keeps the two sides' components apart. Each admin feature lives in `admin/src/features/<feature>/`.
+- **The admin stays on the same origin as `/api`, under the `/admin/` path:** the staff refresh cookie is host-only, `SameSite=Strict`, path `/api/admin/auth` (ADR 0001). Serving the admin at its old URL means no API changes and no CORS. On the demo, the admin is built together with the web and copied into `web/dist/admin` (ADR 0011). Locally, Caddy forwards `/admin*` to the `admin` service.
+- **Pages do not call the API directly:** API calls and parsing with shared schemas live in the feature's `api.ts` or composables; pages only handle display.
+- **Feature boundaries:** a feature uses only what another feature exports. Code shared by the web and the admin (session tokens, API error messages, date formatting, status labels, the Tailwind preset, the image/line pickers of support requests) moves into the `web-kit` package.
 
 ## Considered Options
 
-- **`web/app/features/*`, trang vẫn ở `app/pages`:** không cần layer, nhưng trang của một feature vẫn nằm ngoài thư mục feature đó. Không chọn.
-- **Giữ admin trong Nuxt:** ít việc hơn, nhưng chủ dự án muốn admin là một project riêng. Không chọn.
-- **Admin ở domain hoặc site Netlify riêng:** được tách hẳn, nhưng phải tạo thêm site và proxy `/api` riêng, và cookie bị gắn vào host khác. Không chọn, vì phục vụ ở cùng origin đã đủ.
+- **`web/app/features/*`, with pages still in `app/pages`:** needs no layers, but a feature's pages still sit outside its folder. Not chosen.
+- **Keep the admin in Nuxt:** less work, but the project owner wants the admin as a separate project. Not chosen.
+- **The admin on its own domain or Netlify site:** fully separated, but needs another site and a separate `/api` proxy, and the cookie is bound to another host. Not chosen, since serving from the same origin is enough.
 
 ## Consequences
 
-- Phải viết lại toàn bộ khoảng 12.700 dòng của admin cho Vue Router thuần: import tường minh thay cho auto-import, `RouterLink` thay `NuxtLink`, `meta.permission` trong route thay `definePageMeta`.
-- URL không đổi, nên bộ E2E và `scripts/smoke.ts` là lưới an toàn: không sửa test trong suốt quá trình chuyển.
-- Build và deploy thêm một bước (build admin rồi chép vào `web/dist/admin`). Docker có thêm service `admin`.
-- Nuxt auto-import mọi export trong `utils/` và `composables/` của mọi layer vào chung một không gian tên, nên ranh giới feature ở web chỉ giữ được bằng quy ước và tên phải là duy nhất. Ranh giới ở admin thì được ESLint chặn.
+- All of the admin's roughly 12,700 lines must be rewritten for plain Vue Router: explicit imports instead of auto-import, `RouterLink` instead of `NuxtLink`, `meta.permission` in routes instead of `definePageMeta`.
+- URLs do not change, so the E2E suite and `scripts/smoke.ts` are the safety net: tests are not changed during the whole move.
+- Build and deploy gain a step (build the admin, then copy it into `web/dist/admin`). Docker gains an `admin` service.
+- Nuxt auto-imports every export in `utils/` and `composables/` of every layer into one shared namespace, so feature boundaries on the web are held only by convention, and names must be unique. Boundaries in the admin are enforced by ESLint.

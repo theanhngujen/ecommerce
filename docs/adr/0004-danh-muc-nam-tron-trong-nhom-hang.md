@@ -1,7 +1,7 @@
-# Danh mục nằm trọn trong một nhóm hàng; giới tính là thuộc tính, không phải nhánh cây
+# A category lies entirely within one product type; gender is an attribute, not a tree branch
 
-Gốc cây danh mục là năm nhóm hàng cố định, và mọi danh mục con phải cùng nhóm hàng với cha, vì nhóm hàng quyết định schema thuộc tính và bộ lọc của mọi sản phẩm bên dưới. Vì vậy cây không có danh mục "Nam", "Nữ" hay "Sale" trải qua nhiều nhóm hàng: giới tính là thuộc tính cấp sản phẩm (Nam / Nữ / Unisex) có trong schema của mọi nhóm hàng, và menu Nam/Nữ là trang tìm kiếm có lọc giới tính (Unisex hiện ở cả hai). Nhu cầu gom hàng nhiều nhóm sẽ được đáp ứng sau bằng Bộ sưu tập, một khái niệm tách khỏi cây danh mục.
+The roots of the category tree are the five fixed product types, and every child category must belong to the same product type as its parent, because the product type decides the attribute schema and the filters of every product below it. So the tree has no "Men", "Women" or "Sale" category spanning several product types: gender is a product-level attribute (Men / Women / Unisex) present in every product type's schema, and the Men/Women menus are search pages filtered by gender (Unisex shows in both). The need to group goods across product types will be met later by Collections, a concept separate from the category tree.
 
 ## Considered Options
 
-- Gắn nhóm hàng vào từng sản phẩm và để cây danh mục tự do: bị loại vì một trang danh mục khi đó có thể chứa nhiều schema, khiến facets và bộ lọc không xác định được.
+- Attach the product type to each product and leave the category tree free: rejected, because a category page could then hold several schemas, leaving facets and filters undefined.

@@ -1,30 +1,30 @@
-# Email giao dịch gửi qua Brevo
+# Transactional email is sent through Brevo
 
-Bản demo (ADR 0011) chạy `MAIL_PROVIDER=log`: thư xác minh, quên mật khẩu, đơn hàng chỉ được ghi vào log Render, nên khách đăng ký không nhận được link xác minh. Từ 2026-11-29 bản demo gửi thư thật qua **Brevo** (`BrevoMailer` trong `api/src/core/adapters/mailer.ts`, `MAIL_PROVIDER=brevo`). Local vẫn mặc định `log`. `ResendMailer` giữ lại cho lúc có domain riêng.
+The demo (ADR 0011) ran with `MAIL_PROVIDER=log`: verification, password reset and order emails were only written to the Render log, so customers who signed up never received the verification link. Since 2026-11-29 the demo sends real email through **Brevo** (`BrevoMailer` in `api/src/core/adapters/mailer.ts`, `MAIL_PROVIDER=brevo`). Local runs still default to `log`. `ResendMailer` is kept for when there is a custom domain.
 
-Lý do chọn Brevo:
+Why Brevo:
 
-- **Render Free chặn SMTP ra ngoài** (cổng 25, 465, 587). Vì vậy không gửi qua Gmail SMTP hay SMTP của bên nào được, phải gọi HTTP API.
-- **Resend cần domain riêng** mới gửi được tới địa chỉ bất kỳ. Không có domain thì người gửi `onboarding@resend.dev` chỉ gửi được tới email chủ tài khoản Resend. Bản demo chỉ có subdomain `netlify.app`.
-- **Brevo chỉ cần xác minh một địa chỉ người gửi** (bấm link trong thư Brevo gửi tới địa chỉ đó), không cần domain. Gói miễn phí gửi 300 thư/ngày, gọi bằng `POST https://api.brevo.com/v3/smtp/email` với header `api-key`.
+- **Render Free blocks outbound SMTP** (ports 25, 465, 587). So sending through Gmail SMTP or anyone's SMTP is impossible; an HTTP API is required.
+- **Resend needs a custom domain** to send to arbitrary addresses. Without one, the sender `onboarding@resend.dev` can only send to the Resend account owner's email. The demo only has a `netlify.app` subdomain.
+- **Brevo only needs one verified sender address** (click the link in the email Brevo sends to that address), no domain. The free plan sends 300 emails/day, called with `POST https://api.brevo.com/v3/smtp/email` and an `api-key` header.
 
-## Bản thử
+## Trial
 
-2026-12-01, script dùng một lần gọi API với key thật, người gửi là một Gmail đã xác minh trong Brevo, gửi về chính địa chỉ đó: Brevo trả `201` kèm `messageId`. Các bước làm tay chỉ có đăng ký tài khoản, bấm link xác minh người gửi và tạo API key; không phải chờ ai duyệt.
+2026-12-01, a one-off script called the API with a real key, with a Gmail sender verified in Brevo, sending to that same address: Brevo returned `201` with a `messageId`. The only manual steps were signing up, clicking the sender verification link and creating an API key; no approval to wait for.
 
-Bản thử đó không chứng minh được gì: `MAIL_FROM` khi ấy viết `Atelier email@gmail.com` (không có `< >`), nên script gửi tới một địa chỉ ghép sai. Trên demo, Brevo trả `400 valid sender email required` cho thư xác minh đầu tiên. Từ đó `parseSender` nhận cả dạng có hay không có `< >` và có dấu nháy, vì giá trị trên dashboard là gõ tay. `201` của Brevo chỉ nghĩa là đã nhận yêu cầu; phải thấy thư trong hộp thư mới tính là thử xong.
+That trial proved nothing: `MAIL_FROM` was then written as `Atelier email@gmail.com` (without `< >`), so the script sent to a wrongly joined address. On the demo, Brevo returned `400 valid sender email required` for the first verification email. Since then `parseSender` accepts the form with or without `< >` and with quotes, because the dashboard value is typed by hand. Brevo's `201` only means the request was accepted; the trial is done only when the email shows up in the inbox.
 
-Lần deploy đầu cho thấy một bẫy: đặt `MAIL_PROVIDER=brevo` trên Render trước khi code này lên `main` thì API không khởi động được ("Thiếu MAIL_PROVIDER hợp lệ"). Phải merge và deploy code trước, rồi mới đổi biến.
+The first deploy revealed a trap: setting `MAIL_PROVIDER=brevo` on Render before this code reached `main` stopped the API from starting ("Thiếu MAIL_PROVIDER hợp lệ", missing a valid MAIL_PROVIDER). Merge and deploy the code first, then change the variable.
 
 ## Considered Options
 
-- **Resend (đã có code):** không phải sửa code, nhưng chưa có domain thì chỉ gửi được cho chính chủ tài khoản.
-- **Gmail SMTP với app password:** gửi được tới mọi địa chỉ, nhưng Render Free chặn SMTP.
-- **Mailjet:** giống Brevo (xác minh người gửi, HTTP API), nhưng gói miễn phí chỉ 200 thư/ngày.
-- **Giữ `log`, đọc link trong log Render:** khách thật không xác minh được email.
+- **Resend (code already exists):** no code changes, but without a domain it can only send to the account owner.
+- **Gmail SMTP with an app password:** sends to any address, but Render Free blocks SMTP.
+- **Mailjet:** like Brevo (sender verification, HTTP API), but the free plan is only 200 emails/day.
+- **Keep `log` and read links in the Render log:** real customers cannot verify their email.
 
 ## Consequences
 
-- Người gửi là địa chỉ Gmail, không phải domain của cửa hàng. Brevo không ký DKIM thay cho `gmail.com`, nên thư có thể vào Spam hoặc bị Gmail từ chối theo DMARC của `gmail.com`. Khi có domain riêng thì xác minh domain đó trong Brevo, hoặc chuyển về Resend.
-- 300 thư/ngày đủ cho demo. Vượt hạn mức thì Brevo trả lỗi, job email thử lại rồi bỏ.
-- `BREVO_API_KEY` và `MAIL_FROM` đặt tay trên dashboard Render (`sync: false`). `MAIL_PROVIDER` trong `render.yaml` không tự đổi trên service đã có, nên cũng phải sửa tay.
+- The sender is a Gmail address, not the shop's domain. Brevo does not sign DKIM on behalf of `gmail.com`, so emails may land in Spam or be rejected by Gmail under `gmail.com`'s DMARC. Once there is a custom domain, verify it in Brevo, or move back to Resend.
+- 300 emails/day is enough for the demo. Over the quota Brevo returns an error, and the email job retries and then gives up.
+- `BREVO_API_KEY` and `MAIL_FROM` are set by hand on the Render dashboard (`sync: false`). `MAIL_PROVIDER` in `render.yaml` does not change on an existing service by itself, so it too must be edited by hand.

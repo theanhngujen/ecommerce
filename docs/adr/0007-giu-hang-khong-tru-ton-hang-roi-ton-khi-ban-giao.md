@@ -1,13 +1,13 @@
-# Giữ hàng không trừ tồn; hàng rời tồn khi bàn giao vận chuyển
+# A reservation does not reduce on hand; goods leave stock at handover
 
-Khi khách đặt mua, đơn giữ hàng bằng một số đếm riêng (`reserved`) cạnh tồn (`on_hand`), có thời hạn khi chưa thanh toán và hết thời hạn khi đã thanh toán. Tồn chỉ giảm, kèm dòng sổ xuất nhập loại xuất bán, lúc bàn giao vận chuyển. Khách thấy còn hàng khi tồn trừ số đang giữ lớn hơn 0; điều này thay cho điều kiện "tồn > 0" của ADR 0006, phần còn lại của ADR 0006 giữ nguyên. Chúng tôi chọn như vậy vì tồn được định nghĩa là hàng thực có trong kho: trừ tồn ngay lúc thanh toán sẽ làm sổ xuất nhập và kiểm kê lệch với hàng còn nằm trên kệ chờ đóng gói, còn đơn hết hạn chỉ cần nhả số giữ mà không phải ghi hai dòng sổ ngược nhau.
+When a customer checks out, the order holds goods with a separate counter (`reserved`) next to on hand (`on_hand`), time-limited while unpaid and without a time limit once paid. On hand only decreases, together with a sale issue line in the stock ledger, at handover to the carrier. Customers see a variant in stock when on hand minus reserved is greater than 0; this replaces ADR 0006's "on hand > 0" condition, and the rest of ADR 0006 stands. We chose this because on hand is defined as the goods physically in the warehouse: reducing it at payment would make the stock ledger and stock counts disagree with goods still on the shelf waiting to be packed, while an expired order only needs to release its reservation without writing two opposite ledger lines.
 
 ## Considered Options
 
-- Trừ tồn lúc đặt mua và cộng lại khi đơn hết hạn: sổ xuất nhập đầy dòng giữ/nhả không phản ánh hàng di chuyển thật.
-- Trừ tồn lúc thanh toán: kiểm kê trong lúc có đơn chờ đóng gói sẽ báo thiếu hàng giả.
+- Reduce on hand at checkout and add it back when the order expires: the stock ledger fills with reserve/release lines that do not reflect real movement of goods.
+- Reduce on hand at payment: a stock count while orders wait to be packed would report false shortages.
 
 ## Consequences
 
-- Chốt chặn "không âm" phải áp cho cả hai: `reserved <= on_hand` khi giữ hàng, và `on_hand >= 0` khi bàn giao; kiểm kê hạ tồn xuống dưới số đang giữ phải bị chặn hoặc cảnh báo.
-- Mọi chỗ đọc "còn hàng" (trang sản phẩm, tìm kiếm, sắp xếp còn hàng trước) đổi sang `on_hand - reserved > 0`.
+- The "never negative" guard must apply to both: `reserved <= on_hand` when reserving, and `on_hand >= 0` at handover; a stock count that lowers on hand below the reserved amount must be blocked or warned about.
+- Every place that reads "in stock" (product page, search, in-stock-first sorting) switches to `on_hand - reserved > 0`.
