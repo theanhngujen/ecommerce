@@ -1,49 +1,49 @@
-# 06: Hàng về được chia cho đơn đặt trước
+# 06: Arriving goods are allocated to pre-orders
 
 **What to build:**
-- Khi kho ghi phiếu nhập, hàng của từng biến thể được giữ ngay cho các đơn đặt trước đã cọc đang chờ, theo thứ tự cọc, từng cái một; phần dư mới thành hàng sẵn. Đơn được giữ đủ hàng thì thành "hàng đã về", có hạn trả phần còn lại, và khách nhận email. Kho xem trước được kết quả chia trước khi ghi.
+- When the warehouse records a stock receipt, each variant's goods are held immediately for waiting deposit-paid pre-orders, in deposit order, unit by unit; only the rest becomes in-stock goods. A fully held order becomes "arrived", gets a remaining balance deadline, and the customer gets an email. The warehouse can preview the allocation before recording.
 
 **Blocked by:** 05
 
 **Status:** resolved
 
-- [x] Dòng đơn có `reserved_quantity` (0 ≤ x ≤ quantity). Với đơn `standard`, giá trị này bằng `quantity` khi giữ hàng (migration điền cho đơn cũ đang giữ). Đơn `preorder` có `arrived_at`, `remainder_due_at`
-- [x] Ghi phiếu nhập (mọi phiếu, không gắn đợt): trong cùng transaction, qua module kho, sau khi cộng `on_hand` thì chia theo spec mục "Hàng về". Các dòng được sắp theo `deposit_paid_at` rồi mã đơn; mỗi dòng cộng `reserved_quantity` và `reserved` của biến thể. Đơn chờ cọc không được chia
-- [x] Dòng vừa được giữ đủ → `arrived_at` = bây giờ, `remainder_due_at` = `arrived_at` + số ngày đã chụp, sự kiện đơn (actor: hệ thống), email "Hàng đã về" (phần còn lại, hạn trả, link trang đơn)
-- [x] Điều chỉnh tồn và tồn đầu kỳ không chia hàng. Điều chỉnh xuống dưới `reserved` thì 409, kèm cả mã đơn đặt trước đang giữ
-- [x] Xem trước: với các dòng định nhập, trả số sẽ giữ cho đơn đặt trước, số đơn liên quan, số thành hàng sẵn; không ghi gì. Form phiếu nhập ở admin hiện phần này trước khi xác nhận
-- [x] Trang đơn (khách và admin) hiện số đã về / số lượng và hạn trả
-- [x] Test qua HTTP: A(2) B(3) C(1) nhập 4 → A đủ, B 2/3, C 0, không có hàng sẵn mới; nhập tiếp 2 → B đủ, C đủ; nhập dư → phần dư thành `in_stock`; đơn chờ cọc bị bỏ qua; preview khớp kết quả thật; email một lần cho mỗi đơn đủ hàng; điều chỉnh không chia; 409 điều chỉnh liệt kê đơn đặt trước
+- [x] Order lines have `reserved_quantity` (0 ≤ x ≤ quantity). For `standard` orders it equals `quantity` when goods are held (the migration fills it for old orders currently holding goods). `preorder` orders have `arrived_at`, `remainder_due_at`
+- [x] Recording a stock receipt (every receipt, not tied to a campaign): in the same transaction, through the stock module, after adding `on_hand`, allocate per the spec's "Arriving goods" section. Lines are sorted by `deposit_paid_at` then order number; each line adds to `reserved_quantity` and the variant's `reserved`. Orders awaiting deposit get nothing
+- [x] A line just fully held → `arrived_at` = now, `remainder_due_at` = `arrived_at` + the captured days, an order event (actor: system), the "Hàng đã về" (goods arrived) email (remaining balance, deadline, order page link)
+- [x] Stock adjustments and opening stock do not allocate. Adjusting below `reserved` gives 409, listing pre-orders holding goods too
+- [x] Preview: for the lines to be received, returns the quantity to be held for pre-orders, the number of orders involved, the quantity becoming in-stock goods; writes nothing. The admin stock receipt form shows this before confirming
+- [x] The order pages (customer and admin) show arrived / quantity and the deadline
+- [x] HTTP tests: A(2) B(3) C(1), receiving 4 → A complete, B 2/3, C 0, no new in-stock goods; receiving 2 more → B complete, C complete; receiving a surplus → the surplus becomes `in_stock`; orders awaiting deposit are skipped; the preview matches the actual result; one email per completed order; adjustments do not allocate; the adjustment 409 lists pre-orders
 
-Spec: mục "Hàng về", ADR 0013.
+Spec: "Arriving goods" section, ADR 0013.
 
-**Quyết định khi triển khai (2026-11-16):**
+**Implementation decisions (2026-11-16):**
 - Migration `20261116000300_preorder_arrivals`:
-  - `order_line.reserved_quantity` (mặc định 0, check `0..quantity`). Bước điền: dòng của đơn hàng sẵn đang giữ hàng (chờ thanh toán, hoặc đã trả mà chưa bàn giao) nhận `reserved_quantity = quantity`. Bước điền đã được chạy thử ngày 2026-11-16 trên Postgres tạm dừng ở migration ngay trước (xem cuối ticket).
-  - `order.arrived_at` và `remainder_due_at`, với check `order_arrival_check`: cả hai cùng trống, hoặc đơn đặt trước đã cọc có cả hai và hạn sau lúc về.
-  Đã đối chiếu với schema trên Postgres tạm: không lệch.
-- **`reserved_quantity` luôn là số đang thực sự giữ** cho dòng:
-  - đặt mua M3 ghi bằng `quantity` (giữ hàng chạy trước trong cùng transaction);
-  - khôi phục đơn hàng sẵn từ đối soát đặt lại bằng `quantity`;
-  - phiếu nhập cộng dần cho đơn đặt trước;
-  - hủy nhả **đúng số đang giữ** rồi đưa về 0 (thay cho nhánh "bỏ qua đơn đặt trước" của ticket 04, giờ đã gỡ);
-  - bàn giao nhả `reserved_quantity` thay cho `quantity` rồi đưa về 0.
-  `ordersHoldingVariant` (danh sách mã đơn trong lỗi 409 khi điều chỉnh tồn) chỉ còn đọc `reserved_quantity > 0`, nên có cả đơn đặt trước đã được giữ hàng, còn đơn chờ cọc thì không.
+  - `order_line.reserved_quantity` (default 0, check `0..quantity`). The backfill step: lines of in-stock orders currently holding goods (awaiting payment, or paid but not handed over) get `reserved_quantity = quantity`. The backfill was test-run on 2026-11-16 on a temporary Postgres stopped at the previous migration (see the end of the ticket).
+  - `order.arrived_at` and `remainder_due_at`, with the check `order_arrival_check`: both empty, or a deposit-paid pre-order has both and the deadline is after arrival.
+  Compared against the schema on a temporary Postgres: no drift.
+- **`reserved_quantity` is always the quantity actually held** for the line:
+  - M3 checkout writes `quantity` (the hold runs first in the same transaction);
+  - restoring an in-stock order from reconciliation sets it back to `quantity`;
+  - stock receipts add to it gradually for pre-orders;
+  - cancellation releases **exactly the held quantity** then sets it to 0 (replacing ticket 04's "skip pre-orders" branch, now removed);
+  - handover releases `reserved_quantity` instead of `quantity` then sets it to 0.
+  `ordersHoldingVariant` (the list of order numbers in the stock adjustment 409) now only reads `reserved_quantity > 0`, so it includes pre-orders that have goods held, and not orders awaiting deposit.
 - `api/src/preorders/arrivals.ts`:
-  - `planArrivals(db, received, { lock })`: với mỗi biến thể, lấy các dòng của đơn đặt trước `processing` + `deposit_paid` còn thiếu hàng, sắp theo `deposit_paid_at` rồi mã đơn, chia từng cái tới hết hàng về. Khi `lock`, khóa các dòng đó `FOR UPDATE OF l`, sau khi `changeStock` đã khóa biến thể.
-  - `applyArrivals(tx, mail, plans, receiptId)`: cộng `reserved` của biến thể và `reserved_quantity` của dòng, ghi sự kiện `stock_allocated` cho mỗi phần chia. Đơn nào mọi dòng đã đủ thì có `arrived_at = now`, `remainder_due_at = now + remainder_days` ngày, sự kiện `arrived` và email "Hàng đã về cho đơn đặt trước #…" (phần còn lại, hạn trả theo giờ Việt Nam, link trang đơn có token mới; bản nháp chờ chủ doanh nghiệp duyệt).
-- Phiếu nhập: gọi `planArrivals` + `applyArrivals` ngay sau `changeStock`, trong cùng transaction của `audited()`. Audit `stock.receipt.create` có thêm `preorderAllocations` (SKU, mã đơn, số lượng) và `arrivedOrderCodes` khi có chia hàng. Điều chỉnh tồn và tồn đầu kỳ không đi qua đường này.
-- `POST /api/admin/stock/receipts/preview` (`stock.adjust`): kiểm SKU giống ghi phiếu (tách thành `resolveLines`), trả mỗi dòng `forPreorders`, `preorderOrders`, `ordersCompleted`, `toStock`. Không khóa, không ghi gì.
-- `OrderPreorder` có thêm `arrivedQuantity`, `quantity`, `arrivedAt`, `remainderDueAt`. `arrivedQuantity` bằng `quantity` khi đã về đủ, để vẫn đúng sau khi bàn giao đưa số đang giữ về 0.
+  - `planArrivals(db, received, { lock })`: for each variant, takes the lines of `processing` + `deposit_paid` pre-orders still short of goods, sorted by `deposit_paid_at` then order number, allocating unit by unit until the received goods run out. With `lock`, locks those lines `FOR UPDATE OF l`, after `changeStock` has locked the variant.
+  - `applyArrivals(tx, mail, plans, receiptId)`: adds to the variant's `reserved` and the line's `reserved_quantity`, recording a `stock_allocated` event per allocation. An order whose every line is complete gets `arrived_at = now`, `remainder_due_at = now + remainder_days` days, an `arrived` event and the "Hàng đã về cho đơn đặt trước #…" (goods arrived for pre-order #…) email (remaining balance, deadline in Vietnam time, order page link with a fresh token; a draft awaiting the business owner's approval).
+- Stock receipts: call `planArrivals` + `applyArrivals` right after `changeStock`, in the same `audited()` transaction. The `stock.receipt.create` audit also has `preorderAllocations` (SKU, order number, quantity) and `arrivedOrderCodes` when goods are allocated. Stock adjustments and opening stock do not go through this path.
+- `POST /api/admin/stock/receipts/preview` (`stock.adjust`): checks SKUs like recording a receipt (extracted into `resolveLines`), returning per line `forPreorders`, `preorderOrders`, `ordersCompleted`, `toStock`. No locks, writes nothing.
+- `OrderPreorder` gains `arrivedQuantity`, `quantity`, `arrivedAt`, `remainderDueAt`. `arrivedQuantity` equals `quantity` once fully arrived, so it stays right after handover sets the held quantity to 0.
 - Web:
-  - form phiếu nhập có bước "Xem trước phần chia": lần bấm đầu gọi xem trước và hiện cột "Giữ cho đơn đặt trước"; sửa dòng nào thì phải xem trước lại; bấm lần nữa mới ghi;
-  - trang đơn của khách hiện "Đã về x/y" hoặc "Hàng đã về đủ" kèm hạn trả;
-  - trang đơn admin có dòng hàng về kèm lúc về đủ và hạn trả;
-  - nhãn sự kiện mới.
-- Test: `api/test/preorder-arrivals.test.ts` (7 test). Các test bàn giao và hủy của M3 đã phủ việc `reserved_quantity` được ghi và nhả đúng cho đơn hàng sẵn. Toàn bộ bộ test API (46 file, 506 test) và test web (12) qua.
+  - the stock receipt form has a "Xem trước phần chia" (preview allocation) step: the first click calls the preview and shows a "Giữ cho đơn đặt trước" (held for pre-orders) column; editing any line requires previewing again; a second click records;
+  - the customer order page shows "Đã về x/y" (arrived x/y) or "Hàng đã về đủ" (all goods arrived) with the deadline;
+  - the admin order page has an arrival line with the full arrival time and deadline;
+  - labels for the new events.
+- Tests: `api/test/preorder-arrivals.test.ts` (7 tests). M3's handover and cancellation tests already cover `reserved_quantity` being written and released correctly for in-stock orders. The whole API suite (46 files, 506 tests) and web tests (12) pass.
 
-**Kiểm bước điền dữ liệu của migration (2026-11-16, sau review):**
-- Postgres 17 tạm, chạy các migration tới `20261116000200_order_deposit_paid_at`. Chèn 9 đơn, mỗi đơn một dòng: hàng sẵn chờ thanh toán, đã trả chưa soạn, đang soạn, đã bàn giao, đã giao, giao thất bại, đã hủy; đặt trước chờ cọc, đã cọc. Khóa ngoại được tắt trong phiên chèn (`session_replication_role = replica`) để khỏi dựng sản phẩm; check constraint vẫn chạy.
-- Chạy `20261116000300_preorder_arrivals`: ba đơn đang giữ hàng (chờ thanh toán, đã trả chưa soạn, đang soạn) nhận `reserved_quantity = quantity`; sáu đơn còn lại nhận 0. Đúng với mọi trường hợp; các check constraint mới không lỗi với dữ liệu cũ.
-- Sau khi deploy lên DB thật, chạy câu sau để chắc số đang giữ của biến thể khớp với tổng của dòng đơn (kết quả phải là 0):
+**Checking the migration backfill (2026-11-16, after review):**
+- A temporary Postgres 17, running migrations up to `20261116000200_order_deposit_paid_at`. Inserted 9 orders, one line each: in-stock awaiting payment, paid not packed, packing, handed over, delivered, failed delivery, cancelled; pre-order awaiting deposit, deposit paid. Foreign keys were disabled in the insert session (`session_replication_role = replica`) to avoid building products; check constraints still ran.
+- Ran `20261116000300_preorder_arrivals`: the three orders holding goods (awaiting payment, paid not packed, packing) got `reserved_quantity = quantity`; the other six got 0. Correct in every case; the new check constraints raised no error on old data.
+- After deploying to the real DB, run this query to make sure the variants' reserved quantity matches the sum of order lines (the result must be 0):
   `SELECT count(*) FROM product_variant v WHERE v.reserved <> COALESCE((SELECT SUM(l.reserved_quantity) FROM order_line l WHERE l.variant_id = v.id), 0);`

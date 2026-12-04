@@ -1,33 +1,33 @@
-# 01: Link thanh toán theo mục đích
+# 01: Payment links by purpose
 
 **What to build:**
-- Một đơn tạo được nhiều link thanh toán, mỗi link có một mục đích (`full`, `deposit`, `remainder`). Đây là chuẩn bị cho đơn đặt trước (cọc rồi trả phần còn lại). Với đơn hàng sẵn của M3, hành vi khách thấy không đổi.
+- An order can have several payment links, each with a purpose (`full`, `deposit`, `remainder`). This prepares for pre-orders (deposit, then the remaining balance). For M3 in-stock orders, the behaviour customers see does not change.
 
-**Blocked by:** —
+**Blocked by:** none
 
 **Status:** resolved
 
-- [x] Bảng link thanh toán: đơn, mục đích, số tiền, mã đơn bên cổng (duy nhất), thời điểm tạo, hạn. Migration chuyển `order.gateway_reference` cũ sang bảng này với mục đích `full`, sau đó bỏ cột cũ
-- [x] Giao dịch thanh toán có cột mục đích, lấy theo link mà giao dịch thuộc về. Giao dịch cũ có mục đích `full`. Bảng vẫn chỉ ghi thêm (trigger giữ nguyên)
-- [x] IPN, `return`, `refresh=1` và job hết hạn tìm đơn và truy vấn cổng qua bảng link. Đơn có nhiều link thì duyệt mọi link của đơn
-- [x] Đặt mua M3 tạo link `full`. Ghi nhận thanh toán M3 chỉ coi giao dịch `full` là trả đủ
-- [x] Toàn bộ test M3 (thanh toán, hết hạn, đối soát) vẫn qua, không sửa kỳ vọng
-- [x] Test thêm: đơn tạo trước migration vẫn `refresh=1` và hết hạn đúng (dựng bằng SQL); mã đơn bên cổng trùng giữa hai link bị chặn
+- [x] A payment link table: order, purpose, amount, gateway order id (unique), creation time, expiry. The migration moves the old `order.gateway_reference` into this table with purpose `full`, then drops the old column
+- [x] Payment transactions have a purpose column, taken from the link the transaction belongs to. Old transactions have purpose `full`. The table stays append-only (trigger unchanged)
+- [x] IPN, `return`, `refresh=1` and the expiry job find orders and query the gateway through the link table. Orders with several links go through all their links
+- [x] M3 checkout creates a `full` link. M3 payment recording only counts `full` transactions as paid in full
+- [x] All M3 tests (payments, expiry, reconciliation) still pass, with no changed expectations
+- [x] Extra tests: an order created before the migration still `refresh=1`s and expires correctly (built with SQL); a duplicate gateway order id across two links is blocked
 
-Spec: `docs/specs/m4-dat-truoc/spec.md` mục "Thanh toán".
+Spec: `docs/specs/m4-dat-truoc/spec.md`, "Payments" section.
 
-**Quyết định khi triển khai (2026-11-14):**
+**Implementation decisions (2026-11-14):**
 - Migration `20261114000100_payment_links`:
   - enum `payment_purpose` (`full`, `deposit`, `remainder`);
-  - bảng `payment_link` (check `amount > 0`, unique `gateway_reference`, index `(order_id, created_at)`);
-  - chép mỗi đơn có `gateway_reference` thành một link `full`, số tiền = `total`, `created_at` của đơn, hạn = `created_at` + 15 phút; rồi bỏ cột cũ cùng unique index;
-  - `payment_transaction.purpose` thêm bằng `ADD COLUMN … NOT NULL DEFAULT 'full'` rồi `DROP DEFAULT`. `ADD COLUMN` không chạy trigger `UPDATE`, nên bảng chỉ-thêm-mới không phải tắt trigger.
-- Giao dịch **không** có khóa ngoại tới link, chỉ có cột `purpose`. Muốn gắn link cho giao dịch cũ thì phải `UPDATE` một bảng chỉ-thêm-mới, mà M4 không cần biết giao dịch về qua link nào, chỉ cần mục đích.
-- `recordPayment` nhận thêm `gatewayReference?`. Mục đích là mục đích của link mang mã đó **của chính đơn**. Không có mã, hoặc không thấy link (đơn trước khi có cột, IPN test ký với `vnp_TxnRef` khác mã cổng giả trả), thì coi là `full`. Tổng đã nhận để thành `paid` chỉ cộng giao dịch `full`; khoản `deposit`/`remainder` về đơn hàng sẵn rơi vào nhánh đối soát `amount_mismatch` như mọi khoản lệch.
-- Truyền mã link: IPN và `return` truyền `vnp_TxnRef`; `recordGatewayPayments(deps, { code })` tự đọc các link của đơn (cũ trước) và truyền mã của link đang hỏi; nút giả lập truyền `gatewayReference` (tùy chọn trong `SimulatedPaymentRequest`), lấy từ tham số `ref` mà cổng giả lập thêm vào URL.
-- `cancelPaymentLink` đổi thành `cancelPaymentLinks(deps, { code, paymentLinks })`: hủy mọi link của đơn, cũ trước, lỗi từng link chỉ log (log có thêm `gatewayReference`). Nơi gọi chọn link bằng `PAYMENT_LINK_REFERENCES` (`record-payment.ts`).
-- `PaymentLinkRequest` có thêm `purpose`. Mã của cổng giả: link `full` vẫn là `String(orderCode)` (test M3 giữ nguyên); link khác là `<mã đơn>-<mục đích>-<n>`, với `n` đếm theo đơn và mục đích ở bản trong bộ nhớ, và 8 hex ngẫu nhiên ở cổng giả lập.
-- Chi tiết đơn ở admin (`AdminPaymentTransaction`) có thêm `purpose`; schema `PaymentPurpose` nằm trong `@ecommerce/shared`. Web chưa hiện nhãn (ticket 10).
-- **Còn để ticket 07:** `vnp_TxnRef` (`<mã đơn>T<giờ tạo>`) chỉ phân biệt tới từng giây. Hai lần bấm "Trả phần còn lại" trong cùng một giây sẽ trùng mã, và unique của `payment_link` sẽ chặn. Ticket 07 cần thử lại hoặc giới hạn tần suất.
-- ADR 0010 có thêm dòng bổ sung về nơi lưu mã.
-- Test: `api/test/payment-links.test.ts` (8 test). Toàn bộ bộ test API 41 file, 455 test qua trên máy (Docker Desktop).
+  - table `payment_link` (check `amount > 0`, unique `gateway_reference`, index `(order_id, created_at)`);
+  - copies each order with a `gateway_reference` into a `full` link, amount = `total`, the order's `created_at`, expiry = `created_at` + 15 minutes; then drops the old column and its unique index;
+  - `payment_transaction.purpose` is added with `ADD COLUMN … NOT NULL DEFAULT 'full'` then `DROP DEFAULT`. `ADD COLUMN` does not fire the `UPDATE` trigger, so the append-only table needs no trigger disabled.
+- Transactions have **no** foreign key to the link, only the `purpose` column. Linking old transactions would mean an `UPDATE` on an append-only table, and M4 does not need to know which link a transaction came through, only its purpose.
+- `recordPayment` also takes `gatewayReference?`. The purpose is that of the link carrying that id **on the same order**. With no id, or no link found (orders from before the column, test IPNs signed with a `vnp_TxnRef` different from the fake gateway's id), it counts as `full`. The total received to become `paid` only adds `full` transactions; `deposit`/`remainder` payments on in-stock orders fall into the `amount_mismatch` reconciliation branch like any mismatch.
+- Passing the link id: IPN and `return` pass `vnp_TxnRef`; `recordGatewayPayments(deps, { code })` reads the order's links itself (oldest first) and passes the id of the link being queried; the simulate button passes `gatewayReference` (optional in `SimulatedPaymentRequest`), taken from the `ref` parameter the simulated gateway adds to the URL.
+- `cancelPaymentLink` became `cancelPaymentLinks(deps, { code, paymentLinks })`: cancels every link of the order, oldest first, errors per link only logged (the log also has `gatewayReference`). Callers select links with `PAYMENT_LINK_REFERENCES` (`record-payment.ts`).
+- `PaymentLinkRequest` gains `purpose`. Fake gateway ids: a `full` link is still `String(orderCode)` (M3 tests unchanged); other links are `<order number>-<purpose>-<n>`, with `n` counted per order and purpose in the in-memory version, and 8 random hex characters in the simulated gateway.
+- Admin order detail (`AdminPaymentTransaction`) gains `purpose`; the `PaymentPurpose` schema lives in `@ecommerce/shared`. The web does not show a label yet (ticket 10).
+- **Left to ticket 07:** `vnp_TxnRef` (`<order number>T<creation time>`) is only unique to the second. Two clicks on "Trả phần còn lại" (pay remaining balance) in the same second would collide, and the `payment_link` unique constraint would block it. Ticket 07 needs a retry or a rate limit.
+- ADR 0010 gains an addendum about where the id is stored.
+- Tests: `api/test/payment-links.test.ts` (8 tests). The whole API suite, 41 files, 455 tests, passes locally (Docker Desktop).

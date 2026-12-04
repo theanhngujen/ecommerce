@@ -1,201 +1,201 @@
-# Spec: M4 — Đặt trước và đặt cọc
+# Spec: M4 — Pre-orders and deposits
 
 **Status:** resolved
 
-Nguồn: `docs/project-overview.md` (mục 3.2, 4, 5.2, 5.3, 5.4, 5.5, 6.1), Out of Scope của spec M3 (`docs/specs/m3-mua-hang/spec.md`) và buổi làm rõ requirement ngày 2026-11-14 (23 câu, người dùng chấp nhận mọi đề xuất). Đây là mốc thứ tư trong lộ trình M0 → M8 của giai đoạn 1 (mở bán). Quyết định kiến trúc: `docs/adr/0012-dat-truoc-nam-ngoai-gio-hang.md`, `docs/adr/0013-hang-ve-chia-cho-don-dat-truoc-trong-phieu-nhap.md`; giữ hàng theo `docs/adr/0007-giu-hang-khong-tru-ton-hang-roi-ton-khi-ban-giao.md`.
+Sources: `docs/project-overview.md` (sections 3.2, 4, 5.2, 5.3, 5.4, 5.5, 6.1), the Out of Scope of spec M3 (`docs/specs/m3-mua-hang/spec.md`) and the requirements session of 2026-11-14 (23 questions, the user accepted every proposal). This is the fourth milestone in the M0 → M8 roadmap of phase 1 (launch). Architecture decisions: `docs/adr/0012-dat-truoc-nam-ngoai-gio-hang.md`, `docs/adr/0013-hang-ve-chia-cho-don-dat-truoc-trong-phieu-nhap.md`; holding goods per `docs/adr/0007-giu-hang-khong-tru-ton-hang-roi-ton-khi-ban-giao.md`.
 
 ## Problem Statement
 
-Sau M3, khách mua được hàng có sẵn, nhưng gặp biến thể hết hàng thì chỉ thấy "Hết hàng". Doanh nghiệp hiện nhận đặt hàng nhập qua tin nhắn: họ ghi tay ai đã chuyển cọc bao nhiêu, hứa giao lúc nào, và khi hàng về thì nhắn từng người để thu phần còn lại. Không có nơi nào cho biết đã nhận bao nhiêu suất của một lần nhập, ai cọc trước, hay đơn nào đã có hàng nhưng khách chưa trả nốt. Khi hàng về, kho cộng tồn, website hiện "còn hàng", và khách khác có thể mua mất phần đã hứa cho người đã cọc.
+After M3, customers can buy in-stock goods, but an out-of-stock variant only shows "Hết hàng" (out of stock). Today the business takes orders for incoming goods through messages: they note by hand who sent how much deposit, promise a delivery time, and when the goods arrive message each person to collect the rest. Nothing tells how many allocations of a shipment have been taken, who paid a deposit first, or which orders have goods but the customer has not paid the rest. When goods arrive, the warehouse adds stock, the website shows "in stock", and other customers can buy the goods promised to depositors.
 
 ## Solution
 
-Nhân viên bán hàng mở một **đợt đặt trước** cho một sản phẩm, gồm các biến thể nhận đặt, số **suất** của từng biến thể, mức cọc (tỷ lệ phần trăm), thời gian giao dự kiến, hạn đóng nhận đặt và hạn trả phần còn lại. Khi một biến thể hết hàng sẵn mà đợt đang mở và còn suất, trang sản phẩm hiện "Đặt trước" thay cho "Hết hàng". Khách đặt trước ngay từ trang sản phẩm, không qua giỏ hàng. Trước khi trả, khách thấy tổng tiền, tiền cọc, phần còn lại, thời gian giao dự kiến và chính sách đặt trước. Sau đó khách trả cọc qua VNPAY.
+Sales staff open a **pre-order campaign** for a product, with the variants accepted, the number of **allocations** per variant, the deposit (a percentage), the expected delivery time, the closing deadline and the remaining balance deadline. When a variant has no in-stock goods but the campaign is open and has allocations left, the product page shows "Đặt trước" (pre-order) instead of "Hết hàng". Customers pre-order straight from the product page, without the cart. Before paying, the customer sees the total, the deposit, the remaining balance, the expected delivery time and the pre-order policy. Then the customer pays the deposit through VNPAY.
 
-Nhân viên cập nhật tiến độ nhập hàng của đợt, và mỗi lần thời gian giao dự kiến thay đổi thì khách đã cọc nhận email. Khi kho ghi phiếu nhập, hàng về được chia ngay cho các đơn đã cọc theo thứ tự cọc. Đơn nào được giữ đủ hàng thì khách nhận email "Hàng đã về" kèm link trả phần còn lại trong số ngày đã công bố. Trả đủ thì đơn đi tiếp luồng soạn hàng, bàn giao và giao như M3. Quá hạn thì đơn được đưa vào danh sách cần xử lý cho nhân viên.
+Staff update the campaign's supply progress, and each time the expected delivery time changes, depositors get an email. When the warehouse records a stock receipt, the arriving goods are allocated immediately to deposit-paid orders in deposit order. Orders that get all their goods held send the customer a "Hàng đã về" (goods arrived) email with a link to pay the remaining balance within the published number of days. Once paid in full, the order continues through packing, handover and delivery as in M3. When overdue, the order goes onto a list for staff to handle.
 
-Mốc này **chưa hủy được đơn đã cọc và chưa hoàn tiền** (M6), **chưa có voucher** (M5), và **giỏ hàng vẫn chỉ chứa hàng sẵn** (ADR 0012).
+This milestone **does not yet cancel deposit-paid orders or refund** (M6), **has no vouchers** (M5), and **the cart still holds only in-stock goods** (ADR 0012).
 
 ## User Stories
 
-### Khách hàng: xem và đặt trước
+### Customers: browsing and pre-ordering
 
-1. Là khách hàng, tôi muốn thấy biến thể hết hàng nhưng đang nhận đặt trước được ghi là "Đặt trước", kèm mức cọc và thời gian giao dự kiến, để biết vẫn mua được.
-2. Là khách hàng, tôi muốn biến thể còn hàng sẵn chỉ hiện "Mua ngay", để không phải phân vân giữa hai lựa chọn cho cùng một món.
-3. Là khách hàng, tôi muốn thẻ sản phẩm có nhãn "Đặt trước" khi sản phẩm không còn hàng sẵn nhưng có biến thể đang nhận đặt, để biết trước khi mở trang.
-4. Là khách hàng, tôi muốn biến thể đã hết suất, hoặc thuộc đợt đã đóng, hiện "Hết hàng", để không đặt vào thứ không còn nhận.
-5. Là khách hàng, tôi muốn bấm "Đặt trước" để vào thẳng trang đặt trước của biến thể đó, chọn 1–5 cái, nhập thông tin nhận hàng, để không phải qua giỏ hàng.
-6. Là khách hàng, trước khi trả tiền, tôi muốn thấy tiền hàng, phí giao, tổng phải trả, tiền cọc cần trả ngay, phần còn lại, thời gian giao dự kiến, hạn trả phần còn lại sau khi hàng về, và chính sách đặt trước, để hiểu rõ điều kiện.
-7. Là khách vãng lai, tôi muốn đặt trước mà không cần đăng nhập và tra cứu đơn qua link trong email, giống khi mua hàng sẵn.
-8. Là khách hàng, tôi muốn được báo rõ nếu giá, mức cọc, tình trạng hàng hay số suất đã đổi lúc tôi xác nhận, để không bị thu khác điều tôi đã thấy.
-9. Là khách hàng, tôi muốn được báo "Đã có hàng sẵn, hãy mua ngay" nếu biến thể vừa có hàng trong lúc tôi đặt trước, để không phải cọc rồi chờ.
+1. As a customer, I want an out-of-stock variant that is available for pre-order to be labelled "Đặt trước", with the deposit and expected delivery time, to know I can still buy it.
+2. As a customer, I want in-stock variants to show only "Mua ngay" (buy now), so I do not hesitate between two options for the same item.
+3. As a customer, I want product cards to have a "Đặt trước" label when the product has no in-stock goods but has a variant available for pre-order, to know before opening the page.
+4. As a customer, I want variants whose allocations are used up, or in a closed campaign, to show "Hết hàng", so I do not order something no longer accepted.
+5. As a customer, I want "Đặt trước" to take me straight to that variant's pre-order page, choose 1–5 units and enter shipping details, without going through the cart.
+6. As a customer, before paying, I want to see the subtotal, shipping fee, total, the deposit due now, the remaining balance, the expected delivery time, the remaining balance deadline after the goods arrive, and the pre-order policy, to understand the terms.
+7. As a guest, I want to pre-order without signing in and look up my order through the email link, as when buying in-stock goods.
+8. As a customer, I want to be told clearly if the price, deposit rate, availability or allocations changed when I confirm, so I am never charged differently from what I saw.
+9. As a customer, I want to be told "Đã có hàng sẵn, hãy mua ngay" (now in stock, buy it now) if the variant came into stock while I was pre-ordering, so I do not pay a deposit and wait.
 
-### Khách hàng: cọc và phần còn lại
+### Customers: deposit and remaining balance
 
-10. Là khách hàng, tôi muốn trả cọc qua VNPAY trong 15 phút như khi mua hàng sẵn, quá hạn thì đơn tự hủy và nhả suất.
-11. Là khách hàng, tôi muốn nhận email xác nhận đã nhận cọc, kèm số tiền còn lại và thời gian giao dự kiến.
-12. Là khách hàng, tôi muốn nhận email mỗi khi thời gian giao dự kiến của đợt thay đổi, để không phải tự hỏi.
-13. Là khách hàng, tôi muốn nhận email "Hàng đã về" kèm link trả phần còn lại và hạn trả, khi hàng của đơn tôi đã về đủ.
-14. Là khách hàng, tôi muốn nhận email nhắc hai ngày trước hạn trả phần còn lại.
-15. Là khách hàng, tôi muốn trả phần còn lại từ trang đơn hàng (qua link tra cứu hoặc tài khoản), và nếu lần trả không thành công thì thử lại được mà đơn không bị hủy.
-16. Là khách hàng, tôi muốn trang đơn hàng hiện riêng tiền đã cọc, phần còn lại, thời gian giao dự kiến, hàng đã về chưa và hạn trả, để biết "đã cọc" khác "đã trả đủ".
-17. Là khách hàng, tôi muốn hủy được đơn đặt trước khi chưa trả cọc, giống đơn hàng sẵn chưa thanh toán.
+10. As a customer, I want to pay the deposit through VNPAY within 15 minutes as when buying in-stock goods; when it expires the order cancels itself and frees the allocation.
+11. As a customer, I want an email confirming the deposit was received, with the remaining balance and the expected delivery time.
+12. As a customer, I want an email whenever the campaign's expected delivery time changes, so I do not have to ask.
+13. As a customer, I want a "Hàng đã về" email with a link to pay the remaining balance and the deadline, once my order's goods have all arrived.
+14. As a customer, I want a reminder email two days before the remaining balance deadline.
+15. As a customer, I want to pay the remaining balance from the order page (through the lookup link or account), and if a payment attempt fails, try again without the order being cancelled.
+16. As a customer, I want the order page to show separately the deposit paid, the remaining balance, the expected delivery time, whether the goods have arrived and the deadline, to know "deposit paid" differs from "paid in full".
+17. As a customer, I want to be able to cancel a pre-order before paying the deposit, like an unpaid in-stock order.
 
-### Nhân viên bán hàng: đợt đặt trước
+### Sales staff: pre-order campaigns
 
-18. Là nhân viên bán hàng, tôi muốn mở một đợt đặt trước cho một sản phẩm đã xuất bản, chọn biến thể và số suất từng biến thể, mức cọc, thời gian giao dự kiến, hạn đóng nhận đặt và số ngày được trả phần còn lại.
-19. Là nhân viên bán hàng, tôi muốn hệ thống chặn mở đợt thứ hai khi sản phẩm đã có một đợt đang mở, để khách không thấy hai lời hẹn giao.
-20. Là nhân viên bán hàng, tôi muốn sửa thời gian giao dự kiến và tăng hay giảm số suất (không thấp hơn số đã đặt), để phản ánh tình hình cung ứng.
-21. Là nhân viên bán hàng, tôi muốn mức cọc và số ngày trả phần còn lại bị khóa khi đợt đã có đơn, để không đổi điều kiện khách đã đồng ý.
-22. Là nhân viên bán hàng, tôi muốn cập nhật trạng thái nhập hàng của đợt (chưa đặt nhập, đã đặt nhập, đang về, gặp sự cố) kèm ghi chú nội bộ.
-23. Là nhân viên bán hàng, tôi muốn đóng đợt bằng tay, và đợt tự ngừng nhận đặt khi tới hạn đóng, để không nhận vượt khả năng nhập.
-24. Là nhân viên bán hàng, tôi muốn xem từng đợt với số suất, số đã cọc, số chờ cọc, số đã về của từng biến thể, cùng danh sách đơn theo thứ tự cọc.
-25. Là nhân viên bán hàng, tôi muốn danh sách "Đặt trước cần xử lý" gồm các đơn quá hạn trả phần còn lại và các đợt gặp sự cố, để liên hệ khách kịp thời.
+18. As sales staff, I want to open a pre-order campaign for a published product, choosing variants and allocations per variant, the deposit rate, the expected delivery time, the closing deadline and the number of days to pay the remaining balance.
+19. As sales staff, I want the system to block opening a second campaign while the product already has an open one, so customers never see two delivery promises.
+20. As sales staff, I want to edit the expected delivery time and raise or lower allocations (not below the number taken), to reflect supply.
+21. As sales staff, I want the deposit rate and the number of days for the remaining balance locked once the campaign has orders, so the terms customers agreed to never change.
+22. As sales staff, I want to update the campaign's supply status (not ordered, ordered, in transit, issue) with an internal note.
+23. As sales staff, I want to close a campaign by hand, and campaigns to stop accepting orders by themselves at the closing deadline, so we never take more than we can supply.
+24. As sales staff, I want to see each campaign with each variant's allocations, deposits paid, awaiting deposit, arrived, and the list of orders in deposit order.
+25. As sales staff, I want a "Đặt trước cần xử lý" (pre-orders needing attention) list with orders whose remaining balance is overdue and campaigns with an issue, to contact customers in time.
 
-### Nhân viên kho
+### Warehouse staff
 
-26. Là nhân viên kho, khi ghi phiếu nhập, tôi muốn thấy trước bao nhiêu hàng sẽ được giữ cho đơn đặt trước và bao nhiêu thành hàng sẵn, để soạn đúng và không bán nhầm hàng của người đã cọc.
-27. Là nhân viên kho, tôi muốn đơn đặt trước đã trả đủ hiện trong danh sách cần soạn giống đơn hàng sẵn, và đơn chưa trả đủ thì không soạn được.
+26. As warehouse staff, when recording a stock receipt, I want to preview how many goods will be held for pre-orders and how many become in-stock goods, to pack correctly and never sell depositors' goods by mistake.
+27. As warehouse staff, I want fully paid pre-orders to appear in the packing list like in-stock orders, and orders not fully paid to be unpackable.
 
-### Bán hàng, kế toán, chủ doanh nghiệp
+### Sales, accountant, business owner
 
-28. Là nhân viên, tôi muốn lọc danh sách đơn theo loại (hàng sẵn, đặt trước) và theo đợt, và xem ở chi tiết đơn tiền cọc, phần còn lại, số đã được giữ hàng, hạn trả và từng giao dịch theo mục đích.
-29. Là kế toán, tôi muốn tiền cọc về lệch, cọc về sau khi đơn đã hủy, hay phần còn lại bị trả hai lần đều vào danh sách cần đối soát như M3.
+28. As staff, I want to filter the order list by kind (in-stock, pre-order) and by campaign, and see on order detail the deposit, remaining balance, quantity held, deadline and each transaction by purpose.
+29. As the accountant, I want a mismatched deposit, a deposit arriving after the order was cancelled, or a remaining balance paid twice all to land on the Needs reconciliation list as in M3.
 
 ## Implementation Decisions
 
-### Đợt đặt trước
+### Pre-order campaigns
 
-- Bảng đợt: sản phẩm, tỷ lệ cọc (số nguyên 10–100), thời gian giao dự kiến (từ ngày, đến ngày), hạn đóng nhận đặt (thời điểm), số ngày được trả phần còn lại (số nguyên ≥ 1, mặc định 7), trạng thái nhập hàng (`not_ordered`, `ordered`, `in_transit`, `issue`) kèm ghi chú nội bộ, thời điểm đóng tay (`closed_at`, có thể trống), người tạo, thời điểm tạo.
-- Bảng biến thể của đợt: đợt, biến thể, suất (số nguyên ≥ 1). Mỗi biến thể xuất hiện một lần trong một đợt.
-- Đợt **đang mở** khi `closed_at` trống và hiện tại trước hạn đóng. Mỗi sản phẩm có tối đa một đợt đang mở: kiểm trong transaction tạo đợt, khóa dòng sản phẩm `FOR UPDATE`. Không có lịch mở trong tương lai, nên đợt mở ngay khi tạo.
-- **Số đã dùng** của một biến thể trong đợt bằng tổng số lượng của các đơn đặt trước thuộc đợt, cho biến thể đó, chưa `cancelled`. Số này tính khi cần, không lưu thành bộ đếm.
-- Một biến thể **đang nhận đặt trước** khi: sản phẩm đã xuất bản và biến thể có trong phiên bản đang xuất bản, biến thể không ngừng bán, `on_hand - reserved = 0`, biến thể thuộc đợt đang mở của sản phẩm, và số đã dùng < suất.
-- Sửa đợt: thời gian giao dự kiến, hạn đóng, suất (không thấp hơn số đã dùng, 409 nếu thấp hơn), thêm biến thể, trạng thái nhập hàng và ghi chú. Khi đợt đã có đơn, tỷ lệ cọc và số ngày trả phần còn lại không sửa được (409), và không bỏ được biến thể đã có đơn. Đóng tay ghi `closed_at`, và không mở lại được.
-- Đổi thời gian giao dự kiến thì gửi email cho mọi đơn của đợt đang `deposit_paid` và chưa thành hàng đã về. Các thay đổi khác không gửi email.
+- Campaign table: product, deposit rate (an integer 10–100), expected delivery time (from date, to date), closing deadline (a timestamp), days to pay the remaining balance (an integer ≥ 1, default 7), supply status (`not_ordered`, `ordered`, `in_transit`, `issue`) with an internal note, manual close time (`closed_at`, may be empty), creator, creation time.
+- Campaign variant table: campaign, variant, allocations (an integer ≥ 1). Each variant appears once per campaign.
+- A campaign is **open** when `closed_at` is empty and now is before the closing deadline. Each product has at most one open campaign: checked in the campaign creation transaction, locking the product row `FOR UPDATE`. There is no scheduling for the future, so a campaign opens as soon as it is created.
+- The **allocations used** of a variant in a campaign is the total quantity of the campaign's pre-orders for that variant that are not `cancelled`. Computed when needed, not stored as a counter.
+- A variant is **available for pre-order** when: the product is published and the variant is in the published version, the variant is not discontinued, `on_hand - reserved = 0`, the variant belongs to the product's open campaign, and allocations used < allocations.
+- Editing a campaign: expected delivery time, closing deadline, allocations (not below allocations used, 409 otherwise), adding variants, supply status and note. Once the campaign has orders, the deposit rate and days for the remaining balance cannot be edited (409), and variants with orders cannot be removed. Closing by hand writes `closed_at`, and cannot be undone.
+- Changing the expected delivery time emails every order of the campaign that is `deposit_paid` and not yet arrived. Other changes send no email.
 
-### Mô hình đơn
+### The order model
 
-- Đơn thêm **loại** (`standard`, `preorder`). Đơn `preorder` có đúng một dòng đơn và tham chiếu tới đợt. Đơn chụp lại các giá trị sau, không đổi về sau: tỷ lệ cọc, tiền cọc, thời gian giao dự kiến lúc đặt, số ngày trả phần còn lại, và phiên bản **chính sách đặt trước** (thêm vào các phiên bản chính sách của đơn như M3).
-- Tiền cọc = làm tròn lên tới 1.000 VND của (tiền hàng × tỷ lệ / 100). Phần còn lại = tổng phải trả − tiền cọc, gồm cả phí giao. Check constraint `0 < deposit_amount <= subtotal`.
-- Đơn `preorder` thêm thời điểm cọc thành công (`deposit_paid_at`, dùng làm thứ tự chia hàng), thời điểm hàng đã về (`arrived_at`), hạn trả phần còn lại (`remainder_due_at` = `arrived_at` + số ngày), và thời điểm bị gắn cờ quá hạn (`remainder_overdue_at`).
-- Dòng đơn thêm **số đã giữ hàng** (`reserved_quantity`, mặc định 0, check `0 <= reserved_quantity <= quantity`). Với đơn `standard`, số này bằng số lượng ngay khi giữ hàng ở M3. Với đơn `preorder`, số này tăng dần theo phiếu nhập.
-- Trạng thái thanh toán thêm `deposit_paid`. Các cạnh của đơn `preorder`:
-  - đơn hàng: `pending_payment` → `processing` (khi cọc thành công) → `completed`, hoặc `pending_payment` → `cancelled`;
-  - thanh toán: `unpaid` → `deposit_paid` → `paid`;
-  - giao hàng: như M3, và chỉ bắt đầu khi thanh toán `paid`.
-  Đơn `standard` không đi qua `deposit_paid`. Sai cạnh thì 409.
-- Không có thao tác hủy đơn ở `deposit_paid` (khách hay nhân viên đều không). M6 sẽ thêm thao tác này.
+- Orders gain a **kind** (`standard`, `preorder`). A `preorder` order has exactly one order line and refers to the campaign. The order captures, never to change: the deposit rate, the deposit, the expected delivery time at order time, the days for the remaining balance, and the **pre-order policy** version (added to the order's policy versions as in M3).
+- Deposit = (subtotal × rate / 100) rounded up to 1,000 VND. Remaining balance = total − deposit, including the shipping fee. Check constraint `0 < deposit_amount <= subtotal`.
+- `preorder` orders gain the time the deposit succeeded (`deposit_paid_at`, used as the allocation order), the time the goods arrived (`arrived_at`), the remaining balance deadline (`remainder_due_at` = `arrived_at` + days), and the time the overdue flag was set (`remainder_overdue_at`).
+- Order lines gain a **reserved quantity** (`reserved_quantity`, default 0, check `0 <= reserved_quantity <= quantity`). For `standard` orders it equals the quantity as soon as goods are held in M3. For `preorder` orders it grows with stock receipts.
+- Payment status gains `deposit_paid`. The edges of a `preorder` order:
+  - order: `pending_payment` → `processing` (when the deposit succeeds) → `completed`, or `pending_payment` → `cancelled`;
+  - payment: `unpaid` → `deposit_paid` → `paid`;
+  - fulfillment: as in M3, starting only when payment is `paid`.
+  `standard` orders never pass through `deposit_paid`. A wrong edge gives 409.
+- There is no cancel action at `deposit_paid` (neither customer nor staff). M6 will add it.
 
-### Đặt trước (ADR 0012)
+### Pre-ordering (ADR 0012)
 
-- `POST /api/preorders/quote`: nhận biến thể, số lượng, tỉnh/thành. Trả giá, đợt, tỷ lệ cọc, tiền cọc, phí giao, tổng, phần còn lại, thời gian giao dự kiến, số ngày trả phần còn lại, link chính sách đặt trước, và việc biến thể có đang nhận đặt trước hay không. Không ghi gì.
-- `POST /api/preorders`: nhận biến thể, số lượng (1–5), id đợt, giá và tỷ lệ cọc khách đã thấy, thông tin nhận hàng, thông tin xuất hóa đơn tùy chọn, ghi chú, đồng ý chính sách bảo mật (bắt buộc với khách vãng lai) và đồng ý chính sách đặt trước (bắt buộc với mọi khách). Trong một transaction:
-  1. khóa biến thể và dòng biến thể của đợt `FOR UPDATE`;
-  2. kiểm tra: biến thể đang nhận đặt trước theo đúng đợt khách đã thấy, giá và tỷ lệ cọc không đổi, số đã dùng + số lượng ≤ suất. Nếu biến thể đã có hàng sẵn thì 409 với `details` `in_stock`. Các trường hợp khác (giá mới, mức cọc mới, hết suất, đợt đã đóng, ngừng bán) cũng 409 kèm `details`, và không ghi gì;
-  3. tính phí giao, tạo đơn `preorder` có thời hạn giữ 15 phút (`reserved_until`, dùng chung job hết hạn của M3), nhưng **không giữ hàng**: đơn chỉ chiếm suất;
-  4. tạo link thanh toán với số tiền bằng tiền cọc.
-  Trả về như `POST /api/checkout`.
-- Chưa cấu hình phí giao mặc định thì `quote` và `preorders` trả 503. Chưa có phiên bản chính sách đặt trước được xuất bản (slug cố định, như chính sách bảo mật) thì `preorders` trả 503, còn `quote` vẫn trả báo giá với `preorderPolicy: null` để trang hiện sản phẩm và lý do chưa nhận đặt (sửa sau review 2026-11-16, theo quyết định ở ticket 04).
-- Giới hạn tần suất và số đơn đang `pending_payment` theo email/số điện thoại dùng chung bộ đếm với `POST /api/checkout`.
-- Hết hạn và hủy đơn chưa cọc: như M3. Đơn đặt trước không có hàng đang giữ nên không có gì để nhả; suất tự trống ra vì đơn đã `cancelled`.
+- `POST /api/preorders/quote`: takes the variant, quantity, province/city. Returns the price, campaign, deposit rate, deposit, shipping fee, total, remaining balance, expected delivery time, days for the remaining balance, the pre-order policy link, and whether the variant is available for pre-order. Writes nothing.
+- `POST /api/preorders`: takes the variant, quantity (1–5), campaign id, the price and deposit rate the customer saw, shipping details, optional invoice details, a note, consent to the privacy policy (required for guests) and consent to the pre-order policy (required for every customer). In one transaction:
+  1. lock the variant and the campaign's variant row `FOR UPDATE`;
+  2. check: the variant is available for pre-order in exactly the campaign the customer saw, price and deposit rate unchanged, allocations used + quantity ≤ allocations. If the variant now has in-stock goods, 409 with `details` `in_stock`. Other cases (new price, new deposit rate, allocations used up, campaign closed, discontinued) also give 409 with `details`, and nothing is written;
+  3. compute the shipping fee, create a `preorder` order with a 15-minute hold (`reserved_until`, sharing M3's expiry job), but **without holding goods**: the order only takes allocations;
+  4. create a payment link for the deposit amount.
+  Returns the same as `POST /api/checkout`.
+- Without a default shipping fee configured, `quote` and `preorders` return 503. Without a published pre-order policy version (a fixed slug, like the privacy policy), `preorders` returns 503, while `quote` still returns a quote with `preorderPolicy: null` so the page shows the product and the reason orders are not accepted (fixed after review 2026-11-16, per the decision in ticket 04).
+- Rate limits and the number of `pending_payment` orders per email/phone share counters with `POST /api/checkout`.
+- Expiry and cancellation of orders before the deposit: as in M3. Pre-orders hold no goods, so there is nothing to release; allocations free themselves since the order is `cancelled`.
 
-### Thanh toán
+### Payments
 
-- Mã đơn bên cổng chuyển từ cột `order.gateway_reference` sang một bảng **link thanh toán**: đơn, mục đích, số tiền, mã đơn bên cổng (duy nhất), thời điểm tạo, hạn. Migration chuyển dữ liệu cũ sang với mục đích `full`. Truy vấn cổng (`refresh=1`, job hết hạn) duyệt các link của đơn.
-- Giao dịch thanh toán thêm **mục đích** (`full`, `deposit`, `remainder`), lấy theo link mà giao dịch thuộc về.
-- Hàm ghi nhận thanh toán (M3) thêm các nhánh sau, vẫn khóa đơn và chạy nhiều lần cho một kết quả:
-  - đơn `preorder` đang `pending_payment`, giao dịch `deposit` đúng bằng tiền cọc → `deposit_paid` + `processing`, ghi `deposit_paid_at`, bỏ `reserved_until`, gửi email đã nhận cọc;
-  - đơn `preorder` đang `deposit_paid` và đã về hàng, giao dịch `remainder` đúng bằng phần còn lại → `paid`, xóa cờ quá hạn nếu có, gửi email đã nhận thanh toán;
-  - các trường hợp khác (lệch tiền, cọc về khi đơn đã hủy, trả phần còn lại khi đã `paid` hoặc khi hàng chưa về) → cần đối soát với các lý do sẵn có của M3. Không tự đổi trạng thái đơn.
-- Khôi phục đơn từ đối soát (M3) với đơn `preorder` đã hủy: chỉ làm được khi tiền nhận đúng bằng tiền cọc và đợt còn đủ suất cho biến thể (không cần đợt đang mở). Đơn chuyển thành `deposit_paid` với `deposit_paid_at` là thời điểm khôi phục. Nếu không đủ suất thì 409.
-- Trả phần còn lại: `POST /api/orders/:code/pay-remainder?token=…` và `POST /api/account/orders/:code/pay-remainder`. Chỉ dùng được khi đơn `deposit_paid` và đã về hàng, ngoài ra 409. Mỗi lần gọi tạo một link mới với số tiền bằng phần còn lại và hạn 15 phút. Link hết hạn không làm gì đơn.
+- The gateway order id moves from the column `order.gateway_reference` to a **payment link** table: order, purpose, amount, gateway order id (unique), creation time, expiry. The migration moves old data over with purpose `full`. Gateway queries (`refresh=1`, the expiry job) go through the order's links.
+- Payment transactions gain a **purpose** (`full`, `deposit`, `remainder`), taken from the link the transaction belongs to.
+- The payment recording function (M3) gains the following branches, still locking the order and idempotent:
+  - a `preorder` order at `pending_payment`, a `deposit` transaction exactly equal to the deposit → `deposit_paid` + `processing`, records `deposit_paid_at`, clears `reserved_until`, sends the deposit received email;
+  - a `preorder` order at `deposit_paid` whose goods have arrived, a `remainder` transaction exactly equal to the remaining balance → `paid`, clears the overdue flag if set, sends the payment received email;
+  - other cases (amount mismatch, deposit arriving after cancellation, remaining balance paid when already `paid` or before the goods arrived) → Needs reconciliation with M3's existing reasons. The order status never changes by itself.
+- Restoring a cancelled `preorder` order from reconciliation (M3): only possible when the amount received exactly equals the deposit and the campaign still has enough allocations for the variant (the campaign need not be open). The order becomes `deposit_paid` with `deposit_paid_at` at the restore time. Not enough allocations gives 409.
+- Paying the remaining balance: `POST /api/orders/:code/pay-remainder?token=…` and `POST /api/account/orders/:code/pay-remainder`. Only usable when the order is `deposit_paid` and its goods have arrived, otherwise 409. Each call creates a new link for the remaining balance with a 15-minute expiry. An expired link does nothing to the order.
 
-### Hàng về (ADR 0013)
+### Arriving goods (ADR 0013)
 
-- Ghi phiếu nhập: trong cùng transaction, sau khi cộng `on_hand` cho từng dòng, hệ thống lấy các dòng đơn `preorder` của biến thể đó thuộc đơn `deposit_paid` và có `reserved_quantity < quantity`, sắp theo `deposit_paid_at` rồi mã đơn. Mỗi dòng được cộng `reserved_quantity` thêm min(phần thiếu, số còn lại của phiếu), đồng thời cộng `reserved` của biến thể cùng số đó. Việc này chạy qua module kho, cùng đường khóa với `changeStock`.
-- Dòng đơn nào vừa được giữ đủ thì đơn có `arrived_at` = bây giờ, có `remainder_due_at`, và nhận email "Hàng đã về" kèm link trang đơn để trả phần còn lại.
-- Phần dư của phiếu thành hàng sẵn. Điều chỉnh tồn và tồn đầu kỳ không chia hàng.
-- Điều chỉnh tồn xuống dưới `reserved` thì vẫn 409 như M3, và danh sách mã đơn đang giữ có cả đơn đặt trước.
-- `POST /api/admin/stock/receipts/preview` (hoặc thêm vào response kiểm tra của form phiếu nhập, tùy ticket): với các dòng định nhập, trả số sẽ giữ cho đơn đặt trước, số đơn liên quan và số thành hàng sẵn. Không ghi gì.
-- Bàn giao vận chuyển của đơn `preorder` giống M3: trừ `on_hand` và `reserved`, ghi sổ `sale`.
+- Recording a stock receipt: in the same transaction, after adding `on_hand` for each line, the system takes the `preorder` order lines for that variant belonging to `deposit_paid` orders with `reserved_quantity < quantity`, sorted by `deposit_paid_at` then order number. Each line's `reserved_quantity` grows by min(shortfall, what is left of the receipt), and the variant's `reserved` grows by the same amount. This runs through the stock module, on the same locking path as `changeStock`.
+- An order line that has just been fully held gives the order `arrived_at` = now and a `remainder_due_at`, and sends the "Hàng đã về" email with a link to the order page to pay the remaining balance.
+- The rest of the receipt becomes in-stock goods. Stock adjustments and opening stock do not allocate goods.
+- Adjusting stock below `reserved` still gives 409 as in M3, and the list of order numbers holding goods includes pre-orders.
+- `POST /api/admin/stock/receipts/preview` (or added to the stock receipt form's check response, per the ticket): for the lines to be received, returns the quantity to be held for pre-orders, the number of orders involved and the quantity becoming in-stock goods. Writes nothing.
+- Handing over a `preorder` order to the carrier works as in M3: subtracts `on_hand` and `reserved`, records `sale` in the ledger.
 
-### Hạn trả phần còn lại
+### Remaining balance deadline
 
-- Job định kỳ mỗi giờ:
-  - gửi email nhắc cho đơn `deposit_paid` đã về hàng, chưa nhắc, và còn ≤ 2 ngày tới `remainder_due_at` (đánh dấu đã nhắc trên đơn để không gửi lại);
-  - gắn `remainder_overdue_at` cho đơn quá `remainder_due_at` mà vẫn `deposit_paid`, và ghi sự kiện đơn (actor: hệ thống).
-  Chạy nhiều lần vẫn cho một kết quả.
-- Đơn quá hạn vẫn giữ hàng và vẫn trả được phần còn lại. Không tự hủy, không mất cọc (M6).
+- An hourly job:
+  - emails a reminder to `deposit_paid` orders whose goods have arrived, not yet reminded, with ≤ 2 days left to `remainder_due_at` (marking the order as reminded so it is not sent again);
+  - sets `remainder_overdue_at` on orders past `remainder_due_at` that are still `deposit_paid`, and records an order event (actor: system).
+  Idempotent.
+- Overdue orders still hold their goods and can still pay the remaining balance. No automatic cancellation, no forfeited deposit (M6).
 
-### Hiển thị cho khách
+### Display for customers
 
-- API sản phẩm trả tình trạng của từng biến thể: `in_stock`, `preorder` (kèm tỷ lệ cọc và thời gian giao dự kiến của đợt), hoặc `out_of_stock`. Vẫn không trả số lượng hay số suất (ADR 0006, cache `swr: 60`).
-- Thẻ sản phẩm và kết quả tìm kiếm có cờ "đặt trước" khi sản phẩm không còn biến thể nào còn hàng sẵn nhưng có ít nhất một biến thể đang nhận đặt trước. Bộ lọc "còn hàng" và sắp xếp "còn hàng trước" vẫn chỉ tính hàng sẵn.
-- JSON-LD `availability`: `InStock`, `PreOrder` hoặc `OutOfStock` theo cùng thứ tự ưu tiên.
+- The product API returns each variant's availability: `in_stock`, `preorder` (with the campaign's deposit rate and expected delivery time), or `out_of_stock`. It still returns no quantities or allocations (ADR 0006, cache `swr: 60`).
+- Product cards and search results have a "pre-order" flag when the product has no in-stock variant but at least one variant available for pre-order. The "in stock" filter and the "in stock first" sort still count only in-stock goods.
+- JSON-LD `availability`: `InStock`, `PreOrder` or `OutOfStock` in the same priority order.
 
-### Quyền
+### Permissions
 
-- Quyền mới `preorder.manage` (owner, sales): tạo, sửa, đóng đợt; cập nhật trạng thái nhập hàng và thời gian giao dự kiến.
-- Xem đợt, đơn đặt trước và danh sách "Đặt trước cần xử lý": `order.view`.
-- Ghi phiếu nhập (kể cả phần chia hàng tự động): `stock.adjust`, như hiện có.
-- Mọi thao tác ghi ở admin đi qua `audited()`. Chia hàng khi nhập, hàng đã về và gắn cờ quá hạn ghi vào sự kiện đơn.
+- A new permission `preorder.manage` (owner, sales): create, edit, close campaigns; update supply status and expected delivery time.
+- Viewing campaigns, pre-orders and the "Đặt trước cần xử lý" list: `order.view`.
+- Recording stock receipts (including the automatic allocation): `stock.adjust`, as today.
+- Every admin write goes through `audited()`. Allocation on receipt, goods arrived and the overdue flag are recorded as order events.
 
-### API quản trị
+### Admin API
 
-- Đợt: danh sách (lọc đang mở/đã đóng, theo sản phẩm, phân trang `PageQuery`), chi tiết (từng biến thể: suất, đã cọc, chờ cọc, đã về; danh sách đơn theo thứ tự cọc), tạo, sửa, đóng.
-- Danh sách đơn thêm bộ lọc loại đơn, đợt, và "quá hạn trả phần còn lại".
-- "Đặt trước cần xử lý": đơn quá hạn trả phần còn lại cùng đợt đang `issue` có đơn đã cọc.
+- Campaigns: list (filter open/closed, by product, `PageQuery` paging), detail (per variant: allocations, deposits paid, awaiting deposit, arrived; the list of orders in deposit order), create, edit, close.
+- The order list gains filters by order kind, campaign, and "remaining balance overdue".
+- "Đặt trước cần xử lý": orders with an overdue remaining balance plus campaigns at `issue` with deposit-paid orders.
 
 ### Email
 
-Qua hàng đợi `send-email`, xếp trong cùng transaction với thay đổi:
+Through the `send-email` queue, enqueued in the same transaction as the change:
 
-1. đã nhận cọc: tiền cọc, phần còn lại, thời gian giao dự kiến, link tra cứu;
-2. thời gian giao dự kiến thay đổi: thời gian cũ và mới;
-3. hàng đã về: phần còn lại, hạn trả, link trang đơn;
-4. nhắc trả phần còn lại;
-5. đã nhận thanh toán (phần còn lại): dùng lại email M3.
+1. deposit received: deposit, remaining balance, expected delivery time, lookup link;
+2. expected delivery time changed: old and new times;
+3. goods arrived: remaining balance, deadline, order page link;
+4. remaining balance reminder;
+5. payment received (remaining balance): reuses the M3 email.
 
-Các email bàn giao và giao thất bại dùng lại M3.
+Handover and failed delivery emails reuse M3.
 
 ### Web
 
-- Khách: trên trang sản phẩm, biến thể đang nhận đặt trước hiện nút "Đặt trước" kèm mức cọc và thời gian giao dự kiến, thay cho "Thêm vào giỏ". Có trang đặt trước (`noindex`) gồm số lượng, thông tin nhận hàng, bảng tiền (tiền hàng, phí giao, tổng, cọc, còn lại), thời gian giao dự kiến, hạn trả phần còn lại và ô đồng ý chính sách đặt trước. Trang kết quả thanh toán dùng lại M3. Trang đơn hàng (token và tài khoản) có khối đặt trước với nút "Trả phần còn lại" khi được trả. Thẻ sản phẩm có nhãn "Đặt trước".
-- Admin: mục Đặt trước (danh sách đợt, form tạo/sửa, chi tiết đợt, "Đặt trước cần xử lý"). Form phiếu nhập có bước xem trước phần giữ cho đơn đặt trước. Chi tiết đơn có khối đặt trước và giao dịch theo mục đích. Dashboard thêm số mục cần xử lý theo quyền. Menu khai quyền qua `ADMIN_MENU_ITEMS`.
-- `scripts/smoke.ts` thêm trang đặt trước (`noindex`).
+- Customers: on the product page, a variant available for pre-order shows a "Đặt trước" button with the deposit and expected delivery time, instead of "Thêm vào giỏ" (add to cart). A pre-order page (`noindex`) has the quantity, shipping details, a money table (subtotal, shipping fee, total, deposit, remaining), the expected delivery time, the remaining balance deadline and a pre-order policy consent checkbox. The payment result page reuses M3. The order page (token and account) has a pre-order block with a "Trả phần còn lại" (pay remaining balance) button when payable. Product cards have a "Đặt trước" label.
+- Admin: a Pre-orders section (campaign list, create/edit form, campaign detail, "Đặt trước cần xử lý"). The stock receipt form has a step previewing what is held for pre-orders. Order detail has a pre-order block and transactions by purpose. The dashboard adds the number of items needing attention, by permission. The menu declares permissions through `ADMIN_MENU_ITEMS`.
+- `scripts/smoke.ts` adds the pre-order page (`noindex`).
 
 ## Testing Decisions
 
-- Test kiểm hành vi bên ngoài qua HTTP như M3. Các seam vẫn vậy: HTTP trên Postgres thật, cổng thanh toán giả trong bộ nhớ, gọi thẳng các hàm job với `now` ở tương lai, và E2E Playwright với cổng giả lập. Prior art: `checkout.test.ts`, `payments.test.ts`, `stock-receipts.test.ts`, `availability.test.ts`, các test hết hạn đơn của M3.
-- E2E: nhân viên mở đợt → khách đặt trước biến thể hết hàng → giả lập trả cọc → kho ghi phiếu nhập → khách trả phần còn lại → kho soạn, bàn giao, đã giao. Kiểm tồn, đang giữ, sổ xuất nhập và ba trạng thái ở từng bước.
-- Các hành vi bắt buộc có test:
-  - **Đợt:** tạo, sửa, đóng; mở đợt thứ hai cho cùng sản phẩm thì 409; giảm suất dưới số đã dùng thì 409; sửa tỷ lệ cọc khi đã có đơn thì 409; thiếu `preorder.manage` thì 403; đổi thời gian giao dự kiến chỉ gửi email cho đơn đã cọc chưa về hàng.
-  - **Hiển thị:** biến thể còn hàng sẵn không bao giờ là `preorder`; hết suất, đợt đóng, quá hạn đóng, ngừng bán đều cho `out_of_stock`; cờ sản phẩm và JSON-LD đúng; bộ lọc còn hàng không tính đặt trước.
-  - **Đặt trước:** tạo đơn và link với số tiền bằng tiền cọc (làm tròn lên 1.000); không đụng `reserved`; giá, mức cọc, đợt đổi, hết suất, có hàng sẵn đều 409 kèm `details` và không ghi gì; thiếu đồng ý chính sách đặt trước bị từ chối; chưa có chính sách đặt trước thì 503; nhiều khách tranh suất cuối song song thì đúng một đơn được tạo.
-  - **Cọc:** IPN đúng tiền → `deposit_paid` + `processing`, email gửi một lần; lệch tiền → cần đối soát; hết hạn chưa cọc → hủy và trống suất; cọc về sau khi hủy → đối soát; khôi phục khi còn suất thì được, hết suất thì 409.
-  - **Hàng về:** phiếu nhập chia hàng theo thứ tự cọc, từng cái, giữ một phần được; đơn chờ cọc không được chia; phần dư thành hàng sẵn; đơn đủ hàng nhận email "Hàng đã về" và có hạn trả; điều chỉnh tồn không chia hàng; preview khớp với kết quả ghi thật; điều chỉnh xuống dưới số đang giữ thì 409 có cả mã đơn đặt trước.
-  - **Phần còn lại:** trả trước khi hàng về thì 409; link đúng số tiền; trả thành công → `paid`; trả hai lần → đối soát `extra_payment`; link hết hạn không đổi đơn; chưa `paid` thì không soạn hàng được.
-  - **Hạn trả:** nhắc đúng một lần trong cửa sổ 2 ngày; quá hạn gắn cờ, không hủy, vẫn trả được; job chạy lại không đổi gì.
-  - **Không hủy đơn đã cọc:** khách (token, tài khoản) và nhân viên đều nhận 409.
-  - **Migration link thanh toán:** đơn M3 cũ vẫn `refresh=1` và hết hạn đúng.
+- Tests check external behaviour through HTTP as in M3. The seams stay the same: HTTP on a real Postgres, an in-memory fake payment gateway, job functions called directly with a future `now`, and Playwright E2E with the simulated gateway. Prior art: `checkout.test.ts`, `payments.test.ts`, `stock-receipts.test.ts`, `availability.test.ts`, M3's order expiry tests.
+- E2E: staff open a campaign → a customer pre-orders an out-of-stock variant → simulated deposit payment → the warehouse records a stock receipt → the customer pays the remaining balance → the warehouse packs, hands over, delivered. Check on hand, reserved, the stock ledger and the three statuses at each step.
+- Behaviours that must be tested:
+  - **Campaigns:** create, edit, close; opening a second campaign for the same product gives 409; lowering allocations below allocations used gives 409; editing the deposit rate once there are orders gives 409; missing `preorder.manage` gives 403; changing the expected delivery time emails only deposit-paid orders not yet arrived.
+  - **Display:** an in-stock variant is never `preorder`; allocations used up, a closed campaign, past the closing deadline and discontinued all give `out_of_stock`; the product flag and JSON-LD are right; the in-stock filter does not count pre-orders.
+  - **Pre-ordering:** creates the order and a link for the deposit amount (rounded up to 1,000); does not touch `reserved`; a changed price, deposit rate or campaign, allocations used up and in-stock all give 409 with `details` and write nothing; missing pre-order policy consent is rejected; no pre-order policy gives 503; several customers racing for the last allocation concurrently give exactly one order.
+  - **Deposit:** an IPN with the right amount → `deposit_paid` + `processing`, the email sent once; a mismatched amount → Needs reconciliation; expiry before the deposit → cancelled and allocation freed; a deposit after cancellation → reconciliation; restoring with allocations left works, with none left 409.
+  - **Arriving goods:** a stock receipt allocates in deposit order, unit by unit, partial holds allowed; orders awaiting deposit get nothing; the rest becomes in-stock goods; fully held orders get the "Hàng đã về" email and a deadline; stock adjustments do not allocate; the preview matches the actual result; adjusting below the reserved quantity gives 409 including pre-order numbers.
+  - **Remaining balance:** paying before the goods arrive gives 409; the link has the right amount; a successful payment → `paid`; paying twice → reconciliation `extra_payment`; an expired link leaves the order unchanged; not yet `paid` cannot be packed.
+  - **Deadline:** the reminder is sent exactly once within the 2-day window; overdue sets the flag, does not cancel, can still pay; rerunning the job changes nothing.
+  - **No cancellation of deposit-paid orders:** customers (token, account) and staff all get 409.
+  - **Payment link migration:** old M3 orders still `refresh=1` and expire correctly.
 
 ## Out of Scope
 
-- Hủy đơn đã cọc, hoàn tiền, mất cọc khi quá hạn hoặc khi khách đổi ý, xử lý tiền khi không nhập được hàng (M6). Ở M4, các trường hợp này xử lý ngoài hệ thống.
-- Giỏ hàng có cả hàng sẵn và hàng đặt trước, hoặc đặt trước nhiều biến thể trong một đơn (ADR 0012).
-- Voucher, kể cả ưu đãi cho đơn đặt trước (M5).
-- Giá riêng theo đợt: đơn đặt trước dùng giá bán của biến thể lúc đặt.
-- Mức cọc là số tiền cố định, hoặc khác nhau giữa các biến thể trong một đợt.
-- Lịch mở đợt trong tương lai; mở lại đợt đã đóng.
-- Theo dõi đơn đặt nhập với nhà cung cấp (số đơn nhà cung cấp, chứng từ). Ở M4 chỉ có trạng thái nhập hàng của đợt.
-- Sửa địa chỉ, đổi size hay màu của đơn đã đặt; giao từng phần một đơn đặt trước.
-- Email báo khi đợt gặp sự cố, và "báo tôi khi có hàng" cho biến thể hết hàng không có đợt.
-- Báo cáo tiền cọc và số còn phải thu (M7).
+- Cancelling deposit-paid orders, refunds, forfeited deposits when overdue or when the customer changes their mind, handling money when supply fails (M6). In M4, these cases are handled outside the system.
+- A cart with both in-stock and pre-order goods, or pre-ordering several variants in one order (ADR 0012).
+- Vouchers, including benefits for pre-orders (M5).
+- Campaign-specific prices: pre-orders use the variant's selling price at order time.
+- A fixed-amount deposit, or different deposits for variants in one campaign.
+- Scheduling campaigns in the future; reopening closed campaigns.
+- Tracking purchase orders with suppliers (supplier order numbers, documents). M4 has only the campaign's supply status.
+- Changing the address, size or colour of a placed order; partial delivery of a pre-order.
+- Emails when a campaign has an issue, and "notify me when in stock" for out-of-stock variants without a campaign.
+- Deposit and receivables reports (M7).
 
 ## Further Notes
 
-- GLOSSARY có mục **Đặt trước** mới: đợt đặt trước, đơn đặt trước, đang nhận đặt trước, suất, tiền cọc, phần còn lại, hàng đã về.
-- Buổi làm rõ 2026-11-14 chốt: đơn vị mở bán là đợt; đặt trước chỉ hiện khi biến thể hết hàng sẵn; đặt trước ngoài giỏ; giá lấy từ giá bán; cọc theo % của đợt, tính trên tiền hàng, làm tròn lên 1.000, phí giao nằm trong phần còn lại; mỗi đơn có suất; mọi phiếu nhập tự chia hàng từng cái theo thứ tự cọc; thanh toán `unpaid` → `deposit_paid` → `paid`; địa chỉ và phí giao chốt lúc đặt; trạng thái nhập hàng theo dõi ở cấp đợt; mỗi sản phẩm tối đa một đợt mở; M4 không hủy đơn đã cọc; quá hạn chỉ gắn cờ; chính sách đặt trước là trang chính sách có phiên bản; khách vãng lai được đặt trước; quyền `preorder.manage` cho owner và sales.
-- Các con số, đã chốt giữ nguyên (2026-11-23): tỷ lệ cọc tối thiểu 10%, mặc định 7 ngày trả phần còn lại, nhắc trước 2 ngày, 1–5 cái mỗi đơn.
-- Trước khi mở bán thật, doanh nghiệp cần xuất bản trang chính sách đặt trước, gồm điều kiện hủy/hoàn và xử lý khi quá hạn hay khi không nhập được hàng, dù M4 chưa tự động hóa các phần đó.
+- The GLOSSARY has a new **Pre-orders** section: pre-order campaign, pre-order, available for pre-order, allocation, deposit, remaining balance, arrived.
+- The 2026-11-14 session settled: the unit of sale is a campaign; pre-orders show only when the variant has no in-stock goods; pre-orders sit outside the cart; the price comes from the selling price; the deposit is a campaign percentage, computed on the subtotal, rounded up to 1,000, with the shipping fee in the remaining balance; each order takes allocations; every stock receipt allocates goods automatically, unit by unit, in deposit order; payment `unpaid` → `deposit_paid` → `paid`; the address and shipping fee are fixed at order time; supply status is tracked at campaign level; at most one open campaign per product; M4 does not cancel deposit-paid orders; overdue only sets a flag; the pre-order policy is a versioned policy page; guests can pre-order; the `preorder.manage` permission for owner and sales.
+- The figures, confirmed unchanged (2026-11-23): a minimum deposit rate of 10%, a default of 7 days for the remaining balance, a reminder 2 days before, 1–5 units per order.
+- Before launching for real, the business must publish the pre-order policy page, covering cancellation/refund terms and what happens when overdue or when supply fails, even though M4 does not automate those parts yet.
