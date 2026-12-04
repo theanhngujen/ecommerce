@@ -1,25 +1,25 @@
-# 03: Hàm tính tiền đơn `priceOrder`
+# 03: The order pricing function `priceOrder`
 
 **What to build:**
-- Hàm thuần tính phí giao, tổng và tiền cọc từ tiền hàng và tiền giảm. Quy tắc "ngưỡng miễn phí giao và tiền cọc tính trên tiền hàng sau giảm" (spec M5) chỉ còn viết một lần. Báo giá và tạo đơn dùng chung, nên số khách thấy lúc báo giá luôn khớp số trên đơn.
+- A pure function computing the shipping fee, total and deposit from the merchandise subtotal and the discount. The rule "the free-shipping threshold and the deposit are based on the merchandise subtotal after discount" (spec M5) is written only once. Quotes and order creation share it, so the figures customers see in a quote always match the order.
 
 **Blocked by:** —
 
 **Status:** resolved
 
-- [x] `api/src/orders/price-order.ts`: `priceOrder(config, { subtotal, discount, provinceCode?, depositPercent? })` trả `{ shippingFee, total, depositAmount }`.
-  - Thiếu `provinceCode` thì `shippingFee` và `total` là `null`.
-  - Thiếu `depositPercent` thì `depositAmount` là `null`.
-  - Dùng `shippingFeeFor` và `depositFor` có sẵn trong `@ecommerce/shared`.
-- [x] `POST /api/checkout/quote` dùng nó cho `shippingFee`, `total`, `shippingFeeWithoutVoucher` và `totalWithoutVoucher`.
-- [x] `POST /api/preorders/quote` dùng nó thay cho hàm `amounts` cục bộ, gồm cả `depositAmountWithoutVoucher`.
-- [x] Hai handler `POST /` dùng nó cho phí giao, tổng và tiền cọc của đơn, và cho các giá trị `withoutVoucher` truyền vào `applyVoucherToOrder`. Hai handler này sẽ được thay ở ticket 04, 05, nhưng dùng sớm để lưới test bắt lệch ngay từ đây.
-- [x] Mọi test báo giá, đặt mua, đặt trước và mã giảm giá xanh mà không sửa.
+- [x] `api/src/orders/price-order.ts`: `priceOrder(config, { subtotal, discount, provinceCode?, depositPercent? })` returns `{ shippingFee, total, depositAmount }`.
+  - Without `provinceCode`, `shippingFee` and `total` are `null`.
+  - Without `depositPercent`, `depositAmount` is `null`.
+  - Uses the existing `shippingFeeFor` and `depositFor` from `@ecommerce/shared`.
+- [x] `POST /api/checkout/quote` uses it for `shippingFee`, `total`, `shippingFeeWithoutVoucher` and `totalWithoutVoucher`.
+- [x] `POST /api/preorders/quote` uses it instead of the local `amounts` function, including `depositAmountWithoutVoucher`.
+- [x] The two `POST /` handlers use it for the order's shipping fee, total and deposit, and for the `withoutVoucher` values passed to `applyVoucherToOrder`. These handlers are replaced in tickets 04 and 05, but using it early lets the test net catch drift from here on.
+- [x] Every quote, checkout, pre-order and voucher test passes without changes.
 
-Spec: mục "`priceOrder`".
+Spec: "`priceOrder`" section.
 
-**Quyết định khi triển khai (2026-11-24):**
-- `priceOrder` có kiểu generic: truyền `provinceCode` là `string` thì `shippingFee` và `total` có kiểu `number`; truyền `string | undefined` (báo giá) thì có kiểu `number | null`. Tiền cọc cũng vậy theo `depositPercent`. Nơi tạo đơn không cần `!`.
-- Báo giá đặt trước vẫn trả mọi số là `null` khi chưa có biến thể (`subtotal === null`), như trước.
-- Giá trị "không mã" truyền cho `applyVoucherToOrder` ở route đặt trước đang dựng hơi vụng (IIFE). Ticket 05 xóa cả đoạn này.
-- `pnpm --filter api test`: 84 file, 820 test xanh. Typecheck, ESLint và Prettier sạch.
+**Implementation decisions (2026-11-24):**
+- `priceOrder` is generic: passing `provinceCode` as `string` types `shippingFee` and `total` as `number`; passing `string | undefined` (quotes) types them `number | null`. Likewise for the deposit with `depositPercent`. Order creation needs no `!`.
+- The pre-order quote still returns every figure as `null` when there is no variant yet (`subtotal === null`), as before.
+- The "no voucher" values passed to `applyVoucherToOrder` in the pre-order route are built a bit clumsily (an IIFE). Ticket 05 removes that whole block.
+- `pnpm --filter api test`: 84 files, 820 tests green. Typecheck, ESLint and Prettier clean.

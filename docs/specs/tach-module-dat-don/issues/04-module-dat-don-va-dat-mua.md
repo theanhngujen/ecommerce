@@ -1,31 +1,31 @@
-# 04: Module đặt đơn, chuyển đặt mua vào
+# 04: The order placement module, with checkout moved in
 
 **What to build:**
-- Tạo `orderPlacement(deps)` với pipeline cố định thứ tự các bước và plan đặt mua. Handler `POST /api/checkout` chỉ còn parse body, giới hạn theo IP, dựng `Placer`, gọi `placement.checkout` và trả 201.
+- Create `orderPlacement(deps)` with a pipeline of fixed steps and the checkout plan. The `POST /api/checkout` handler keeps only body parsing, the per-IP limit, building `Placer`, calling `placement.checkout` and returning 201.
 
 **Blocked by:** 01, 02, 03
 
 **Status:** resolved
 
-- [x] `api/src/orders/place-order.ts` export `orderPlacement`, `PlacementDeps` và `Placer` đúng như spec. Chưa có entry point `preorder` (ticket 05).
-- [x] Pipeline chạy 10 bước theo đúng thứ tự trong mục "Bất biến module bảo đảm", trong một transaction `{ timeout: 30_000, maxWait: 10_000 }`.
-- [x] Bất biến được ghi một lần ở đầu pipeline: thứ tự khóa, mã giảm giá kiểm sau dòng, link thanh toán gọi sau cùng. Comment tương ứng trong route bị xóa.
-- [x] Plan đặt mua làm các việc sau, nội bộ, không export:
-  - gom mọi dòng sai (`discontinued`, `price`, `out_of_stock`) theo thứ tự input;
-  - giữ hàng các dòng đúng trước khi ném 409;
-  - tiền giảm từng dòng lấy từ `applied.lines`;
-  - mục đích thanh toán `full`.
-- [x] Mọi thông điệp lỗi, `fields`, body 409 và mã trạng thái giữ nguyên từng chữ, gồm cả 400, 429, 503 và 502.
-- [x] `routes/checkout.ts` không còn import `wardName`, `reserveStock`, `cartVariants` (ngoài báo giá), `applyVoucherToOrder`, `voucherSnapshot`, `createOrderPaymentLink`, `enforcePendingOrderLimit`, `hashOpaqueToken`, `newOpaqueToken`, `recordOrderEvent`.
-- [x] Bước 1 của pipeline phân biệt đặt mua và đặt trước bằng tham số nội bộ, không bằng union ở interface.
-- [x] `checkout*.test.ts`, `admin-orders-voucher.test.ts`, `payment-links.test.ts`, `order-cancel.test.ts` và cả bộ test của api xanh mà không sửa.
+- [x] `api/src/orders/place-order.ts` exports `orderPlacement`, `PlacementDeps` and `Placer` exactly as in the spec. No `preorder` entry point yet (ticket 05).
+- [x] The pipeline runs the 10 steps in exactly the order of "Invariants the module guarantees", in one transaction `{ timeout: 30_000, maxWait: 10_000 }`.
+- [x] The invariants are written once at the top of the pipeline: lock order, voucher checked after the lines, payment link called last. The matching comments in the route are removed.
+- [x] The checkout plan does the following, internally, not exported:
+  - collects every bad line (`discontinued`, `price`, `out_of_stock`) in input order;
+  - reserves goods for the good lines before throwing 409;
+  - takes per-line discounts from `applied.lines`;
+  - payment purpose `full`.
+- [x] Every error message, `fields`, 409 body and status code is unchanged word for word, including 400, 429, 503 and 502.
+- [x] `routes/checkout.ts` no longer imports `wardName`, `reserveStock`, `cartVariants` (except for quotes), `applyVoucherToOrder`, `voucherSnapshot`, `createOrderPaymentLink`, `enforcePendingOrderLimit`, `hashOpaqueToken`, `newOpaqueToken`, `recordOrderEvent`.
+- [x] Step 1 of the pipeline distinguishes checkout from pre-order with an internal parameter, not a union in the interface.
+- [x] `checkout*.test.ts`, `admin-orders-voucher.test.ts`, `payment-links.test.ts`, `order-cancel.test.ts` and the whole API suite pass without changes.
 
-Spec: mục "Interface của module", "Bất biến module bảo đảm", "Lỗi", "Bên trong module".
+Spec: "Module interface", "Invariants the module guarantees", "Errors", "Inside the module" sections.
 
-**Quyết định khi triển khai (2026-11-24):**
-- **Lệch spec: giới hạn theo IP nằm trong module, không ở route.** Route cũ kiểm các lỗi 400 (đồng ý chính sách, phường/xã) *trước* khi đếm `checkoutPerIp`. Nếu để giới hạn ở route trước lời gọi module thì thứ tự bị đảo: body sai cũng bị đếm, và lần thứ 6 nhận 429 thay vì 400. Module giờ đếm ngay sau bước 1, ngoài transaction, với thông điệp riêng của mỗi loại đơn (`plan.tooManyAttempts`). `Placer` chỉ còn dữ liệu thuần, không có hook. Đã thêm test HTTP vào `checkout-guards.test.ts`: 6 lần lỗi 400 từ một IP thì lần đặt đúng sau đó vẫn 201.
-- Để module gọi được `enforceRateLimits`, hàm này bỏ tham số `res` và ném 429 kèm `retryAfter` (ticket 01). Việc này nằm trong Out of Scope của spec nhưng chỉ là đổi máy móc: sửa cả 13 nơi gọi, `quoteVoucher` bỏ `res`, và `createRemainderLink` bỏ `res` khỏi `deps`.
-- Plan là `Plan<Input>` nội bộ, gồm `verb`, `saleType`, `tooManyAttempts`, `checkInput?` và `claim`. `claim` trả `Claim` gồm dòng đơn, dòng cho mã giảm giá, tiền hàng, biến thể để chụp chính sách, `depositPercent?`, `voucherConflictDetails` và `settle`. `settle` nhận tổng và tiền cọc, trả cột riêng, chính sách thêm, dữ liệu sự kiện và thanh toán.
-- Tiền giảm từng dòng lấy từ `applied.lines` cho cả hai loại đơn. Đơn đặt trước một dòng nên dòng nhận toàn bộ tiền giảm, như trước.
-- Commit này đã có sẵn plan đặt trước và entry point `preorder` trong module, nhưng route đặt trước chưa dùng. Ticket 05 nối route vào.
-- `pnpm --filter api test`: 84 file, 820 test xanh trước khi thêm test 400. Sau đó `checkout-guards.test.ts` xanh 12/12. Typecheck, ESLint và Prettier sạch.
+**Implementation decisions (2026-11-24):**
+- **Deviation from the spec: the per-IP limit lives in the module, not the route.** The old route checked the 400 errors (policy consent, ward) *before* counting `checkoutPerIp`. Keeping the limit in the route before the module call would swap that order: bad bodies would be counted too, and the 6th try would get 429 instead of 400. The module now counts right after step 1, outside the transaction, with each order kind's own message (`plan.tooManyAttempts`). `Placer` holds only plain data, no hooks. Added an HTTP test to `checkout-guards.test.ts`: after 6 400 errors from one IP, a valid order still gets 201.
+- So the module can call `enforceRateLimits`, that function drops the `res` parameter and throws 429 with `retryAfter` (ticket 01). This was in the spec's Out of Scope but is a mechanical change: all 13 callers updated, `quoteVoucher` drops `res`, and `createRemainderLink` drops `res` from `deps`.
+- The plan is an internal `Plan<Input>` with `verb`, `saleType`, `tooManyAttempts`, `checkInput?` and `claim`. `claim` returns a `Claim` holding the order lines, the lines for the voucher, the subtotal, the variants for capturing policies, `depositPercent?`, `voucherConflictDetails` and `settle`. `settle` takes the total and deposit and returns the specific columns, extra policies, event data and payment.
+- Per-line discounts come from `applied.lines` for both order kinds. A pre-order has one line, so that line takes the whole discount, as before.
+- This commit already contains the pre-order plan and the `preorder` entry point in the module, but the pre-order route does not use them yet. Ticket 05 wires the route in.
+- `pnpm --filter api test`: 84 files, 820 tests green before adding the 400 test. After that `checkout-guards.test.ts` passes 12/12. Typecheck, ESLint and Prettier clean.

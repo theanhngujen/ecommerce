@@ -1,134 +1,134 @@
-# Spec: Tách module đặt đơn
+# Spec: Extract the order placement module
 
 **Status:** resolved
 
-Nguồn: buổi rà soát `api/src` bằng `/codebase-design` ngày 2026-11-24 (ứng viên #1), rồi thiết kế interface theo kiểu "design it twice" với ba phương án: interface tối thiểu, linh hoạt tối đa, tối ưu cho nơi gọi phổ biến. Spec này chọn phương án kết hợp được đề xuất ở cuối buổi. Đây là refactor: không đổi hành vi, không đổi contract API, không có migration, không có ADR mới. Quyết định liên quan: ADR 0007 (giữ hàng), ADR 0009 (ghi nhận tiền về), ADR 0012 và 0013 (đặt trước), ADR 0015 (đổi hàng không tạo đơn mới).
+Source: the `api/src` review with `/codebase-design` on 2026-11-24 (candidate #1), followed by a "design it twice" interface design with three options: minimal interface, maximum flexibility, optimised for the common caller. This spec chooses the combined option proposed at the end of the session. This is a refactor: no behaviour change, no API contract change, no migration, no new ADR. Related decisions: ADR 0007 (reservation), ADR 0009 (recording incoming money), ADR 0012 and 0013 (pre-orders), ADR 0015 (an exchange does not create a new order).
 
 ## Problem Statement
 
-Hôm nay chỉ có hai nơi tạo **đơn hàng**: handler `POST /` của **đặt mua** ([checkout.ts](../../../api/src/routes/checkout.ts), khoảng 170 dòng) và của **đặt trước** ([preorders.ts](../../../api/src/routes/preorders.ts), khoảng 165 dòng). Hai handler chép nhau gần hết, gồm:
+Today only two places create an **order**: the `POST /` handler of **checkout** ([checkout.ts](../../../api/src/routes/checkout.ts), about 170 lines) and that of **pre-order** ([preorders.ts](../../../api/src/routes/preorders.ts), about 165 lines). The two handlers copy each other almost entirely, including:
 
-- đồng ý chính sách bảo mật, kiểm phường/xã;
-- giới hạn số đơn chờ thanh toán;
-- phiên bản chính sách bảo mật;
-- áp mã giảm giá;
-- tính phí giao và tổng;
-- `order.create` với snapshot địa chỉ, hóa đơn, mã giảm giá và phiên bản chính sách;
-- token tra cứu, sự kiện `created`, job hết hạn, địa chỉ giao gần nhất của khách;
-- link thanh toán.
+- privacy policy consent, ward checks;
+- the limit on orders awaiting payment;
+- the privacy policy version;
+- applying the voucher;
+- computing the shipping fee and total;
+- `order.create` with snapshots of the address, invoice, voucher and policy versions;
+- the lookup token, the `created` event, the expiry job, the customer's last shipping address;
+- the payment link.
 
-Phần thật sự khác nhau chỉ là cách lấy **dòng đơn**: đặt mua thì giữ hàng cho cả giỏ, đặt trước thì kiểm **suất** của đợt và tính **tiền cọc**.
+The only real difference is how **order lines** are obtained: checkout reserves goods for the whole cart, pre-order checks the campaign's **pre-order allocation** and computes the **deposit**.
 
-Hệ quả:
+Consequences:
 
-- Mỗi thay đổi snapshot trên đơn (một cột mới, một quy tắc mới) phải sửa hai nơi. Sửa một nơi thì hai loại đơn lệch nhau mà không test nào báo.
-- Các bất biến của việc tạo đơn chỉ được giữ bằng comment trong route, chép ở hai bản: một transaction, thứ tự khóa (email → SĐT → biến thể/suất → mã giảm giá), mã kiểm sau dòng, cọc tính sau giảm, link thanh toán gọi sau cùng.
-- Route dính chặt vào nghiệp vụ. `enforcePendingOrderLimit` và `createOrderPaymentLink` nhận `req`/`res` của Express chỉ để đặt header `Retry-After`, lấy IP và log.
-- Hai endpoint báo giá (`/quote`) cũng tự tính phí giao, tổng và tiền cọc theo quy tắc "ngưỡng miễn phí giao và cọc tính trên tiền hàng sau giảm" (spec M5). Quy tắc này được viết ba lần nữa.
+- Every change to an order snapshot (a new column, a new rule) must be made in two places. Change one and the two kinds of order drift apart with no test noticing.
+- The invariants of order creation are held only by comments in the routes, copied twice: one transaction, the lock order (email → phone → variant/allocation → voucher), the voucher checked after the lines, the deposit computed after the discount, the payment link called last.
+- The routes are tied tightly to business logic. `enforcePendingOrderLimit` and `createOrderPaymentLink` take Express `req`/`res` only to set the `Retry-After` header, get the IP and log.
+- The two quote endpoints (`/quote`) also compute the shipping fee, total and deposit themselves under the rule "the free-shipping threshold and the deposit are based on the merchandise subtotal after discount" (spec M5). This rule is written three more times.
 
 ## Solution
 
-Tạo module `orderPlacement` trong `api/src/orders/`, có hai entry point đặt theo tên nghiệp vụ: `checkout` (đặt mua) và `preorder` (đặt trước). Route chỉ còn parse body, đếm giới hạn theo IP, gọi module rồi trả 201.
+Create an `orderPlacement` module in `api/src/orders/`, with two entry points named after the business actions: `checkout` and `preorder`. The routes keep only body parsing, the per-IP limit, the module call and the 201.
 
-Bên trong là một pipeline cố định thứ tự các bước. Phần riêng của mỗi loại đơn nằm trong hai "plan" nội bộ, không export. Phí giao, tổng và tiền cọc tính bằng một hàm thuần `priceOrder`, dùng chung cho tạo đơn và hai endpoint báo giá.
+Inside is a pipeline with a fixed order of steps. Each order kind's specific part lives in two internal "plans", not exported. The shipping fee, total and deposit are computed by one pure function `priceOrder`, shared by order creation and both quote endpoints.
 
-Express ra khỏi seam. `AppError` mang `retryAfter`, `errorHandler` tự đặt header `Retry-After`. `createOrderPaymentLink` nhận `{ clientIp, log }` thay vì `req`.
+Express leaves the seam. `AppError` carries `retryAfter`, and `errorHandler` sets the `Retry-After` header itself. `createOrderPaymentLink` takes `{ clientIp, log }` instead of `req`.
 
 ## User Stories
 
-Refactor không đổi gì khách hay nhân viên thấy. Các story dưới đây là của người bảo trì.
+The refactor changes nothing customers or staff see. The stories below are the maintainer's.
 
-1. Là người bảo trì, tôi muốn thêm một trường snapshot cho đơn ở một nơi, để đơn đặt mua và đơn đặt trước không bao giờ lệch nhau.
-2. Là người bảo trì, tôi muốn thứ tự khóa và quy tắc rollback của việc tạo đơn nằm trong một file, để đọc một lần là biết và không thể vô tình đảo.
-3. Là người bảo trì, tôi muốn route đặt mua và đặt trước chỉ còn vài dòng, để đọc route là thấy contract HTTP chứ không phải nghiệp vụ.
-4. Là người bảo trì, tôi muốn báo giá và tạo đơn dùng chung một hàm tính phí giao, tổng và tiền cọc, để số khách thấy lúc báo giá luôn khớp số trên đơn.
-5. Là người bảo trì, tôi muốn module nghiệp vụ không nhận `req`/`res` của Express, để biết rõ nó cần gì từ request.
-6. Là khách hàng, tôi muốn đặt mua và đặt trước chạy đúng như hôm nay: cùng mã lỗi, cùng thông điệp, cùng body 409, cùng header `Retry-After`.
+1. As a maintainer, I want to add an order snapshot field in one place, so checkout orders and pre-orders never drift apart.
+2. As a maintainer, I want the lock order and rollback rules of order creation in one file, so reading it once is enough and they cannot be swapped by accident.
+3. As a maintainer, I want the checkout and pre-order routes down to a few lines, so reading a route shows the HTTP contract, not business logic.
+4. As a maintainer, I want quotes and order creation to share one function computing the shipping fee, total and deposit, so the figures customers see in a quote always match the order.
+5. As a maintainer, I want the business module not to take Express `req`/`res`, so it is clear what it needs from the request.
+6. As a customer, I want checkout and pre-order to work exactly as today: same error codes, same messages, same 409 bodies, same `Retry-After` header.
 
 ## Implementation Decisions
 
-### Interface của module
+### Module interface
 
 File `api/src/orders/place-order.ts`:
 
 ```ts
 export type PlacementDeps = Pick<AppDeps, 'prisma' | 'payments' | 'siteUrl' | 'orderExpiry'>
 
-/** Người đặt và các sự thật cần từ request; không có kiểu Express. */
+/** The person placing the order and the facts needed from the request; no Express types. */
 export type Placer = {
-  customerId: string | null // null = khách vãng lai
-  clientIp: string          // gửi cổng thanh toán
-  log: Logger               // log lỗi cổng trước khi ném 502
+  customerId: string | null // null = guest
+  clientIp: string          // sent to the payment gateway
+  log: Logger               // logs gateway errors before throwing 502
 }
 
 export function orderPlacement(deps: PlacementDeps): {
-  /** Đặt mua: giữ hàng mọi dòng đơn, trả đủ tổng. */
+  /** Checkout: reserve goods for every order line, pay the full total. */
   checkout(input: CheckoutRequest, placer: Placer): Promise<CheckoutResult>
-  /** Đặt trước: một dòng, chiếm suất của đợt, trả tiền cọc. */
+  /** Pre-order: one line, takes a campaign allocation, pays the deposit. */
   preorder(input: PreorderRequest, placer: Placer): Promise<CheckoutResult>
 }
 ```
 
-- Input là kiểu **đã parse** (`CheckoutRequest`, `PreorderRequest` trong `@ecommerce/shared`). Route vẫn gọi `parse`, như mọi route khác.
-- Có hai entry point thay vì một `place({ kind })`. Nơi gọi luôn biết mình đặt loại nào, và mỗi entry point có một kiểu lỗi 409 riêng.
-- **Giới hạn theo IP (`checkoutPerIp`) ở lại route.** Nó phải chạy ngoài transaction, nếu không bộ đếm sẽ rollback cùng đơn hỏng. Thông điệp của nó cũng khác nhau theo route.
+- Input is the **parsed** type (`CheckoutRequest`, `PreorderRequest` in `@ecommerce/shared`). Routes still call `parse`, like every other route.
+- Two entry points instead of one `place({ kind })`. Callers always know which kind they place, and each entry point has its own 409 type.
+- **The per-IP limit (`checkoutPerIp`) stays in the route.** It must run outside the transaction, otherwise the counter would roll back with a failed order. Its message also differs per route.
 
-### Bất biến module bảo đảm (thuộc interface)
+### Invariants the module guarantees (part of the interface)
 
-- **Một transaction** (`timeout: 30_000, maxWait: 10_000`). Bất kỳ lỗi nào cũng rollback toàn bộ: dòng sai, thiếu hàng hay hết suất, mã giảm giá sai, cổng thanh toán lỗi. Không còn đơn, hàng giữ, suất chiếm, lượt dùng, sự kiện, job hết hạn hay địa chỉ giao gần nhất nào.
-- **Thứ tự các bước cố định.** Plan không đổi được thứ tự này:
-  1. Kiểm trước khi đụng DB: đồng ý chính sách bảo mật khi là khách vãng lai, đồng ý chính sách đặt trước (với đặt trước), phường/xã thuộc tỉnh.
-  2. Tạo token tra cứu, mở transaction, đọc cấu hình phí giao.
-  3. `enforcePendingOrderLimit`: khóa advisory email rồi SĐT.
-  4. Phiên bản chính sách bảo mật (khách vãng lai), 503 nếu chưa công bố. Với đặt trước thêm chính sách đặt trước, 503 nếu chưa công bố.
-  5. **Claim** của plan: khóa dòng biến thể (`reserveStock`) hoặc dòng suất (`checkPreorder({ lock: true })`), dựng dòng đơn.
-  6. `applyVoucherToOrder`: khóa dòng mã giảm giá, dùng các dòng ở bước 5.
-  7. `priceOrder`: phí giao, tổng, tiền cọc, đều tính sau giảm.
-  8. `order.create` với snapshot.
-  9. Sự kiện `created`, `scheduleOrderExpiry`, `lastShippingAddress` (khách đăng nhập).
-  10. `createOrderPaymentLink`, gọi **sau cùng**.
-- **Snapshot trên đơn giữ nguyên như hôm nay:**
-  - địa chỉ (tên tỉnh, tên phường), hóa đơn, ghi chú;
-  - mã giảm giá (`voucherSnapshot`);
-  - phiên bản chính sách bảo mật và phiên bản chính sách của sản phẩm (`livePolicyVersions`);
-  - với đặt trước thêm phiên bản chính sách đặt trước và điều khoản của đợt (`depositPercent`, `depositAmount`, `deliveryFrom/To`, `remainderDays`).
+- **One transaction** (`timeout: 30_000, maxWait: 10_000`). Any error rolls everything back: a bad line, missing stock or a sold-out allocation, a bad voucher, a gateway error. No order, reservation, allocation, redemption, event, expiry job or last shipping address is left behind.
+- **A fixed order of steps.** Plans cannot change this order:
+  1. Checks before touching the DB: privacy policy consent for guests, pre-order policy consent (for pre-orders), the ward belongs to the province.
+  2. Create the lookup token, open the transaction, read the shipping fee configuration.
+  3. `enforcePendingOrderLimit`: advisory lock on the email, then the phone.
+  4. The privacy policy version (guests), 503 if not published. For pre-orders also the pre-order policy, 503 if not published.
+  5. The plan's **claim**: lock the variant rows (`reserveStock`) or the allocation rows (`checkPreorder({ lock: true })`), build the order lines.
+  6. `applyVoucherToOrder`: lock the voucher row, using the lines from step 5.
+  7. `priceOrder`: shipping fee, total, deposit, all after the discount.
+  8. `order.create` with snapshots.
+  9. The `created` event, `scheduleOrderExpiry`, `lastShippingAddress` (signed-in customers).
+  10. `createOrderPaymentLink`, called **last**.
+- **Order snapshots stay as today:**
+  - address (province name, ward name), invoice, note;
+  - voucher (`voucherSnapshot`);
+  - the privacy policy version and the product's policy versions (`livePolicyVersions`);
+  - for pre-orders also the pre-order policy version and the campaign terms (`depositPercent`, `depositAmount`, `deliveryFrom/To`, `remainderDays`).
 
-### Lỗi (thuộc interface, giữ nguyên từng chữ)
+### Errors (part of the interface, unchanged word for word)
 
-- **400:** `acceptPrivacyPolicy`, `acceptPreorderPolicy`, `address.wardCode`. Thông điệp phân biệt "đặt mua" và "đặt trước".
-- **429:** giới hạn đơn chờ thanh toán, kèm `retryAfter` (giây). Header `Retry-After` do `errorHandler` đặt.
-- **503:** chính sách bảo mật hoặc chính sách đặt trước chưa công bố.
-- **409, đặt mua:** `CheckoutConflictDetails`.
-  - Gom **mọi** dòng sai trong một lần (`discontinued`, `price`, `out_of_stock`), sắp theo thứ tự dòng của input.
-  - Vẫn giữ hàng các dòng đúng trước khi ném, để báo đủ các dòng thiếu hàng.
-  - Lỗi của mã giảm giá trả `{ lines: [], voucher }`.
-- **409, đặt trước:** `PreorderConflictDetails`.
-  - Dừng ở thay đổi **đầu tiên** theo thứ tự ưu tiên hiện có: `discontinued`, `in_stock`, `campaign`, `price`, `deposit`, `sold_out`.
-  - Thông điệp theo bảng `conflict()` hiện có, chuyển từ route vào module.
-  - Lỗi của mã giảm giá trả `{ voucher }`.
-- **502:** cổng thanh toán lỗi. Log qua `placer.log` rồi rollback.
+- **400:** `acceptPrivacyPolicy`, `acceptPreorderPolicy`, `address.wardCode`. Messages distinguish checkout from pre-order.
+- **429:** the limit on orders awaiting payment, with `retryAfter` (seconds). The `Retry-After` header is set by `errorHandler`.
+- **503:** the privacy policy or the pre-order policy is not published.
+- **409, checkout:** `CheckoutConflictDetails`.
+  - Collects **every** bad line in one go (`discontinued`, `price`, `out_of_stock`), sorted by the input's line order.
+  - Still reserves goods for the good lines before throwing, to report every out-of-stock line.
+  - Voucher errors return `{ lines: [], voucher }`.
+- **409, pre-order:** `PreorderConflictDetails`.
+  - Stops at the **first** change in the existing priority order: `discontinued`, `in_stock`, `campaign`, `price`, `deposit`, `sold_out`.
+  - Messages follow the existing `conflict()` table, moved from the route into the module.
+  - Voucher errors return `{ voucher }`.
+- **502:** payment gateway error. Logged through `placer.log`, then rolled back.
 
-### Bên trong module (không thuộc interface)
+### Inside the module (not part of the interface)
 
-- **Plan đặt mua:**
+- **Checkout plan:**
   - `cartVariants`;
-  - kiểm ngừng bán và giá;
-  - `reserveStock` cho các dòng đúng, gom `out_of_stock`;
-  - dựng dòng đơn với `reservedQuantity = quantity`;
-  - tiền giảm từng dòng lấy từ `applied.lines`;
-  - mục đích thanh toán `full`, số tiền là tổng.
-- **Plan đặt trước:**
-  - `checkPreorder({ lock: true })` và chuỗi 409 theo thứ tự ưu tiên;
-  - đúng một dòng, dòng nhận toàn bộ tiền giảm như hôm nay;
-  - cột đợt và tiền cọc;
-  - thêm phiên bản chính sách đặt trước;
-  - mục đích thanh toán `deposit`, số tiền là tiền cọc;
-  - sự kiện thêm `depositAmount` và `campaignId`.
-- Hai plan là cấu trúc nội bộ, **không phải seam**. Không export, nơi gọi chọn bằng entry point. Nếu `place-order.ts` dài quá khoảng 250 dòng thì tách `dat-mua.ts` và `dat-truoc.ts` cạnh nó, vẫn không export ra ngoài `orders/`.
+  - check discontinued and price;
+  - `reserveStock` for the good lines, collecting `out_of_stock`;
+  - build order lines with `reservedQuantity = quantity`;
+  - per-line discounts taken from `applied.lines`;
+  - payment purpose `full`, amount equal to the total.
+- **Pre-order plan:**
+  - `checkPreorder({ lock: true })` and the 409 chain in priority order;
+  - exactly one line, which takes the whole discount as today;
+  - campaign and deposit columns;
+  - adds the pre-order policy version;
+  - payment purpose `deposit`, amount equal to the deposit;
+  - the event also carries `depositAmount` and `campaignId`.
+- The two plans are internal structure, **not a seam**. Not exported; callers choose through the entry point. If `place-order.ts` grows beyond about 250 lines, split `dat-mua.ts` and `dat-truoc.ts` next to it, still not exported outside `orders/`.
 
 ### `priceOrder`
 
-Hàm thuần trong `api/src/orders/price-order.ts`, không đụng DB:
+A pure function in `api/src/orders/price-order.ts`, with no DB access:
 
 ```ts
 priceOrder(
@@ -138,46 +138,46 @@ priceOrder(
 ): { shippingFee: number | null; total: number | null; depositAmount: number | null }
 ```
 
-- Ngưỡng miễn phí giao so với tiền hàng sau giảm, và tiền cọc tính trên tiền hàng sau giảm (spec M5).
-- Thiếu `provinceCode` thì `shippingFee` và `total` là `null`. Thiếu `depositPercent` thì `depositAmount` là `null`.
-- Nơi dùng:
-  - pipeline tạo đơn;
-  - giá trị "không mã" truyền cho `applyVoucherToOrder` (gọi với `discount: 0`);
-  - `POST /api/checkout/quote` và `POST /api/preorders/quote`, gồm cả các trường `…WithoutVoucher`.
-- Hai endpoint báo giá **không** dùng `orderPlacement`. Response của chúng khác nhau thật (`CheckoutQuote` báo trạng thái từng dòng, `PreorderQuote` có `offer`, `problem` và phần còn lại), không khóa gì, và cần `res` cho giới hạn dò mã.
+- The free-shipping threshold is compared with the merchandise subtotal after discount, and the deposit is computed on the merchandise subtotal after discount (spec M5).
+- Without `provinceCode`, `shippingFee` and `total` are `null`. Without `depositPercent`, `depositAmount` is `null`.
+- Used by:
+  - the order creation pipeline;
+  - the "no voucher" values passed to `applyVoucherToOrder` (called with `discount: 0`);
+  - `POST /api/checkout/quote` and `POST /api/preorders/quote`, including the `…WithoutVoucher` fields.
+- The two quote endpoints do **not** use `orderPlacement`. Their responses genuinely differ (`CheckoutQuote` reports each line's state, `PreorderQuote` has `offer`, `problem` and the remaining balance), they lock nothing, and they need `res` for the voucher-probing limit.
 
-### Thay đổi ngoài module
+### Changes outside the module
 
-- **`AppError`:** thêm tham số tùy chọn `retryAfter?: number` (giây). `errorHandler` đặt `Retry-After` khi có giá trị này.
-- **`enforcePendingOrderLimit`:** bỏ tham số `res`, ném `AppError` kèm `retryAfter`.
-- **`enforceRateLimits`:** giữ nguyên chữ ký trong spec này, vì 13 nơi gọi khác không thuộc phạm vi. Ghi là việc tiếp theo trong Further Notes.
+- **`AppError`:** add an optional parameter `retryAfter?: number` (seconds). `errorHandler` sets `Retry-After` when it is present.
+- **`enforcePendingOrderLimit`:** drop the `res` parameter, throw `AppError` with `retryAfter`.
+- **`enforceRateLimits`:** keeps its signature in this spec, because its 13 other callers are out of scope. Recorded as follow-up work in Further Notes.
 - **`createOrderPaymentLink`:**
-  - nhận `{ payments, siteUrl, clientIp, log }` thay vì `{ payments, siteUrl, req }`;
-  - việc bỏ tiền tố IPv4-mapped (`::ffff:`) chuyển vào trong hàm hoặc vào chỗ dựng `Placer`, chỉ một nơi;
-  - `createRemainderLink` ([remainder.ts](../../../api/src/preorders/remainder.ts)) đổi theo.
-- **`routes/checkout.ts` và `routes/preorders.ts`:** handler `POST /` chỉ còn `parse`, giới hạn theo IP, dựng `Placer`, gọi module và trả 201. Các import không còn dùng bị xóa.
+  - takes `{ payments, siteUrl, clientIp, log }` instead of `{ payments, siteUrl, req }`;
+  - stripping the IPv4-mapped prefix (`::ffff:`) moves into the function or into where `Placer` is built, in one place only;
+  - `createRemainderLink` ([remainder.ts](../../../api/src/preorders/remainder.ts)) follows.
+- **`routes/checkout.ts` and `routes/preorders.ts`:** the `POST /` handler keeps only `parse`, the per-IP limit, building `Placer`, the module call and the 201. Unused imports are removed.
 
 ## Testing Decisions
 
-- **Không viết test mới cho phần đã có test.** Test hiện có đi qua HTTP trên Postgres thật và là lưới an toàn của refactor: `checkout*.test.ts`, `preorder*.test.ts`, `payment-links.test.ts`, `admin-orders-voucher.test.ts`, `checkout-guards.test.ts` (429 và `Retry-After` của giới hạn đơn chờ). Mọi test phải xanh **mà không sửa test**. Phải sửa test là dấu hiệu hành vi đã đổi; dừng lại và ghi vào ticket.
-- **Không gọi thẳng `orderPlacement` từ test.** CODING_STANDARDS mục "Test" yêu cầu đi qua HTTP khi có đường HTTP, và ở đây có. Dựng đơn trong test vẫn dùng `shop().checkout()` và các helper hiện có.
-- **Thêm test HTTP** chỉ khi một ticket phát hiện hành vi chưa có test nào giữ mà refactor có thể làm vỡ. Ví dụ: header `Retry-After` của giới hạn đơn chờ ở route đặt trước, nếu chưa có.
-- **Mỗi ticket chạy:** `pnpm --filter api test`, typecheck, lint. Ticket cuối chạy thêm `pnpm smoke` và E2E đặt mua và đặt trước.
+- **No new tests for what is already tested.** The existing tests go through HTTP on a real Postgres and are the refactor's safety net: `checkout*.test.ts`, `preorder*.test.ts`, `payment-links.test.ts`, `admin-orders-voucher.test.ts`, `checkout-guards.test.ts` (429 and `Retry-After` of the pending-order limit). Every test must pass **without changes**. Having to change a test is a sign that behaviour changed; stop and record it in the ticket.
+- **No direct calls to `orderPlacement` from tests.** CODING_STANDARDS "Tests" requires going through HTTP when an HTTP path exists, and here one does. Tests still build orders with `shop().checkout()` and the existing helpers.
+- **Add HTTP tests** only when a ticket finds behaviour no test holds that the refactor could break. For example: the `Retry-After` header of the pending-order limit on the pre-order route, if missing.
+- **Each ticket runs:** `pnpm --filter api test`, typecheck, lint. The last ticket also runs `pnpm smoke` and the checkout and pre-order E2E.
 
 ## Out of Scope
 
-- Đổi contract API, thông điệp lỗi, body 409, hay thứ tự kiểm lỗi.
-- Gộp hai endpoint báo giá vào một module. Chỉ dùng chung `priceOrder`.
-- Đổi `enforceRateLimits` sang `retryAfter` cho 13 nơi gọi còn lại.
-- Khóa đơn và kiểm trạng thái dùng chung (ứng viên #2 của buổi rà soát) và email đơn hàng gom một chỗ (ứng viên #3).
-- Đơn do nhân viên tạo và đơn đổi hàng. Hiện không có (ADR 0015), nên không chừa điểm mở rộng cho chúng.
-- Test gọi thẳng module.
+- Changing the API contract, error messages, 409 bodies, or the order of error checks.
+- Merging the two quote endpoints into one module. Only `priceOrder` is shared.
+- Moving `enforceRateLimits` to `retryAfter` for the remaining 13 callers.
+- Shared order locking and state checks (candidate #2 of the review) and order emails gathered in one place (candidate #3).
+- Staff-created orders and exchange orders. They do not exist (ADR 0015), so no extension point is left for them.
+- Tests calling the module directly.
 
 ## Further Notes
 
-- Ba phương án đã cân nhắc:
-  - **A**, một `placeOrder` với union input: bị loại vì kiểu 409 bị trộn.
-  - **B**, export `OrderKindPlan`: bị loại vì seam chỉ có hai giá trị cố định, nơi gọi không cần thay hành vi, và interface plan là phần dễ phải sửa nhất.
-  - **C**, hai entry point: được chọn làm khung. Bỏ phần module tự `parse` và phần test gọi thẳng.
-- Sau spec này, `enforceRateLimits` có thể bỏ `res` theo cùng cách. Khi đó `createRemainderLink` cũng thoát khỏi Express.
-- Sửa khi triển khai (ticket 04): giới hạn theo IP chuyển vào module, đếm sau bước kiểm body và trước transaction, để giữ nguyên thứ tự "400 trước 429" của route cũ. `enforceRateLimits` vì vậy bỏ `res` ngay trong spec này. Mục Out of Scope về việc đó không còn đúng.
+- Three options were considered:
+  - **A**, one `placeOrder` with a union input: rejected because the 409 types get mixed.
+  - **B**, exporting `OrderKindPlan`: rejected because the seam has only two fixed values, callers do not need to swap behaviour, and the plan interface is the part most likely to change.
+  - **C**, two entry points: chosen as the frame. Dropped the parts where the module parses itself and tests call it directly.
+- After this spec, `enforceRateLimits` can drop `res` the same way. Then `createRemainderLink` also escapes Express.
+- Changed during implementation (ticket 04): the per-IP limit moved into the module, counted after the body checks and before the transaction, to keep the old route's "400 before 429" order. So `enforceRateLimits` dropped `res` within this spec. The Out of Scope item about that no longer holds.
