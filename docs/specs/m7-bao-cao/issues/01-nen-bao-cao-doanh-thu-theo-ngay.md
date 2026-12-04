@@ -1,53 +1,53 @@
-# 01: Nền báo cáo và doanh thu theo ngày
+# 01: Report foundation and revenue by day
 
 **What to build:**
-- Quyền `report.view` và mục menu Báo cáo, có bộ chọn kỳ.
-- Tab Doanh thu với bảng theo ngày/tháng. Đây là tracer: đi đủ từ quyền, kỳ giờ VN, truy vấn tới trang. Các tab sau dùng lại khung này.
+- The `report.view` permission and the Reports menu item, with a period picker.
+- The Revenue tab with the by-day/by-month table. This is the tracer: it goes all the way from the permission, the Vietnam-time period and the query to the page. The later tabs reuse this frame.
 
 **Blocked by:** —
 
 **Status:** resolved
 
-- [x] `report.view` trong `Permission` (`shared/src/staff.ts`), cấp cho accountant; owner tự có.
-- [x] `api/src/reports/period.ts`: parse `from`, `to`, `groupBy`; đổi sang mốc UTC theo Asia/Ho_Chi_Minh; 400 khi `from > to` hay quá 366 ngày. Schema ở `shared/src/reports.ts`.
-- [x] `GET /api/admin/reports/revenue` (`report.view`), theo spec mục "Doanh thu":
-  - mỗi kỳ: ngày/tháng, số đơn đã giao, doanh thu gộp tách hàng sẵn / đặt trước, hàng trả lại, doanh thu thuần, phí giao, mất cọc;
-  - dòng tổng.
+- [x] `report.view` in `Permission` (`shared/src/staff.ts`), granted to the accountant; the owner has it automatically.
+- [x] `api/src/reports/period.ts`: parse `from`, `to`, `groupBy`; convert to UTC bounds on Asia/Ho_Chi_Minh; 400 when `from > to` or more than 366 days. Schemas in `shared/src/reports.ts`.
+- [x] `GET /api/admin/reports/revenue` (`report.view`), per the spec's "Revenue" section:
+  - per period: day/month, number of delivered orders, gross revenue split in-stock / pre-order, returns deduction, net revenue, shipping fee, forfeited deposits;
+  - a totals row.
 
-  Ngày giao lấy từ sự kiện `delivered`.
+  The delivery date comes from the `delivered` event.
 - [x] Web:
-  - `/admin/reports` với 6 tab (5 tab chưa làm hiện "Sắp có");
-  - bộ chọn kỳ nằm trên query string, mặc định từ ngày 1 tháng này tới hôm nay;
-  - tab Doanh thu: ô tổng + bảng;
-  - menu chỉ hiện khi có `report.view`.
-- [x] Test qua HTTP:
-  - 403 khi không có quyền; accountant xem được;
-  - ranh giới ngày VN (23:30 ngày 31);
-  - 400 với kỳ sai;
-  - đơn chưa giao không tính;
-  - đơn đặt trước cọc kỳ trước, giao kỳ này thì tính kỳ này;
-  - phí giao, mất cọc ở cột riêng;
-  - khoản hoàn `return` đã xong trừ đúng ngày, khoản chưa xong không trừ;
-  - đổi hàng không đổi số;
-  - nhóm theo tháng.
+  - `/admin/reports` with 6 tabs (the 5 not yet built show "Sắp có", coming soon);
+  - the period picker lives in the query string, defaulting to the 1st of this month through today;
+  - Revenue tab: total figures + table;
+  - the menu item shows only with `report.view`.
+- [x] HTTP tests:
+  - 403 without permission; the accountant can view;
+  - the Vietnam day boundary (23:30 on the 31st);
+  - 400 for a bad period;
+  - undelivered orders not counted;
+  - a pre-order with a deposit last period and delivery this period counts this period;
+  - shipping fee and forfeited deposits in separate columns;
+  - a completed `return` refund is deducted on the right day, an unfinished one is not;
+  - exchanges do not change the figures;
+  - grouping by month.
 
-Spec: "Chung", "Doanh thu", "Web".
+Spec: "General", "Revenue", "Web".
 
-## Quyết định khi triển khai
+## Implementation decisions
 
-- API: `GET /api/admin/reports/revenue?from=YYYY-MM-DD&to=YYYY-MM-DD&groupBy=day|month`, quyền `report.view` đặt ở router `/reports`.
-- Kiểm kỳ nằm trong schema `ReportQuery` (`shared/src/reports.ts`): `from > to` hay quá 366 ngày thì 400 với lỗi ở trường `to`. Web dùng cùng schema để báo lỗi trước khi gọi API.
+- API: `GET /api/admin/reports/revenue?from=YYYY-MM-DD&to=YYYY-MM-DD&groupBy=day|month`, with the `report.view` permission set on the `/reports` router.
+- Period validation lives in the `ReportQuery` schema (`shared/src/reports.ts`): `from > to` or more than 366 days gives 400 with the error on the `to` field. The web uses the same schema to report errors before calling the API.
 - `api/src/reports/period.ts`:
-  - kỳ đổi ra `[start, end)` UTC theo độ lệch cố định UTC+7 (Việt Nam không đổi giờ mùa hè);
-  - `inPeriod` so cột `TIMESTAMP` (giờ UTC) với mốc ép về UTC, nên không phụ thuộc `TimeZone` của phiên DB;
-  - `bucketOf` nhóm bằng `to_char((cột AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Ho_Chi_Minh', …)`.
+  - the period converts to UTC `[start, end)` with a fixed UTC+7 offset (Vietnam has no daylight saving);
+  - `inPeriod` compares `TIMESTAMP` columns (UTC) with bounds cast to UTC, so it does not depend on the DB session's `TimeZone`;
+  - `bucketOf` groups with `to_char((column AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Ho_Chi_Minh', …)`.
 
-  Mọi ngày/tháng của kỳ đều có dòng, kể cả khi không có số.
-- Mất cọc trừ mọi khoản hoàn không `failed` của đơn, kể cả khoản đang hoàn. Chỉ tính khi số còn lại > 0.
-- Test cần đặt ngày giao hay ngày nhận tiền cụ thể. `test/support/backdate.ts` tạm tắt trigger chỉ-ghi-thêm của `order_event`/`payment_transaction` trong một transaction trên DB riêng của test, rồi sửa thời điểm.
+  Every day/month of the period has a row, even with no figures.
+- Forfeited deposits deduct every refund of the order that is not `failed`, including those in progress. Counted only when what remains is > 0.
+- Tests need specific delivery or payment dates. `test/support/backdate.ts` temporarily disables the append-only trigger of `order_event`/`payment_transaction` in a transaction on the test's own DB, then changes the timestamp.
 - Web:
-  - `/admin/reports` là trang cha, có tab và bộ chọn kỳ (query string, qua `useReportPeriod`), render `<NuxtPage />`;
-  - `/admin/reports` tự chuyển sang tab Doanh thu;
-  - tab chưa làm hiện "Sắp có";
-  - menu "Báo cáo" nằm trong nhóm Tổng quan.
-- Sửa sau review: **hàng trả lại** gồm cả khoản hoàn tạo lại (`retry`) từ một khoản hoàn trả hàng thất bại. Truy vấn quy về nguồn gốc đầu chuỗi qua `REFUND_ROOTS` (`api/src/reports/sql.ts`), giống Tiền thu và Hủy & hoàn tiền. Có test riêng.
+  - `/admin/reports` is the parent page, with tabs and the period picker (query string, through `useReportPeriod`), rendering `<NuxtPage />`;
+  - `/admin/reports` redirects to the Revenue tab;
+  - tabs not yet built show "Sắp có";
+  - the "Báo cáo" (Reports) menu item sits in the Overview group.
+- Fixed after review: the **returns deduction** includes refunds recreated (`retry`) from a failed return refund. The query resolves to the chain's root origin through `REFUND_ROOTS` (`api/src/reports/sql.ts`), like Collections and Cancellations & refunds. It has its own test.

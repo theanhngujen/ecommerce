@@ -1,234 +1,234 @@
-# Spec: M7 — Báo cáo
+# Spec: M7 — Reports
 
 **Status:** resolved
 
-Nguồn: `docs/project-overview.md` (mục 2, 4, 6.1, 10.2), các mục Out of Scope ghi "M7" ở spec M2–M6b, và buổi làm rõ requirement ngày 2026-11-20 (21 câu, người dùng chấp nhận mọi đề xuất). Quyết định kiến trúc: `docs/adr/0016-doanh-thu-ghi-theo-ngay-giao.md` (mới), `docs/adr/0014-hoan-tien-la-truc-rieng.md`, `docs/adr/0015-doi-hang-khong-tao-don-moi.md`. Thuật ngữ mới trong GLOSSARY, mục **Báo cáo**: Doanh thu, Tiền thu, Hàng trả lại, Tồn đầu/Tồn cuối, Đơn đã xác nhận, Đơn bỏ dở.
+Sources: `docs/project-overview.md` (sections 2, 4, 6.1, 10.2), the Out of Scope items marked "M7" in specs M2–M6b, and the requirements session of 2026-11-20 (21 questions, the user accepted every proposal). Architecture decisions: `docs/adr/0016-doanh-thu-ghi-theo-ngay-giao.md` (new), `docs/adr/0014-hoan-tien-la-truc-rieng.md`, `docs/adr/0015-doi-hang-khong-tao-don-moi.md`. New terms in the GLOSSARY, **Reports** section: Revenue, Collections, Returns deduction, Period opening stock/Period closing stock, Confirmed order, Abandoned order.
 
 ## Problem Statement
 
-Sau M6b, cửa hàng bán, thu tiền, hủy, hoàn và đổi trả được. Nhưng chủ doanh nghiệp không có chỗ nào trả lời các câu hỏi:
-- tháng này bán được bao nhiêu, thương hiệu và sản phẩm nào bán chạy;
-- đã thu bao nhiêu tiền, đã hoàn bao nhiêu, đang giữ bao nhiêu tiền cọc, khách còn nợ bao nhiêu;
-- hàng nhập về, bán ra, hoàn về của từng SKU trong kỳ;
-- mã giảm giá nào kéo được đơn;
-- đơn hủy, hoàn tiền và đổi trả nhiều tới đâu, vì lý do gì;
-- hôm nay có việc gì đang chờ quyết.
+After M6b the shop can sell, collect money, cancel, refund and handle returns and exchanges. But the business owner has nowhere that answers:
+- how much was sold this month, which brands and products sell best;
+- how much was collected, how much refunded, how much in deposits is held, how much customers still owe;
+- goods received, sold and returned for each SKU in the period;
+- which vouchers brought in orders;
+- how many cancellations, refunds and returns there are, and why;
+- what is waiting for a decision today.
 
-Muốn biết thì phải mở từng đơn rồi cộng tay. Tổng quan dự án yêu cầu "tổng hợp bán hàng, giao dịch, tiền cọc, số còn phải thu và đơn cần xử lý", và báo cáo phải tách cọc của đơn chưa giao khỏi giá trị đơn đã hoàn tất.
+Finding out means opening order after order and adding by hand. The project overview requires "summaries of sales, transactions, deposits, amounts still due and orders needing action", and reports must separate deposits of undelivered orders from the value of completed orders.
 
 ## Solution
 
-Trang quản trị có thêm mục **Báo cáo** với 6 tab: Doanh thu, Tiền thu, Xuất nhập tồn, Mã giảm giá, Hủy & hoàn tiền, Đổi trả. Mỗi tab có bộ chọn khoảng ngày (giờ Việt Nam, mặc định tháng này), bảng số và nút xuất Excel. Trang chủ quản trị có thêm **bảng ngoại lệ** gom các việc đang chờ quyết, mỗi mục có link tới màn xử lý.
+The admin gains a **Reports** section ("Báo cáo") with 6 tabs: Revenue, Collections, Stock movement, Vouchers, Cancellations & refunds, Returns & exchanges. Each tab has a date range picker (Vietnam time, defaulting to this month), tables of figures and an export-to-Excel button. The admin home page gains an **exceptions panel** gathering the items waiting for a decision, each with a link to the screen where it is handled.
 
-Doanh thu và tiền thu là hai trục riêng (ADR 0016). Mọi số đều tính trực tiếp từ bảng gốc mỗi lần xem, nên luôn khớp với màn đơn. Chỉ owner và kế toán xem được báo cáo.
+Revenue and collections are two separate axes (ADR 0016). Every figure is computed directly from the source tables on each view, so it always matches the order screens. Only the owner and the accountant can view reports.
 
 ## User Stories
 
-### Chủ doanh nghiệp
+### Business owner
 
-1. Là chủ doanh nghiệp, tôi muốn xem doanh thu theo ngày hoặc tháng của một khoảng ngày, tách hàng sẵn và đặt trước, để biết cửa hàng bán được bao nhiêu.
-2. Là chủ doanh nghiệp, tôi muốn xem doanh thu theo nhóm hàng, thương hiệu, và top sản phẩm/SKU theo doanh thu và số lượng.
-3. Là chủ doanh nghiệp, tôi muốn thấy hàng trả lại trừ khỏi doanh thu, phí giao và mất cọc ở dòng riêng, để không nhầm chúng với tiền bán hàng.
-4. Là chủ doanh nghiệp, tôi muốn thấy tiền thu theo ngày, chia theo trả đủ, tiền cọc và phần còn lại, trừ tiền đã hoàn.
-5. Là chủ doanh nghiệp, tôi muốn biết lúc này cửa hàng đang giữ bao nhiêu tiền cọc, khách còn phải trả bao nhiêu, bao nhiêu tiền đang hoàn và bao nhiêu khoản đang chờ đối soát.
-6. Là chủ doanh nghiệp, tôi muốn xem mỗi mã giảm giá được dùng bao nhiêu lượt, giảm bao nhiêu tiền và kéo được bao nhiêu tiền hàng.
-7. Là chủ doanh nghiệp, tôi muốn biết tỷ lệ hủy đơn đã xác nhận theo lý do và hình thức bán, tách riêng các đơn bỏ dở.
-8. Là chủ doanh nghiệp, tôi muốn biết tổng tiền và số khoản hoàn theo nguồn (hủy, đối soát, trả hàng) và theo trạng thái.
-9. Là chủ doanh nghiệp, tôi muốn biết số yêu cầu trả và đổi theo lý do, nhóm hàng và kết quả, tỷ lệ trả theo nhóm hàng, và kết quả bảo hành.
-10. Là chủ doanh nghiệp, ngay ở trang chủ quản trị, tôi muốn thấy các việc đang chờ:
-    - đối soát đang mở;
-    - hoàn tiền treo quá 3 ngày;
-    - đơn quá hạn trả phần còn lại;
-    - đơn đặt trước trễ hẹn;
-    - yêu cầu hỗ trợ chưa ai nhận;
-    - biến thể sắp hết.
-11. Là chủ doanh nghiệp, tôi muốn xuất mỗi báo cáo ra Excel theo bộ lọc đang chọn.
+1. As the business owner, I want to see revenue by day or month over a date range, split into in-stock and pre-order, to know how much the shop sold.
+2. As the business owner, I want to see revenue by product type and brand, and the top products/SKUs by revenue and quantity.
+3. As the business owner, I want returns deducted from revenue, and the shipping fee and forfeited deposits on separate lines, so I do not confuse them with sales.
+4. As the business owner, I want to see collections by day, split into full payments, deposits and remaining balances, minus refunded money.
+5. As the business owner, I want to know how much the shop currently holds in deposits, how much customers still have to pay, how much is being refunded and how many items await reconciliation.
+6. As the business owner, I want to see for each voucher how many redemptions it had, how much it discounted and how much merchandise value it brought in.
+7. As the business owner, I want the cancellation rate of confirmed orders by reason and way of selling, with abandoned orders kept separate.
+8. As the business owner, I want the total and count of refunds by origin (cancellation, reconciliation, return) and by status.
+9. As the business owner, I want the number of return and exchange requests by reason, product type and outcome, the return rate by product type, and warranty outcomes.
+10. As the business owner, right on the admin home page, I want to see what is waiting:
+    - open reconciliation items;
+    - refunds stuck for more than 3 days;
+    - orders past their remaining-balance deadline;
+    - pre-orders past their delivery promise;
+    - support requests nobody has claimed;
+    - variants running low.
+11. As the business owner, I want to export each report to Excel with the current filters.
 
-### Kế toán, kho
+### Accountant, warehouse
 
-12. Là kế toán, tôi muốn xem cùng các báo cáo như chủ doanh nghiệp, để đối chiếu tiền thu với sao kê.
-13. Là kế toán, tôi muốn xem xuất nhập tồn của từng biến thể trong kỳ: tồn đầu, nhập, xuất bán, hàng hoàn về, điều chỉnh, tồn cuối. Lọc được theo nhóm hàng và thương hiệu.
-14. Là nhân viên kho hay bán hàng không có quyền báo cáo, tôi vẫn thấy trang chủ quản trị như hiện nay, không thấy số tiền.
+12. As the accountant, I want the same reports as the business owner, to reconcile collections with bank statements.
+13. As the accountant, I want each variant's stock movement in the period: period opening stock, received, sale issues, returned goods, adjustments, period closing stock. Filterable by product type and brand.
+14. As warehouse or sales staff without report permission, I still see the admin home page as today, with no money figures.
 
 ## Implementation Decisions
 
-### Chung
+### General
 
-- **Quyền mới `report.view`**, cấp cho owner (tự có qua `Permission.options`) và accountant. Mọi API báo cáo, bảng ngoại lệ và xuất Excel đều đòi quyền này.
-- **API** dưới `/api/admin/reports/`: `revenue`, `collections`, `stock`, `vouchers`, `cancellations`, `returns`, `exceptions`. Chỉ đọc, không qua `audited()`, không ghi audit.
-- **Kỳ:**
-  - query `from`, `to` dạng `YYYY-MM-DD`, tính theo lịch Asia/Ho_Chi_Minh: từ 00:00 ngày `from` tới hết ngày `to`;
-  - `groupBy` là `day` hoặc `month`;
-  - `from > to` hoặc khoảng dài quá 366 ngày thì 400;
-  - mặc định ở web là từ ngày 1 của tháng này tới hôm nay.
+- **A new permission `report.view`**, granted to the owner (automatically through `Permission.options`) and the accountant. Every report API, the exceptions panel and Excel export require it.
+- **APIs** under `/api/admin/reports/`: `revenue`, `collections`, `stock`, `vouchers`, `cancellations`, `returns`, `exceptions`. Read-only, not through `audited()`, no audit records.
+- **Period:**
+  - query `from`, `to` as `YYYY-MM-DD`, on the Asia/Ho_Chi_Minh calendar: from 00:00 on `from` to the end of `to`;
+  - `groupBy` is `day` or `month`;
+  - `from > to` or a range longer than 366 days returns 400;
+  - the web default is from the 1st of this month to today.
 
-  Đổi kỳ sang mốc UTC và nhóm theo ngày/tháng VN ở một chỗ dùng chung (`api/src/reports/period.ts`). Nhóm trong SQL bằng `date_trunc(..., at time zone 'Asia/Ho_Chi_Minh')`.
-- **Tính trực tiếp** từ bảng gốc (đơn, dòng đơn, sự kiện đơn, giao dịch, hoàn tiền, sổ xuất nhập, yêu cầu hỗ trợ) mỗi lần gọi. Không có bảng tổng hợp hay job. Truy vấn tổng hợp viết bằng `$queryRaw` khi Prisma không nhóm được. Chậm thì thêm index sau.
-- **Tiền** trả về là số VND kiểu `number`, như các API khác.
-- Schema request/response ở `shared/src/reports.ts`.
+  Converting the period to UTC bounds and grouping by Vietnam day/month happen in one shared place (`api/src/reports/period.ts`). SQL groups with `date_trunc(..., at time zone 'Asia/Ho_Chi_Minh')`.
+- **Computed directly** from the source tables (orders, order lines, order events, transactions, refunds, the stock ledger, support requests) on every call. No summary tables or jobs. Aggregate queries are written with `$queryRaw` where Prisma cannot group. Add indexes later if slow.
+- **Money** is returned as VND numbers of type `number`, like other APIs.
+- Request/response schemas live in `shared/src/reports.ts`.
 
-### Doanh thu (ADR 0016)
+### Revenue (ADR 0016)
 
-- **Đơn tính doanh thu:** đơn `completed`, có sự kiện `delivered`. Ngày giao là `createdAt` của sự kiện `delivered`; đơn hoàn tất chỉ có một sự kiện này.
-- **Doanh thu gộp** của một dòng = `price × quantity − discount` của dòng. Của đơn = `subtotal − discount`.
-- **Hàng trả lại** = tổng `amount` các khoản hoàn `origin = return`, `status = succeeded`, theo `completedAt`. Chỉ trừ ở bảng theo ngày/tháng, không chia xuống SKU, nhóm hàng hay thương hiệu.
-- **Doanh thu thuần** = doanh thu gộp − hàng trả lại.
-- **Phí giao** của các đơn tính doanh thu là cột riêng, không cộng vào doanh thu.
-- **Mất cọc** là dòng riêng, không cộng vào doanh thu. Với đơn đặt trước bị hủy trong kỳ (theo `cancelledAt`): tổng giao dịch − tổng các khoản hoàn không `failed` của đơn, chỉ tính khi > 0. Đơn còn khoản hoàn chưa xong thì số này đã trừ phần đang hoàn.
-- **Bảng theo kỳ**: ngày/tháng, số đơn đã giao, doanh thu gộp (tách hàng sẵn / đặt trước), hàng trả lại, doanh thu thuần, phí giao, mất cọc. Ô tổng ở đầu trang.
-- **Bảng theo chiều** (cùng kỳ, chỉ doanh thu gộp và số lượng):
-  - nhóm hàng;
-  - thương hiệu;
-  - top 50 SKU theo doanh thu (kèm tên sản phẩm chụp ở dòng đơn, số lượng).
+- **Orders counted for revenue:** `completed` orders with a `delivered` event. The delivery date is the `createdAt` of the `delivered` event; a completed order has only one such event.
+- **Gross revenue** of a line = `price × quantity − discount` of the line. Of an order = `subtotal − discount`.
+- **Returns deduction** = the sum of `amount` of refunds with `origin = return`, `status = succeeded`, by `completedAt`. Deducted only in the by-day/by-month table, not split down to SKU, product type or brand.
+- **Net revenue** = gross revenue − returns deduction.
+- **Shipping fee** of orders counted for revenue is a separate column, not added to revenue.
+- **Forfeited deposits** are a separate line, not added to revenue. For pre-orders cancelled in the period (by `cancelledAt`): the order's total transactions − the total of its refunds that are not `failed`, counted only when > 0. For an order with an unfinished refund, this figure already deducts the amount being refunded.
+- **The period table**: day/month, number of delivered orders, gross revenue (split in-stock / pre-order), returns deduction, net revenue, shipping fee, forfeited deposits. Totals at the top of the page.
+- **Dimension tables** (same period, gross revenue and quantity only):
+  - product type;
+  - brand;
+  - top 50 SKUs by revenue (with the product name captured on the order line, and quantity).
 
-  Thương hiệu và nhóm hàng lấy theo sản phẩm hiện tại của biến thể, qua `order_line.variant_id` → biến thể → sản phẩm. Dòng đơn không chụp hai thông tin này.
-- Đổi hàng không ảnh hưởng doanh thu (ADR 0015).
+  Brand and product type come from the variant's current product, through `order_line.variant_id` → variant → product. Order lines do not capture these two.
+- Exchanges do not affect revenue (ADR 0015).
 
-### Tiền thu
+### Collections
 
-- **Tiền vào** = tổng `payment_transaction.amount` theo `paidAt`, chia theo `purpose` (`full`, `deposit`, `remainder`). Giao dịch về sau khi đơn bị hủy (cần đối soát) vẫn là tiền vào. Khoản hoàn của nó trừ ở dòng tiền ra.
-- **Tiền ra** = tổng `refund.amount` có `status = succeeded`, theo `completedAt`, chia theo `origin`.
-- **Tiền thu thuần** = tiền vào − tiền ra. Bảng theo ngày/tháng có ô tổng.
-- **Ô tại thời điểm xem** (không theo kỳ, không có lịch sử):
-  - **Cọc đang giữ**: với đơn đặt trước chưa hủy, chưa giao (`fulfillmentStatus ≠ delivered`), tổng giao dịch − tổng hoàn đã xong;
-  - **Còn phải thu**: tổng `remainingOf(order)` của đơn `DEPOSITED_PREORDER`. Đơn chưa trả gì không tính;
-  - **Đang hoàn**: tổng và số khoản hoàn `pending` + `processing`;
-  - **Cần đối soát**: số mục `open` và tổng số tiền của chúng.
+- **Money in** = the sum of `payment_transaction.amount` by `paidAt`, split by `purpose` (`full`, `deposit`, `remainder`). A transaction arriving after the order was cancelled (needs reconciliation) still counts as money in. Its refund is deducted on the money-out line.
+- **Money out** = the sum of `refund.amount` with `status = succeeded`, by `completedAt`, split by `origin`.
+- **Net collections** = money in − money out. The by-day/by-month table has totals.
+- **Point-in-time figures** (not by period, no history):
+  - **Deposits held**: for pre-orders not cancelled and not delivered (`fulfillmentStatus ≠ delivered`), total transactions − total completed refunds;
+  - **Still due**: the sum of `remainingOf(order)` for `DEPOSITED_PREORDER` orders. Orders with nothing paid are not counted;
+  - **Being refunded**: the total and count of `pending` + `processing` refunds;
+  - **Needs reconciliation**: the number of `open` items and their total amount.
 
-### Xuất nhập tồn
+### Stock movement
 
-- Mỗi biến thể có các cột:
-  - **Tồn đầu**: `on_hand_after` của dòng sổ cuối cùng trước đầu kỳ (theo `seq`), không có thì 0;
-  - **Nhập** = tổng `receipt` + `opening`;
-  - **Xuất bán** = trị tuyệt đối tổng `sale` (gồm hàng đổi giao đi);
-  - **Hàng hoàn về** = tổng `return` (gồm hàng hoàn sau giao thất bại và hàng khách trả hay đổi);
-  - **Điều chỉnh tăng**, **Điều chỉnh giảm**: tổng `adjustment` dương và âm;
-  - **Tồn cuối**: `on_hand_after` của dòng sổ cuối cùng tới hết kỳ.
+- Each variant has the columns:
+  - **Period opening stock**: `on_hand_after` of the last ledger line before the start of the period (by `seq`), or 0 if none;
+  - **Received** = the sum of `receipt` + `opening`;
+  - **Sale issues** = the absolute value of the sum of `sale` (including exchange goods shipped);
+  - **Returned goods** = the sum of `return` (including goods returned after a failed delivery and goods customers returned or exchanged);
+  - **Adjustment up**, **Adjustment down**: the sums of positive and negative `adjustment`;
+  - **Period closing stock**: `on_hand_after` of the last ledger line up to the end of the period.
 
-  Bất biến được test: tồn đầu + nhập − xuất bán + hàng hoàn về + tăng − giảm = tồn cuối.
-- **Biến thể hiện trong bảng** là biến thể có ít nhất một dòng sổ tới hết kỳ, kể cả không có biến động trong kỳ. Có tùy chọn "chỉ biến thể có biến động".
-- Lọc theo nhóm hàng, thương hiệu. Sắp theo SKU. Phân trang 100 dòng. Có dòng tổng của toàn bộ kết quả lọc.
-- Chỉ số lượng, không có giá trị tồn (không có giá vốn).
+  A tested invariant: opening + received − sale issues + returned + up − down = closing.
+- **Variants shown in the table** are those with at least one ledger line up to the end of the period, even with no movement in the period. An option shows "only variants with movement".
+- Filter by product type, brand. Sorted by SKU. Paged at 100 rows. A totals row covers the whole filtered result.
+- Quantities only, no stock value (no cost).
 
-### Mã giảm giá
+### Vouchers
 
-- **Đơn tính**: đơn có mã, tạo trong kỳ (theo `createdAt`), không bị hủy.
-- Mỗi mã có:
-  - mã, loại;
-  - số lượt (số đơn chưa hủy);
-  - tổng tiền giảm;
-  - tiền hàng sau giảm của các đơn;
-  - số đơn đã giao tính tới lúc xem.
+- **Orders counted**: orders with a voucher, created in the period (by `createdAt`), not cancelled.
+- Each voucher has:
+  - code, type;
+  - redemptions (number of non-cancelled orders);
+  - total discount;
+  - merchandise value after discount of those orders;
+  - number of those orders delivered as of viewing.
 
-  Sắp theo số lượt giảm dần.
+  Sorted by redemptions, descending.
 
-### Hủy & hoàn tiền
+### Cancellations & refunds
 
-- **Đơn đã xác nhận** (GLOSSARY): đơn tạo trong kỳ, có sự kiện `paid`, `deposit_paid` hoặc `restored`.
-- **Tỷ lệ hủy** = số đơn đã xác nhận có `cancelCause` / số đơn đã xác nhận. Chia theo `cancelCause` và theo `kind`. Mẫu số bằng 0 thì hiện "—".
-- **Đơn bỏ dở** (GLOSSARY): đơn tạo trong kỳ, đã hủy, không có `cancelCause`. Đếm theo `cancelReason` (`expired`, `customer`, `staff`), không đưa vào tỷ lệ hủy.
-- **Hoàn tiền**: các khoản tạo trong kỳ, nhóm theo `origin` × trạng thái hiện tại, mỗi ô có số khoản và tổng tiền.
+- **Confirmed order** (GLOSSARY): an order created in the period with a `paid`, `deposit_paid` or `restored` event.
+- **Cancellation rate** = confirmed orders with a `cancelCause` / confirmed orders. Split by `cancelCause` and by `kind`. A zero denominator shows "—".
+- **Abandoned order** (GLOSSARY): an order created in the period, cancelled, with no `cancelCause`. Counted by `cancelReason` (`expired`, `customer`, `staff`), not included in the cancellation rate.
+- **Refunds**: refunds created in the period, grouped by `origin` × current status, each cell with a count and a total.
 
-### Đổi trả
+### Returns & exchanges
 
-- **Yêu cầu tính**: yêu cầu `return` và `exchange` tạo trong kỳ.
-- Bảng số yêu cầu theo loại × kết quả: chấp nhận, từ chối, chưa quyết.
-- **Bảng dòng**: tổng số lượng theo lý do × nhóm hàng (nhóm hàng của sản phẩm của dòng đơn).
-- **Tỷ lệ trả theo nhóm hàng** = tổng số lượng dòng của yêu cầu trả đã chấp nhận, tạo trong kỳ / tổng số lượng dòng của các đơn giao trong kỳ. Tử số và mẫu số không cùng tập đơn; trang ghi chú điều này. Mẫu số bằng 0 thì "—".
-- **Bảo hành**: số yêu cầu `warranty` tạo trong kỳ, chia theo kết quả (`warrantyOutcome`, chưa có thì "đang xử lý").
+- **Requests counted**: `return` and `exchange` requests created in the period.
+- A table of request counts by type × outcome: accepted, rejected, undecided.
+- **Line table**: total quantity by reason × product type (the product type of the order line's product).
+- **Return rate by product type** = total line quantity of accepted return requests created in the period / total line quantity of orders delivered in the period. Numerator and denominator are not the same set of orders; the page notes this. A zero denominator shows "—".
+- **Warranty**: the number of `warranty` requests created in the period, split by outcome (`warrantyOutcome`, "in progress" when not set yet).
 
-### Bảng ngoại lệ
+### Exceptions panel
 
-- `GET /api/admin/reports/exceptions`, không có kỳ, tính tại thời điểm xem. Mỗi mục có số đếm và tối đa 10 dòng đầu, kèm link:
-  1. **Cần đối soát**: mục `open` → `/admin/reconciliation`.
-  2. **Hoàn tiền treo**: khoản `pending` hoặc `processing` tạo quá 3 ngày → trang đơn.
-  3. **Quá hạn phần còn lại**: `DEPOSITED_PREORDER` có `remainderOverdueAt` → trang đơn. Cùng điều kiện với `/api/admin/preorder-campaigns/attention`.
-  4. **Đặt trước trễ hẹn**: đơn đặt trước chưa hủy, chưa giao, có `deliveryTo` trước hôm nay (giờ VN) → trang đơn.
-  5. **Yêu cầu chưa ai nhận**: yêu cầu hỗ trợ chưa kết thúc, chưa có người phụ trách → trang yêu cầu.
-  6. **Sắp hết hàng**: biến thể `active` của sản phẩm `published`, có tồn − giữ hàng ≤ 2 (kể cả 0) → trang tồn của biến thể. Ngưỡng là hằng số trong code.
-- Ngưỡng 3 ngày và 2 cái là hằng số đặt tên ở `api/src/reports/`, đã chốt giữ nguyên (2026-11-23).
+- `GET /api/admin/reports/exceptions`, with no period, computed at viewing time. Each item has a count and at most the first 10 rows, with links:
+  1. **Needs reconciliation**: `open` items → `/admin/reconciliation`.
+  2. **Stuck refunds**: `pending` or `processing` refunds created more than 3 days ago → the order page.
+  3. **Remaining balance overdue**: `DEPOSITED_PREORDER` with `remainderOverdueAt` → the order page. Same condition as `/api/admin/preorder-campaigns/attention`.
+  4. **Late pre-orders**: pre-orders not cancelled, not delivered, with `deliveryTo` before today (Vietnam time) → the order page.
+  5. **Unclaimed requests**: support requests not closed and with nobody assigned → the request page.
+  6. **Running low**: `active` variants of `published` products with on hand − reserved ≤ 2 (including 0) → the variant's stock page. The threshold is a constant in code.
+- The 3-day and 2-unit thresholds are named constants in `api/src/reports/`, confirmed unchanged (2026-11-23).
 
-### Xuất Excel
+### Excel export
 
-- `GET /api/admin/reports/<báo cáo>.xlsx`, cùng query với API JSON, cùng quyền `report.view`. Không có cho bảng ngoại lệ.
-- Dùng `exceljs` (đã có).
-- Mỗi file có:
-  - dòng đầu là tên báo cáo, kỳ và thời điểm xuất (giờ VN);
-  - một sheet cho mỗi bảng của tab;
-  - tiền và số lượng là ô số, định dạng `#,##0`;
-  - tên file `bao-cao-<tab>-<from>-<to>.xlsx`.
-- File không chứa tên, số điện thoại, email hay địa chỉ của khách, chỉ có số tổng, SKU, tên sản phẩm, mã giảm giá và mã đơn. Xuất xuất nhập tồn trả toàn bộ dòng, không phân trang.
-- Không ghi audit.
+- `GET /api/admin/reports/<report>.xlsx`, with the same query as the JSON API and the same `report.view` permission. Not available for the exceptions panel.
+- Uses `exceljs` (already present).
+- Each file has:
+  - a first row with the report name, the period and the export time (Vietnam time);
+  - one sheet per table of the tab;
+  - money and quantities as numeric cells, formatted `#,##0`;
+  - the file name `bao-cao-<tab>-<from>-<to>.xlsx`.
+- Files contain no customer names, phone numbers, emails or addresses, only totals, SKUs, product names, voucher codes and order codes. The stock movement export returns every row, unpaged.
+- No audit records.
 
 ### Web
 
-- Mục menu **Báo cáo** (`/admin/reports`), chỉ hiện khi có `report.view`. Sáu tab là sáu route con, chung bộ chọn kỳ (từ ngày, tới ngày, nhóm theo ngày/tháng). Bộ chọn kỳ nằm trên query string để chia sẻ link được.
-- Mỗi tab có ô số tổng ở đầu, các bảng, và nút "Xuất Excel". Không có biểu đồ.
-- Trang chủ `/admin`: khối "Cần xử lý" hiện các mục ngoại lệ (số đếm, danh sách ngắn, link) khi có `report.view`. Người không có quyền này thấy trang chủ như hiện nay.
+- A **Reports** menu item (`/admin/reports`), shown only with `report.view`. The six tabs are six child routes sharing the period picker (from date, to date, group by day/month). The period picker lives in the query string so links can be shared.
+- Each tab has total figures at the top, the tables, and an "Xuất Excel" (export to Excel) button. No charts.
+- Home page `/admin`: a "Cần xử lý" (needs action) block shows the exception items (count, a short list, links) with `report.view`. People without this permission see the home page as today.
 
 ## Testing Decisions
 
-- Test qua HTTP trên Postgres thật như các mốc trước. Dữ liệu dựng bằng các thao tác thật (đặt mua, cổng giả lập, bàn giao, đã giao, hủy, hoàn, trả hàng), không chèn thẳng vào bảng, trừ khi cần đặt thời điểm cụ thể. Prior art: `order-cancel-paid.test.ts`, `refunds.test.ts`, `stock.test.ts`.
-- Các hành vi bắt buộc có test:
-  - **Quyền:** không có `report.view` thì 403 ở mọi endpoint, kể cả `.xlsx`; accountant xem được.
-  - **Kỳ:** đơn giao lúc 23:30 giờ VN ngày 31 thuộc ngày 31, không thuộc ngày hôm sau; `from > to` hay quá 366 ngày thì 400; nhóm theo tháng đúng.
-  - **Doanh thu:**
-    - chỉ đơn đã giao, theo ngày giao;
-    - đơn đặt trước cọc kỳ này, giao kỳ sau thì tính vào kỳ sau;
-    - phí giao và mất cọc không vào doanh thu;
-    - khoản hoàn trả hàng trừ theo ngày hoàn xong, khoản chưa xong không trừ;
-    - đổi hàng không đổi số;
-    - tổng theo nhóm hàng/thương hiệu bằng doanh thu gộp.
-  - **Tiền thu:**
-    - giao dịch chia đúng mục đích;
-    - hoàn thất bại hay đang chờ không trừ;
-    - cọc đang giữ và còn phải thu đúng với một đơn đã cọc, một đơn đã về hàng, một đơn đã giao, một đơn đã hủy.
-  - **Xuất nhập tồn:**
-    - bất biến tồn đầu + biến động = tồn cuối với đủ năm loại sổ;
-    - tồn đầu lấy đúng dòng trước kỳ;
-    - lọc theo nhóm hàng, thương hiệu.
-  - **Mã giảm giá:** đơn hủy không tính lượt; kỳ theo ngày tạo đơn.
-  - **Hủy & hoàn:**
-    - đơn hết hạn chưa trả là bỏ dở, không vào tỷ lệ hủy;
-    - đơn đã trả bị hủy vào tỷ lệ theo đúng lý do;
-    - hoàn tiền nhóm đúng nguồn × trạng thái.
-  - **Đổi trả:** đếm theo lý do và nhóm hàng; tỷ lệ trả; mẫu số 0 trả `null`.
-  - **Ngoại lệ:** mỗi mục có một ca vào và một ca không vào (hoàn mới 2 ngày không treo; tồn 3 không sắp hết; biến thể ngừng bán không vào).
-  - **Excel:** trả đúng content type; mở lại bằng `exceljs` thấy ô số và dòng tiêu đề; không có email hay số điện thoại của khách.
-- E2E: owner đăng nhập → mở Báo cáo → đổi kỳ → thấy doanh thu của một đơn đã giao → xuất Excel tải được file. Kế toán thấy menu Báo cáo, nhân viên kho không thấy.
+- Tests go through HTTP on a real Postgres as in earlier milestones. Data is built through real operations (checkout, the payment simulator, handover, delivered, cancel, refund, return), not inserted into tables directly, except when a specific timestamp is needed. Prior art: `order-cancel-paid.test.ts`, `refunds.test.ts`, `stock.test.ts`.
+- Behaviours that must be tested:
+  - **Permissions:** without `report.view`, 403 on every endpoint, including `.xlsx`; the accountant can view.
+  - **Period:** an order delivered at 23:30 Vietnam time on the 31st belongs to the 31st, not the next day; `from > to` or more than 366 days returns 400; grouping by month is correct.
+  - **Revenue:**
+    - only delivered orders, by delivery date;
+    - a pre-order with a deposit this period and delivery next period counts in the next period;
+    - the shipping fee and forfeited deposits are not in revenue;
+    - return refunds are deducted on their completion date, unfinished ones are not deducted;
+    - exchanges do not change the figures;
+    - totals by product type/brand equal gross revenue.
+  - **Collections:**
+    - transactions split by the right purpose;
+    - failed or pending refunds are not deducted;
+    - deposits held and still due are correct for one deposit-paid order, one arrived order, one delivered order and one cancelled order.
+  - **Stock movement:**
+    - the invariant opening + movements = closing with all five ledger types;
+    - opening stock takes the right line before the period;
+    - filtering by product type, brand.
+  - **Vouchers:** cancelled orders do not count as redemptions; the period is by order creation date.
+  - **Cancellations & refunds:**
+    - an unpaid expired order is abandoned, not in the cancellation rate;
+    - a cancelled paid order counts in the rate under the right reason;
+    - refunds grouped by the right origin × status.
+  - **Returns & exchanges:** counts by reason and product type; the return rate; a zero denominator returns `null`.
+  - **Exceptions:** each item has one case that qualifies and one that does not (a 2-day-old refund is not stuck; on hand 3 is not running low; a discontinued variant does not qualify).
+  - **Excel:** the right content type; reopened with `exceljs` it shows numeric cells and the header row; no customer emails or phone numbers.
+- E2E: the owner signs in → opens Reports → changes the period → sees the revenue of a delivered order → exports to Excel and the file downloads. The accountant sees the Reports menu; warehouse staff do not.
 
 ## Out of Scope
 
-- Giá vốn, lãi gộp, giá trị tồn (cần thêm giá nhập vào phiếu nhập và chọn cách tính; kế toán chốt, làm ở một mốc riêng).
-- Tỷ lệ hoàn tất mua hàng (không có dữ liệu phiên thanh toán). Hiệu quả tư vấn AI (M8). Tỷ lệ giao đúng hẹn cho đơn hàng sẵn (không có lời hẹn).
-- Biểu đồ; bảng tổng hợp hay job tính sẵn; lịch sử của cọc đang giữ và còn phải thu theo cuối kỳ.
-- Tách VAT; tách phí gửi khỏi khoản hoàn trả hàng; chia hàng trả lại xuống SKU.
-- Cấu hình ngưỡng ngoại lệ trên giao diện; email hay thông báo cho chủ doanh nghiệp.
-- Báo cáo theo khách hàng, theo nhân viên, theo tỉnh/thành.
+- Cost, gross profit, stock value (needs a purchase price on stock receipts and a costing method; for the accountant to decide, in a separate milestone).
+- Purchase completion rate (no checkout session data). AI advice effectiveness (M8). On-time delivery rate for in-stock orders (no delivery promise).
+- Charts; summary tables or precomputing jobs; history of deposits held and still due at period end.
+- Separating VAT; separating return shipping from return refunds; splitting the returns deduction down to SKU.
+- Configuring exception thresholds in the UI; emails or notifications to the business owner.
+- Reports by customer, by staff member, by province.
 
 ## Further Notes
 
-- Buổi làm rõ 2026-11-20 chốt:
-  - M7 gồm 6 báo cáo cùng bảng ngoại lệ, một mốc, không tách;
-  - không làm giá vốn;
-  - doanh thu và tiền thu là hai trục (ADR 0016);
-  - doanh thu = tiền hàng sau giảm, phí giao và mất cọc để riêng, không tách VAT;
-  - quyền `report.view` cho owner và accountant;
-  - kỳ theo lịch VN, nhóm theo ngày hoặc tháng;
-  - bảng và Excel, không có biểu đồ;
-  - tính trực tiếp;
-  - hàng trả lại trừ toàn bộ khoản hoàn `return`;
-  - chiều doanh thu theo sản phẩm hiện tại;
-  - cọc đang giữ và còn phải thu chỉ tại thời điểm xem;
-  - tên cột tồn đầu/tồn cuối;
-  - mã giảm giá theo ngày tạo đơn;
-  - tỷ lệ hủy trên đơn đã xác nhận, đơn bỏ dở để riêng;
-  - tỷ lệ trả theo nhóm hàng;
-  - ngưỡng ngoại lệ cố định;
-  - bảng ngoại lệ ở trang chủ admin;
-  - Excel không có dữ liệu cá nhân.
-- Trang chủ admin đã có số đếm (đơn, đối soát, đặt trước cần xử lý, yêu cầu chưa nhận) theo các quyền khác. Khối "Cần xử lý" bổ sung cho người có `report.view` và không bỏ các số đếm cũ.
-- **Đã chốt (2026-11-23, người dùng thay chủ doanh nghiệp): giữ nguyên các số và nội dung dưới đây.**
-  1. Định nghĩa doanh thu: ghi theo ngày giao, không gồm phí giao, mất cọc để riêng (ADR 0016).
-  2. Ngưỡng "sắp hết" = còn bán được ≤ 2 cái.
-  3. Hoàn tiền coi là "treo" sau 3 ngày chưa xong.
+- The 2026-11-20 session settled:
+  - M7 includes 6 reports plus the exceptions panel, one milestone, not split;
+  - no cost;
+  - revenue and collections are two axes (ADR 0016);
+  - revenue = merchandise value after discount, with the shipping fee and forfeited deposits separate, VAT not separated;
+  - the `report.view` permission for the owner and the accountant;
+  - periods on the Vietnam calendar, grouped by day or month;
+  - tables and Excel, no charts;
+  - computed directly;
+  - the returns deduction subtracts every `return` refund in full;
+  - revenue dimensions by current product;
+  - deposits held and still due only at viewing time;
+  - the period opening/closing stock column names;
+  - vouchers by order creation date;
+  - the cancellation rate over confirmed orders, abandoned orders separate;
+  - the return rate by product type;
+  - fixed exception thresholds;
+  - the exceptions panel on the admin home page;
+  - Excel without personal data.
+- The admin home page already has counts (orders, reconciliation, pre-orders needing action, unclaimed requests) under other permissions. The "Cần xử lý" block is added for people with `report.view` and does not remove the old counts.
+- **Confirmed (2026-11-23, the user deciding for the business owner): keep the figures and content below as they are.**
+  1. The revenue definition: recorded by delivery date, excluding the shipping fee, forfeited deposits separate (ADR 0016).
+  2. The "running low" threshold = ≤ 2 units still sellable.
+  3. A refund counts as "stuck" after 3 days unfinished.

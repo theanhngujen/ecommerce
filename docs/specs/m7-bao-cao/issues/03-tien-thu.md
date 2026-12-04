@@ -1,33 +1,33 @@
-# 03: Tiền thu, cọc đang giữ, còn phải thu
+# 03: Collections, deposits held, still due
 
-**What to build:** Tab Tiền thu gồm:
-- tiền vào theo ngày/tháng, chia theo mục đích;
-- tiền ra (hoàn đã xong) chia theo nguồn;
-- tiền thu thuần;
-- bốn ô tại thời điểm xem: cọc đang giữ, còn phải thu, đang hoàn, cần đối soát.
+**What to build:** The Collections tab with:
+- money in by day/month, split by purpose;
+- money out (completed refunds) split by origin;
+- net collections;
+- four point-in-time figures: deposits held, still due, being refunded, needs reconciliation.
 
 **Blocked by:** 01
 
 **Status:** resolved
 
-- [x] `GET /api/admin/reports/collections` theo spec mục "Tiền thu":
-  - tiền vào theo `paidAt` và `purpose`;
-  - tiền ra là khoản hoàn `succeeded` theo `completedAt` và `origin`;
-  - các ô tại thời điểm xem. Còn phải thu dùng `remainingOf` và `DEPOSITED_PREORDER`.
-- [x] Web: tab Tiền thu (bốn ô ở đầu, bảng theo kỳ).
-- [x] Test:
-  - giao dịch chia đúng mục đích;
-  - giao dịch về sau khi đơn hủy vẫn là tiền vào;
-  - hoàn `pending`/`processing`/`failed` không trừ;
-  - cọc đang giữ và còn phải thu đúng với đơn đã cọc, đã về hàng, đã giao, đã hủy;
-  - đang hoàn và cần đối soát đúng số và tổng.
+- [x] `GET /api/admin/reports/collections` per the spec's "Collections" section:
+  - money in by `paidAt` and `purpose`;
+  - money out is `succeeded` refunds by `completedAt` and `origin`;
+  - the point-in-time figures. Still due uses `remainingOf` and `DEPOSITED_PREORDER`.
+- [x] Web: the Collections tab (four figures at the top, the period table).
+- [x] Tests:
+  - transactions split by the right purpose;
+  - a transaction arriving after the order was cancelled is still money in;
+  - `pending`/`processing`/`failed` refunds are not deducted;
+  - deposits held and still due are correct for deposit-paid, arrived, delivered and cancelled orders;
+  - being refunded and needs reconciliation have the right counts and totals.
 
-Spec: "Tiền thu".
+Spec: "Collections".
 
-## Quyết định khi triển khai
+## Implementation decisions
 
-- API: `GET /api/admin/reports/collections`, cùng query và quyền với doanh thu. Mỗi dòng có tiền vào chia theo mục đích, tiền ra chia theo nguồn, và tiền thu thuần. Kèm `snapshot` gồm các số tại thời điểm xem.
-- **Tiền ra chỉ có ba nguồn:** hủy, đối soát, trả hàng. Khoản `retry` được quy về nguồn của khoản gốc đầu chuỗi (CTE đệ quy theo `retry_of_id`), để chủ DN không thấy một cột "tạo lại" khó hiểu.
-- **Cọc đang giữ** = tiền đã nhận − tiền đã hoàn xong, của đơn đặt trước chưa giao và chưa hủy. Số này gồm cả phần còn lại nếu khách đã trả mà hàng chưa giao; trang ghi rõ điều này. Chỉ đếm đơn có số > 0.
-- **Còn phải thu** = tổng (`total − depositAmount`) của `DEPOSITED_PREORDER`, tức `remainingOf` tính bằng aggregate.
-- Đang hoàn và cần đối soát dùng `aggregate` của Prisma. Ô "Cần đối soát" trên trang link tới `/admin/reconciliation`.
+- API: `GET /api/admin/reports/collections`, with the same query and permission as revenue. Each row has money in split by purpose, money out split by origin, and net collections. Plus a `snapshot` with the point-in-time figures.
+- **Money out has only three origins:** cancellation, reconciliation, return. `retry` refunds resolve to the origin of the chain's root refund (a recursive CTE over `retry_of_id`), so the business owner does not see a confusing "recreated" column.
+- **Deposits held** = money received − money refunded, for pre-orders not delivered and not cancelled. This includes the remaining balance if the customer has paid it but the goods are not delivered yet; the page says so. Only orders with a figure > 0 are counted.
+- **Still due** = the sum of (`total − depositAmount`) for `DEPOSITED_PREORDER`, i.e. `remainingOf` computed as an aggregate.
+- Being refunded and needs reconciliation use Prisma's `aggregate`. The "Cần đối soát" (needs reconciliation) figure on the page links to `/admin/reconciliation`.

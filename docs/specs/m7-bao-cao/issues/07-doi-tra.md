@@ -1,34 +1,34 @@
-# 07: Báo cáo đổi trả và bảo hành
+# 07: Returns, exchanges and warranty report
 
-**What to build:** Tab Đổi trả gồm:
-- số yêu cầu trả và đổi theo kết quả;
-- số lượng theo lý do × nhóm hàng;
-- tỷ lệ trả theo nhóm hàng;
-- số yêu cầu bảo hành theo kết quả.
+**What to build:** The Returns & exchanges tab with:
+- the number of return and exchange requests by outcome;
+- quantity by reason × product type;
+- the return rate by product type;
+- the number of warranty requests by outcome.
 
 **Blocked by:** 01
 
 **Status:** resolved
 
-- [x] `GET /api/admin/reports/returns` theo spec mục "Đổi trả". Tỷ lệ trả = số lượng trả đã chấp nhận / số lượng đã giao trong kỳ, theo nhóm hàng.
-- [x] Web: tab Đổi trả, có ghi chú rằng tử số và mẫu số không cùng tập đơn.
-- [x] Test:
-  - đếm theo loại × kết quả (chưa quyết, chấp nhận, từ chối);
-  - số lượng theo lý do × nhóm hàng;
-  - tỷ lệ trả đúng;
-  - nhóm hàng không giao gì thì `null`;
-  - bảo hành theo kết quả, chưa có kết quả là đang xử lý.
+- [x] `GET /api/admin/reports/returns` per the spec's "Returns & exchanges" section. Return rate = accepted return quantity / quantity delivered in the period, by product type.
+- [x] Web: the Returns & exchanges tab, with a note that numerator and denominator are not the same set of orders.
+- [x] Tests:
+  - counts by type × outcome (undecided, accepted, rejected);
+  - quantity by reason × product type;
+  - the right return rate;
+  - a product type with nothing delivered gives `null`;
+  - warranty by outcome, no outcome yet meaning in progress.
 
-Spec: "Đổi trả".
+Spec: "Returns & exchanges".
 
-## Quyết định khi triển khai
+## Implementation decisions
 
-- **API:** `GET /api/admin/reports/returns?from&to`. Có bốn truy vấn:
-  - yêu cầu trả/đổi theo quyết định;
-  - dòng yêu cầu theo lý do × nhóm hàng;
-  - số cái đã giao trong kỳ theo nhóm hàng;
-  - bảo hành theo kết quả.
-- **Bảng dòng** gồm cả yêu cầu đổi. Dòng đổi không có lý do (`reason: null`), nên web gom chúng thành một hàng "Đổi hàng". Bảng tính mọi yêu cầu tạo trong kỳ, kể cả đã từ chối.
-- **Tỷ lệ trả**: tử số chỉ lấy dòng của yêu cầu trả đã chấp nhận. Nhóm hàng chỉ hiện khi có hàng giao hoặc trả trong kỳ.
-- **Kết quả bảo hành** có thêm hai giá trị ngoài `WarrantyOutcome`: `declined` (yêu cầu bị từ chối tiếp nhận, chưa có kết quả) và `in_progress`. Kết quả luôn có đủ mọi giá trị.
-- Sau ticket này cả 6 tab đã xong, nên cờ `ready` và nhãn "Sắp có" trong trang cha đã gỡ.
+- **API:** `GET /api/admin/reports/returns?from&to`. Four queries:
+  - return/exchange requests by decision;
+  - request lines by reason × product type;
+  - units delivered in the period by product type;
+  - warranty by outcome.
+- **The line table** includes exchange requests. Exchange lines have no reason (`reason: null`), so the web groups them into one "Đổi hàng" (exchange) row. The table counts every request created in the period, rejected ones included.
+- **Return rate**: the numerator takes only lines of accepted return requests. A product type shows only when goods were delivered or returned in the period.
+- **Warranty outcomes** have two values beyond `WarrantyOutcome`: `declined` (the request was refused at intake, no outcome) and `in_progress`. The result always has every value.
+- After this ticket all 6 tabs are done, so the `ready` flag and the "Sắp có" label in the parent page were removed.
