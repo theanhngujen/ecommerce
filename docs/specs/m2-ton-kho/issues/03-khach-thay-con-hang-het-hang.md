@@ -1,33 +1,33 @@
-# 03: Khách thấy còn hàng / hết hàng
+# 03: Customers see in stock / out of stock
 
 **What to build:**
-- Khách thấy biến thể đang chọn còn hàng hay hết hàng. Biến thể hết hàng vẫn chọn được nhưng hiện mờ kèm chữ "Hết hàng". Mở trang sản phẩm không có `?sku=` thì chọn sẵn biến thể đầu tiên còn hàng.
-- Thẻ sản phẩm có nhãn "Hết hàng" khi mọi biến thể đang hiện đều hết. Sản phẩm còn hàng xếp trước sản phẩm hết hàng trong danh mục và tìm kiếm.
-- Dữ liệu cấu trúc Product/Offer có `availability`. Khách không bao giờ thấy số tồn.
+- Customers see whether the selected variant is in stock or out of stock. Out-of-stock variants are still selectable but greyed out with "Hết hàng" (out of stock). Opening a product page without `?sku=` preselects the first in-stock variant.
+- Product cards carry a "Hết hàng" label when every shown variant is out. In-stock products sort before out-of-stock products in categories and search.
+- Product/Offer structured data has `availability`. Customers never see quantities.
 
-**Blocked by:** 01 (Tồn theo biến thể, điều chỉnh và sổ xuất nhập)
+**Blocked by:** 01 (Stock per variant, adjustments and the stock ledger)
 
 **Status:** resolved
 
-- [x] Tình trạng còn hàng đọc trực tiếp từ `product_variant.on_hand` cho các biến thể có trong snapshot đang xuất bản, không đưa vào snapshot (ADR 0006). Tồn đổi không tạo phiên bản sản phẩm mới. Cập nhật mục "Snapshot đã xuất bản" của `CODING_STANDARDS.md` để ghi ngoại lệ này
-- [x] `PublicProduct.variants[]` và `ProductCard` thêm `inStock: boolean`. Biến thể còn hàng khi `on_hand > 0`; sản phẩm còn hàng khi có ít nhất một biến thể trong snapshot còn hàng. API công khai không trả số tồn
-- [x] `api/src/catalog/search.ts`: thứ tự là ưu tiên SKU khớp (giữ nguyên), rồi còn hàng trước hết hàng, rồi cách sắp xếp khách chọn. Facets và tổng số không đổi. Sản phẩm hết hàng vẫn có trong kết quả
-- [x] Trang sản phẩm: lựa chọn hết hàng hiện mờ kèm "Hết hàng" nhưng vẫn chọn được; không có `?sku=` hoặc SKU sai thì chọn biến thể đầu tiên còn hàng (hết cả thì biến thể đầu tiên); hiện "Còn hàng" hoặc "Hết hàng" cạnh giá
-- [x] Thẻ sản phẩm (`ProductCardGrid`) có nhãn "Hết hàng". Giá "từ X" giữ cách tính hiện tại
-- [x] `web/app/utils/seo.ts`: `Offer` có `availability` `InStock`/`OutOfStock`; `AggregateOffer` là `InStock` khi có ít nhất một biến thể còn hàng. Bỏ ghi chú "chưa có availability" hiện có
-- [x] `scripts/smoke.ts` kiểm nhãn còn/hết hàng trên trang sản phẩm và `availability` trong JSON-LD
-- [x] Có test qua HTTP cho các trường hợp:
-  - `inStock` đúng cho biến thể và sản phẩm sau khi điều chỉnh tồn; body công khai không chứa số tồn;
-  - sản phẩm hết hàng vẫn có trong tìm kiếm và đứng sau sản phẩm còn hàng, kể cả khi sắp xếp theo giá;
-  - SKU khớp vẫn lên đầu dù hết hàng;
-  - đổi tồn không đổi số phiên bản đang xuất bản;
-  - biến thể không có trong snapshot (ngừng bán, hoặc mới thêm chưa xuất bản) còn hàng thì không làm sản phẩm thành còn hàng
+- [x] Availability is read directly from `product_variant.on_hand` for variants in the published snapshot, not put into the snapshot (ADR 0006). Stock changes do not create a new product version. Update the "Published snapshot" section of `CODING_STANDARDS.md` to record this exception
+- [x] `PublicProduct.variants[]` and `ProductCard` gain `inStock: boolean`. A variant is in stock when `on_hand > 0`; a product is in stock when at least one variant in the snapshot is in stock. The public API never returns quantities
+- [x] `api/src/catalog/search.ts`: the order is SKU match first (unchanged), then in stock before out of stock, then the customer's chosen sort. Facets and totals unchanged. Out-of-stock products stay in the results
+- [x] Product page: out-of-stock options are greyed out with "Hết hàng" but still selectable; without `?sku=` or with a wrong SKU, the first in-stock variant is selected (if all are out, the first variant); "Còn hàng" (in stock) or "Hết hàng" next to the price
+- [x] Product cards (`ProductCardGrid`) carry a "Hết hàng" label. The "from X" price keeps its current calculation
+- [x] `web/app/utils/seo.ts`: `Offer` has `availability` `InStock`/`OutOfStock`; `AggregateOffer` is `InStock` when at least one variant is in stock. Drop the existing "no availability yet" note
+- [x] `scripts/smoke.ts` checks the in stock/out of stock label on the product page and `availability` in the JSON-LD
+- [x] HTTP tests for:
+  - correct `inStock` for variants and products after a stock adjustment; the public body contains no quantities;
+  - out-of-stock products are still in search and sort after in-stock products, even when sorting by price;
+  - a SKU match still comes first even when out of stock;
+  - changing stock does not change the published version number;
+  - an in-stock variant not in the snapshot (discontinued, or newly added and not yet published) does not make the product in stock
 
-**Quyết định khi triển khai (2026-10-29):**
-- `inStockIds(db, variantIds)` trong `api/src/stock/stock.ts` là chỗ duy nhất phía khách đọc tồn; route công khai chỉ gọi hàm này với id biến thể lấy từ snapshot.
-- Thứ tự tìm kiếm thêm một biểu thức `EXISTS` nối `snapshot.variants` với `product_variant.on_hand > 0`, đặt sau ưu tiên SKU. Facets và tổng số không đổi. Chưa thêm index riêng; số sản phẩm hiện nhỏ.
-- Trang sản phẩm: khi chọn biến thể để dẫn tới cho mỗi lựa chọn, nếu nhiều biến thể khớp ngang nhau thì ưu tiên biến thể còn hàng; lựa chọn hiện "Hết hàng" khi biến thể nó dẫn tới đã hết. Nhãn còn/hết hàng có `data-testid="availability"`.
-- Sửa comment cũ trong `PublicProduct.commitments` (đã đọc từ snapshot từ đợt sửa sau review M1, comment vẫn ghi "đọc trực tiếp").
-- Smoke: seed nhập tồn cho AM90-DEN-40, để AM90-TRANG-41 hết; 30/30 kiểm tra qua. Test card ở `product-publishing.test.ts` thêm `inStock: false`.
-- Cache `swr: 60` giữ nguyên: tình trạng hàng trên website có thể trễ tới khoảng 60 giây (ADR 0006).
-- Sau code review (2026-10-29): bỏ gạch ngang trên lựa chọn hết hàng (dễ hiểu nhầm là Ngừng bán), chỉ giữ mờ kèm chữ "Hết hàng"; thêm test biến thể đã ngừng bán (không còn trong phiên bản xuất bản) còn hàng thì sản phẩm vẫn hết hàng.
+**Implementation decisions (2026-10-29):**
+- `inStockIds(db, variantIds)` in `api/src/stock/stock.ts` is the only place the customer side reads stock; public routes call it only with variant ids taken from the snapshot.
+- The search order adds an `EXISTS` expression joining `snapshot.variants` with `product_variant.on_hand > 0`, after the SKU priority. Facets and totals unchanged. No dedicated index yet; the product count is small.
+- Product page: when choosing the variant each option leads to, if several variants match equally, prefer an in-stock one; an option shows "Hết hàng" when the variant it leads to is out. The availability label has `data-testid="availability"`.
+- Fixed an old comment in `PublicProduct.commitments` (it has read from the snapshot since the M1 post-review fix, but the comment still said "read directly").
+- Smoke: the seed receives stock for AM90-DEN-40 and leaves AM90-TRANG-41 out; 30/30 checks pass. The card test in `product-publishing.test.ts` adds `inStock: false`.
+- The `swr: 60` cache stays: availability on the website may lag by up to about 60 seconds (ADR 0006).
+- After code review (2026-10-29): dropped the strikethrough on out-of-stock options (easily mistaken for Discontinued), keeping only the greying and "Hết hàng"; added a test that an in-stock discontinued variant (no longer in the published version) leaves the product out of stock.

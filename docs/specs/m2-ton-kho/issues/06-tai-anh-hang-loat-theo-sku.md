@@ -1,28 +1,28 @@
-# 06: Tải ảnh hàng loạt theo SKU
+# 06: Bulk image upload by SKU
 
 **What to build:**
-- Nhân viên chọn nhiều file ảnh cùng lúc. Tên file `<SKU>.<đuôi>` hoặc `<SKU>_<n>.<đuôi>`; hệ thống gắn mỗi ảnh vào sản phẩm của SKU đó và gắn với chính biến thể đó, theo thứ tự `n`.
-- File không khớp SKU nào, sai định dạng hoặc quá dung lượng thì bị báo lỗi và bỏ qua; các file khác vẫn được tải lên.
+- Staff select many image files at once. File names `<SKU>.<ext>` or `<SKU>_<n>.<ext>`; the system attaches each image to that SKU's product and ties it to that variant, in `n` order.
+- Files matching no SKU, in the wrong format or too large are reported and skipped; the other files still upload.
 
-**Blocked by:** không có (dựa trên M0+M1)
+**Blocked by:** none (builds on M0+M1)
 
 **Status:** resolved
 
-- [x] `POST /api/admin/images/by-sku` (multipart, một file mỗi request, cần `media.upload`): đọc SKU và `n` từ tên file (không có `n` là 0), so khớp SKU không phân biệt hoa thường; không khớp thì lỗi rõ ràng
-- [x] Ảnh nối sau các ảnh hiện có của sản phẩm; các ảnh của cùng SKU xếp theo `n`. Gắn với đúng biến thể của SKU. Dùng lại module media hiện có: kiểm MIME thật và dung lượng, bỏ EXIF, sinh các cỡ webp. Audit như tải ảnh từng cái
-- [x] Trang quản trị: trang **Ảnh hàng loạt** cho chọn nhiều file, gửi lần lượt từng file, hiện tiến độ, cuối cùng hiện danh sách file lỗi kèm lý do. Không có cơ chế ghi tất cả hoặc không ghi gì
-- [x] Có test qua HTTP cho các trường hợp:
-  - tên file đúng thì ảnh gắn vào đúng sản phẩm và đúng biến thể, đúng thứ tự theo `n`, nối sau ảnh có sẵn;
-  - SKU viết thường vẫn khớp;
-  - SKU không tồn tại thì lỗi, không có ảnh nào được lưu;
-  - sai MIME hoặc quá dung lượng bị từ chối;
-  - thiếu `media.upload` thì 403
+- [x] `POST /api/admin/images/by-sku` (multipart, one file per request, needs `media.upload`): reads the SKU and `n` from the file name (no `n` means 0), matching the SKU case-insensitively; no match gives a clear error
+- [x] Images are appended after the product's existing images; images of the same SKU are ordered by `n`. Tied to the SKU's variant. Reuses the existing media module: real MIME and size checks, EXIF stripped, webp sizes generated. Audited like single image uploads
+- [x] Admin: a **Ảnh hàng loạt** (bulk images) page that selects many files, sends them one by one, shows progress, and finally lists failed files with reasons. No all-or-nothing
+- [x] HTTP tests for:
+  - correct file names attach images to the right product and variant, in `n` order, after existing images;
+  - a lowercase SKU still matches;
+  - a nonexistent SKU is an error, and no image is stored;
+  - a wrong MIME type or too large a file is rejected;
+  - without `media.upload`, 403
 
-**Quyết định khi triển khai (2026-10-29):**
-- `POST /api/admin/images/by-sku` (`adminBulkImageRoutes` trong `api/src/routes/admin-product-images.ts`) trả `BulkImageResult` (`productId`, `sku`, `image`), schema ở `shared/src/media.ts`. Route tải từng ảnh và route theo SKU dùng chung hàm `appendImage` (xử lý ảnh, đẩy storage, nối sau, gắn biến thể, audit `media.product_image.upload`, lỗi DB thì xóa file).
-- **Thứ tự theo `n` do trình duyệt bảo đảm**: trang quản trị sắp file theo SKU rồi theo `n` trước khi gửi lần lượt; API không lưu `n` mà chỉ nối vào sau. Gọi API trực tiếp theo thứ tự khác thì ảnh theo thứ tự gửi.
-- SKU được phép chứa `_`, nên API thử cả tên file (bỏ đuôi) làm SKU trước, không có mới bỏ `_<n>` ở cuối.
-- Alt text mặc định là tên sản phẩm; sửa ở trang soạn sản phẩm.
-- Test file quá dung lượng ở route này được thêm sau review toàn nhánh (2026-10-30).
-- Trang quản trị `/admin/bulk-images` (menu "Ảnh hàng loạt", quyền `media.upload`).
-- Code review (2026-10-29) ghi nhận thứ tự theo `n` do trình duyệt bảo đảm là lệch với câu chữ spec; người dùng quyết **giữ nguyên** (chỉ trang quản trị gọi API này).
+**Implementation decisions (2026-10-29):**
+- `POST /api/admin/images/by-sku` (`adminBulkImageRoutes` in `api/src/routes/admin-product-images.ts`) returns `BulkImageResult` (`productId`, `sku`, `image`), schema in `shared/src/media.ts`. The single-image route and the by-SKU route share the `appendImage` function (process the image, push to storage, append, tie to the variant, audit `media.product_image.upload`, delete the file on a DB error).
+- **Ordering by `n` is ensured by the browser**: the admin sorts files by SKU then `n` before sending them one by one; the API does not store `n` and simply appends. Calling the API directly in another order puts images in the order sent.
+- SKUs may contain `_`, so the API first tries the whole file name (without extension) as the SKU, and only if none matches strips a trailing `_<n>`.
+- The default alt text is the product name; edited on the product editor.
+- The too-large-file test for this route was added after the whole-branch review (2026-10-30).
+- Admin `/admin/bulk-images` (menu "Ảnh hàng loạt", permission `media.upload`).
+- The code review (2026-10-29) noted that browser-ensured `n` ordering deviates from the spec's wording; the user decided to **keep it** (only the admin calls this API).

@@ -1,32 +1,32 @@
-# 02: Phiếu nhập kho
+# 02: Stock receipts
 
 **What to build:**
-- Nhân viên có quyền `stock.adjust` ghi một lô hàng về bằng phiếu nhập: nhiều dòng SKU và số lượng, kèm tên nhà cung cấp, ngày hàng về và ghi chú. Phiếu được ghi toàn bộ hoặc không dòng nào.
-- Phiếu không sửa, không xóa được; nhập sai thì làm điều chỉnh (ticket 01).
-- Nhân viên xem danh sách phiếu và chi tiết từng phiếu để đối chiếu với hóa đơn nhà cung cấp.
+- Staff with the `stock.adjust` permission record an arriving delivery with a stock receipt: several SKU and quantity lines, plus the supplier name, arrival date and a note. The receipt is recorded entirely or not at all.
+- Receipts cannot be edited or deleted; mistakes are corrected with an adjustment (ticket 01).
+- Staff view the receipt list and each receipt's detail to cross-check against supplier invoices.
 
-**Blocked by:** 01 (Tồn theo biến thể, điều chỉnh và sổ xuất nhập)
+**Blocked by:** 01 (Stock per variant, adjustments and the stock ledger)
 
 **Status:** resolved
 
-- [x] Migration: bảng `stock_receipt` (tên nhà cung cấp dạng chữ tự do, ngày hàng về, ghi chú, người tạo, thời điểm) append-only bằng trigger; dòng `stock_movement` loại `receipt` tham chiếu phiếu (bắt buộc với loại `receipt`, trống với loại khác)
-- [x] `POST /api/admin/stock/receipts` (cần `stock.adjust`): số lượng mỗi dòng nguyên dương; SKU không tồn tại hoặc trùng trong phiếu thì lỗi theo dòng (`lines.<i>.sku`) và không dòng nào được ghi. Đi qua hàm thay đổi tồn của ticket 01. Nhập được cho mọi biến thể, kể cả của sản phẩm nháp hay lưu trữ và biến thể ngừng bán
-- [x] Một phiếu là một transaction và một bản audit `stock.receipt.create` (nhà cung cấp, ngày, các dòng SKU, số lượng, tồn sau)
-- [x] `GET /api/admin/stock/receipts` (phân trang, mới nhất trước) và `GET /api/admin/stock/receipts/:id`, cùng quyền xem với trang tồn. Sổ xuất nhập trả kèm id phiếu cho dòng loại `receipt`
-- [x] Không có endpoint sửa hay xóa phiếu
-- [x] Trang quản trị: trong nhóm **Kho**, trang Phiếu nhập gồm danh sách, form tạo phiếu (thêm dòng theo SKU, hiện tên sản phẩm và tồn hiện tại của SKU vừa nhập) và trang chi tiết. Dòng sổ loại nhập kho liên kết sang phiếu. Nhãn audit `stock.receipt.create`
-- [x] Có test qua HTTP cho các trường hợp:
-  - tạo phiếu làm tăng tồn và sinh dòng sổ có `on_hand_after` đúng;
-  - một SKU không tồn tại hoặc trùng thì không dòng nào được ghi;
-  - nhập được cho biến thể của sản phẩm nháp và biến thể ngừng bán;
-  - hai phiếu cùng biến thể chạy song song cho tổng đúng;
-  - không có `stock.adjust` thì 403;
-  - không có cách sửa hay xóa phiếu
+- [x] Migration: a `stock_receipt` table (supplier name as free text, arrival date, note, creator, timestamp), append-only through a trigger; `stock_movement` lines of kind `receipt` reference the receipt (mandatory for `receipt`, empty for other kinds)
+- [x] `POST /api/admin/stock/receipts` (needs `stock.adjust`): each line's quantity is a positive integer; a nonexistent or repeated SKU gives a per-line error (`lines.<i>.sku`) and no line is recorded. Goes through ticket 01's stock change function. Works for every variant, including those of draft or archived products and discontinued variants
+- [x] One receipt is one transaction and one `stock.receipt.create` audit record (supplier, date, SKU lines, quantities, on hand after)
+- [x] `GET /api/admin/stock/receipts` (paged, newest first) and `GET /api/admin/stock/receipts/:id`, with the same view permission as the stock page. The stock ledger includes the receipt id for lines of kind `receipt`
+- [x] No endpoint edits or deletes a receipt
+- [x] Admin: in the **Kho** group, a Stock receipts page with the list, a creation form (adding lines by SKU, showing the product name and current on hand of the SKU just entered) and a detail page. Receipt ledger lines link to the receipt. Audit label for `stock.receipt.create`
+- [x] HTTP tests for:
+  - creating a receipt increases on hand and creates ledger lines with the right `on_hand_after`;
+  - one nonexistent or repeated SKU means no line is recorded;
+  - receiving works for variants of draft products and discontinued variants;
+  - two concurrent receipts for the same variant give the right total;
+  - without `stock.adjust`, 403;
+  - there is no way to edit or delete a receipt
 
-**Quyết định khi triển khai (2026-10-29):**
-- Migration `20261029000200_stock_receipts`; route `api/src/routes/admin-stock-receipts.ts` mount tại `/api/admin/stock/receipts` (trước `/stock`). Schema shared: `StockReceiptRequest`, `StockReceipt`, `StockReceiptPage`, `StockReceiptQuery`; `StockMovement` có thêm `receiptId`. `Sku` trong `@ecommerce/shared` được export để dùng lại cho dòng phiếu.
-- Tên nhà cung cấp bắt buộc (tối đa 200 ký tự); ngày hàng về dạng `YYYY-MM-DD`, lưu kiểu DATE; tối đa 500 dòng mỗi phiếu.
-- SKU kiểm trước transaction (biến thể không bao giờ bị xóa, nên không có khe hở); lỗi trả 400 với mọi dòng sai trong một lần. `StockChange` có thêm `receiptId`.
-- Phiếu không có `updated_at`: append-only bằng trigger như sổ xuất nhập. Có `seq` để sắp danh sách ổn định.
-- Helper test dùng chung cho kho chuyển sang `api/test/support/stock.ts`.
-- Trang quản trị `/admin/stock/receipts` (danh sách, form tạo phiếu tra tên và tồn khi nhập SKU) và `/admin/stock/receipts/:id`; sổ xuất nhập có liên kết "xem phiếu". Chưa xem bằng mắt.
+**Implementation decisions (2026-10-29):**
+- Migration `20261029000200_stock_receipts`; route `api/src/routes/admin-stock-receipts.ts` mounted at `/api/admin/stock/receipts` (before `/stock`). Shared schemas: `StockReceiptRequest`, `StockReceipt`, `StockReceiptPage`, `StockReceiptQuery`; `StockMovement` gains `receiptId`. `Sku` in `@ecommerce/shared` is exported for reuse in receipt lines.
+- The supplier name is mandatory (at most 200 characters); the arrival date is `YYYY-MM-DD`, stored as DATE; at most 500 lines per receipt.
+- SKUs are checked before the transaction (variants are never deleted, so there is no gap); errors return 400 with every bad line at once. `StockChange` gains `receiptId`.
+- Receipts have no `updated_at`: append-only through a trigger like the stock ledger. They have a `seq` for stable list ordering.
+- Shared stock test helpers moved to `api/test/support/stock.ts`.
+- Admin `/admin/stock/receipts` (list, a creation form looking up the name and on hand as the SKU is entered) and `/admin/stock/receipts/:id`; the stock ledger has a "xem phiếu" (view receipt) link. Not yet looked at.
