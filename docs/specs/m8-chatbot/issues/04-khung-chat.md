@@ -1,45 +1,45 @@
-# 04: Khung chat trên web khách
+# 04: The chat widget on the customer web
 
-**What to build:** Nút chat nổi ở mọi trang web khách, trừ trang đặt mua và thanh toán. Mở ra là khung chat có dòng quyền riêng tư, chữ hiện dần theo stream, thẻ sản phẩm, nút "Gặp nhân viên". Chatbot không trả lời được thì khung chat nói rõ và vẫn cho gửi yêu cầu. Lỗi của khung chat không ảnh hưởng trang.
+**What to build:** A floating chat button on every customer page except checkout and payment. It opens a chat panel with the privacy line, text appearing as it streams, product cards, a "Gặp nhân viên" (talk to staff) button. When the chatbot cannot answer, the panel says so clearly and still allows sending a request. Widget failures never affect the page.
 
 **Blocked by:** 03
 
 **Status:** resolved
 
-- [x] Component tải sau trang (lazy); không có trên trang đặt mua và thanh toán.
-- [x] Điện thoại: toàn màn hình; máy tính: khung ở góc dưới.
-- [x] Dòng quyền riêng tư kèm link chính sách bảo mật.
-- [x] Mã cuộc trò chuyện giữ trong `localStorage` (bọc try/catch); tải lại các tin khi mở; nút "Bắt đầu lại".
-- [x] Trang sản phẩm gửi slug đang xem cùng mỗi tin.
-- [x] Thẻ sản phẩm có ảnh, tên, giá, tình trạng, link. (Không stream chữ: API trả JSON từ ticket 02; hiện "Đang trả lời…".)
-- [x] Trạng thái tắt / hết lượt / lỗi: thông báo tương ứng kèm nút gửi yêu cầu và link trang chính sách.
-- [x] Nút "Gặp nhân viên" luôn hiện; khi có sự kiện "đề nghị chuyển" thì nút nổi bật. Form chuyển làm ở ticket 05; ticket này chỉ mở được form rỗng hoặc dẫn tới trang liên hệ.
-- [x] Soạn nháp đoạn về chatbot cho chính sách bảo mật, ghi vào mục Comments của ticket để chủ doanh nghiệp duyệt.
-- [ ] Test component (vitest): không làm được, vitest của web chỉ chạy logic thuần, không dựng Nuxt. Thay bằng test logic thuần (`web/test/chat.test.ts`), chạy tay trên stack local bằng Playwright (bên dưới), và E2E ở ticket 08.
+- [x] The component loads after the page (lazy); absent on checkout and payment pages.
+- [x] Phones: full screen; desktop: a panel in the bottom corner.
+- [x] The privacy line with a link to the privacy policy.
+- [x] The conversation id kept in `localStorage` (wrapped in try/catch); messages reloaded on open; a "Bắt đầu lại" (start over) button.
+- [x] The product page sends the viewed slug with each message.
+- [x] Product cards with image, name, price, availability, link. (No streamed text: the API returns JSON since ticket 02; shows "Đang trả lời…", answering….)
+- [x] Off / exhausted / failed states: a matching message with a request button and a link to the policy pages.
+- [x] The "Gặp nhân viên" button always shows; on a "handoff proposed" event the button is highlighted. The handoff form is built in ticket 05; this ticket only opens an empty form or points to the contact page.
+- [x] Draft the chatbot paragraph for the privacy policy, written in the ticket's Comments section for the business owner to approve.
+- [ ] Component tests (vitest): not possible, the web's vitest only runs pure logic and does not build Nuxt. Replaced by pure logic tests (`web/test/chat.test.ts`), a manual run on the local stack with Playwright (below), and E2E in ticket 08.
 
 Spec: "Web".
 
-## Quyết định khi triển khai
+## Implementation decisions
 
-- **Gắn vào layout khách** (`layouts/default.vue`) trong `<ClientOnly>` dưới dạng `LazyChatWidget`: HTML server render không đổi (smoke không cần sửa), component tải sau trang và lỗi của nó không chặn trang. Ẩn ở `/dat-mua`, `/dat-truoc/*`, `/thanh-toan-gia-lap` và `/admin` (`chatHiddenOn`).
-- **Không stream** (ticket 02 trả JSON): tin của khách hiện ngay, kèm dòng "Đang trả lời…" cho tới khi có câu trả lời.
-- **Câu trả lời render markdown** bằng `renderMarkdown` (đã thoát HTML và chặn link `javascript:`), vì model trả về chữ đậm, danh sách, link `/trang/...`.
-- **Thẻ sản phẩm** (ảnh, thương hiệu, tên, "Từ" giá, tình trạng) chỉ có ở lượt vừa trả lời. Mở lại cuộc thì tin đó hiện link theo tên (`products` đã lưu), không gọi lại API để lấy giá.
-- **Cuộc mới khi cuộc cũ đã hết hạn:** API trả mã khác thì khung chat bỏ các tin cũ trên màn hình, chỉ giữ câu vừa hỏi.
-- **Lỗi 429 hay mất mạng:** bỏ tin vừa hiện, trả câu hỏi về ô nhập và hiện thông báo lỗi của API. Tắt, hết lượt, lỗi model: tin của khách mang dòng "Chưa có trả lời", phía dưới có câu theo lý do (`unavailableText`).
-- **Nút "Gặp nhân viên"** luôn hiện, nổi bật khi chatbot đề nghị chuyển hay không trả lời được. Ở ticket này nút mở một đoạn chỉ tới trang tài khoản và link tra cứu đơn; ticket 05 thay bằng form.
-- Điện thoại: khung chiếm cả màn hình, chuyển trang thì đóng. Máy tính: khung 384px ở góc phải dưới, chuyển trang vẫn mở. Esc đóng khung.
-- Test: `web/test/chat.test.ts` cho logic thuần (lưu mã, trang ẩn, slug đang xem, câu theo lý do). Web không có test component; giao diện do E2E ticket 08 phủ.
-- **Đã chạy trên stack local** bằng Playwright (Edge), máy tính 1280px và điện thoại 390px:
-  - ở trang Air Max 90, hỏi "cái này màu đen size 41 còn không?" thì chatbot trả lời đúng theo sản phẩm đang xem;
-  - hỏi túi dưới 15 triệu thì có hai thẻ (Michael Kors, Coach) kèm giá và tình trạng;
-  - tải lại trang thì cuộc còn nguyên, thẻ thành link;
-  - owner tắt chatbot thì khung báo "Trợ lý đang tạm nghỉ" và nút "Gặp nhân viên" nổi bật;
-  - `/dat-mua` không có nút chat; không có lỗi JavaScript.
+- **Mounted in the customer layout** (`layouts/default.vue`) inside `<ClientOnly>` as `LazyChatWidget`: the server-rendered HTML is unchanged (smoke needs no change), the component loads after the page and its failures never block the page. Hidden on `/dat-mua`, `/dat-truoc/*`, `/thanh-toan-gia-lap` and `/admin` (`chatHiddenOn`).
+- **No streaming** (ticket 02 returns JSON): the customer message shows immediately, with an "Đang trả lời…" line until the answer comes.
+- **Answers render markdown** with `renderMarkdown` (HTML escaped and `javascript:` links blocked), since the model returns bold text, lists and `/trang/...` links.
+- **Product cards** (image, brand, name, "Từ" (from) price, availability) exist only in the turn just answered. When a conversation is reopened, that message shows links by name (the stored `products`), without calling the API again for prices.
+- **A new conversation when the old one has expired:** when the API returns a different id, the widget drops the old messages on screen, keeping only the question just asked.
+- **429 or network loss:** removes the message just shown, puts the question back in the input and shows the API's error message. Off, exhausted, model failure: the customer message carries the line "Chưa có trả lời" (no answer yet), with a sentence below according to the reason (`unavailableText`).
+- **The "Gặp nhân viên" button** always shows, highlighted when the chatbot proposes a handoff or cannot answer. In this ticket the button opens a passage pointing to the account page and the order lookup link; ticket 05 replaces it with a form.
+- Phones: the panel takes the whole screen and closes on navigation. Desktop: a 384px panel in the bottom right corner, staying open across navigation. Esc closes the panel.
+- Tests: `web/test/chat.test.ts` for pure logic (storing the id, hidden pages, viewed slug, sentence by reason). The web has no component tests; the UI is covered by ticket 08's E2E.
+- **Run on the local stack** with Playwright (Edge), desktop 1280px and phone 390px:
+  - on the Air Max 90 page, asking "cái này màu đen size 41 còn không?" (is this black, size 41, still available?) got a correct answer about the product being viewed;
+  - asking for bags under 15 million gave two cards (Michael Kors, Coach) with price and availability;
+  - reloading the page kept the conversation, cards became links;
+  - when the owner turned the chatbot off, the panel said "Trợ lý đang tạm nghỉ" (the assistant is taking a break) and the "Gặp nhân viên" button was highlighted;
+  - `/dat-mua` has no chat button; no JavaScript errors.
 
 ## Comments
 
-**Nháp đoạn về chatbot cho chính sách bảo mật** (chờ chủ doanh nghiệp duyệt rồi xuất bản trong trang "Chính sách bảo mật"):
+**Draft chatbot paragraph for the privacy policy** (awaiting the business owner's approval before publishing in the "Chính sách bảo mật" (privacy policy) page). The published text is in Vietnamese:
 
 > **Trợ lý tư vấn (chatbot)**
 >
@@ -49,3 +49,14 @@ Spec: "Web".
 > - Cửa hàng lưu cuộc trò chuyện trong 90 ngày để kiểm tra chất lượng tư vấn, rồi xóa. Cuộc trò chuyện bạn chọn chuyển cho nhân viên được giữ cùng yêu cầu hỗ trợ.
 > - Trợ lý không xem được đơn hàng hay thông tin tài khoản của bạn, và không tự thay đổi đơn, giá hay mã giảm giá.
 > - Câu trả lời của trợ lý chỉ để tham khảo; giá, tình trạng hàng và chính sách chính thức là nội dung hiện trên trang sản phẩm và trang chính sách.
+
+English translation, for reference:
+
+> **Shopping assistant (chatbot)**
+>
+> The website has an automated shopping assistant that helps you find products and read policies. When you chat with the assistant:
+>
+> - What you type is sent to external artificial intelligence providers (currently Groq and OpenRouter) to generate answers. These providers may store the content under their own policies. So please do not enter phone numbers, addresses, account numbers or other sensitive information in the chat.
+> - The shop keeps conversations for 90 days to check the quality of advice, then deletes them. Conversations you choose to hand off to staff are kept with the support request.
+> - The assistant cannot see your orders or account information, and never changes orders, prices or vouchers by itself.
+> - The assistant's answers are for reference only; official prices, availability and policies are what the product pages and policy pages show.

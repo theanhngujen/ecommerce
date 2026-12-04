@@ -1,51 +1,51 @@
-# 02: Cuộc trò chuyện và API chat
+# 02: Conversations and the chat API
 
-**What to build:** Khách gửi tin và nhận câu trả lời stream qua API, chưa có công cụ. Tin được lưu theo cuộc trò chuyện, có giới hạn tần suất, có công tắc bật/tắt của owner và ghi token mỗi ngày. Cuộc trò chuyện cũ bị xóa sau 90 ngày.
+**What to build:** Customers send messages and get answers streamed through the API, with no tools yet. Messages are stored per conversation, with rate limits, the owner's on/off switch and daily token logging. Old conversations are deleted after 90 days.
 
 **Blocked by:** 01
 
 **Status:** resolved
 
 - [x] Migration:
-  - `chat_conversation`, `chat_message`, `chat_usage_day` (ngày × model; thêm số lần hết lượt của cả ngày);
-  - dòng cài đặt chatbot: bật/tắt (mặc định tắt), câu thời gian phản hồi.
-- [x] Quyền mới `chatbot.manage`, chỉ owner. `GET/PUT /api/admin/chatbot/settings` ghi qua `audited()`; không đổi gì thì không audit.
-- [x] `GET /api/chat/status`: trả lời được hay không (tắt, không có model, hết lượt), câu quyền riêng tư.
-- [x] `POST /api/chat/messages` (SSE): mã cuộc trò chuyện (có thể trống), nội dung 1–500 ký tự, slug sản phẩm đang xem.
-  - không có mã hay cuộc đã im quá 24 giờ thì mở cuộc mới, trả mã;
-  - gửi system prompt và 10 tin gần nhất; stream chữ; lưu tin khách và tin trả lời cùng model;
-  - ghi lượt gọi và token vào `chat_usage_day`;
-  - lỗi hay hết lượt: lưu tin khách cùng lỗi, gửi sự kiện trạng thái để khung chat hiện nút gửi yêu cầu.
-- [x] `GET /api/chat/conversations/:id`: các tin để hiện lại.
-- [x] `RATE_LIMITS`: 30 tin của khách mỗi cuộc, 60 tin mỗi giờ mỗi IP.
-- [x] Job xóa cuộc trò chuyện có tin cuối quá 90 ngày. Phần "trừ cuộc đã gắn yêu cầu hỗ trợ" chuyển sang ticket 05, khi mới có liên kết.
-- [x] System prompt đặt trong code, có số phiên bản, theo các ý của spec mục "Vòng lặp gọi công cụ".
-- [x] Test:
-  - tắt, không có khóa, hết lượt thì không gọi model;
-  - tin 501 ký tự là 400; tin thứ 31 mỗi cuộc và tin thứ 61 mỗi IP mỗi giờ là 429;
-  - im 24 giờ thì mở cuộc mới; model chỉ nhận 10 tin gần nhất;
-  - lượt lỗi vẫn lưu tin khách; token ghi đúng model;
-  - không có `chatbot.manage` thì 403 ở cài đặt; đổi cài đặt có audit;
-  - job xóa đúng cuộc quá hạn (giữ cuộc đã gắn yêu cầu: ticket 05).
+  - `chat_conversation`, `chat_message`, `chat_usage_day` (day × model; plus the day's exhaustion count);
+  - a chatbot settings row: on/off (off by default), the response time sentence.
+- [x] A new permission `chatbot.manage`, owner only. `GET/PUT /api/admin/chatbot/settings` writes through `audited()`; no change means no audit.
+- [x] `GET /api/chat/status`: whether it can answer (off, no model, exhausted), the privacy sentence.
+- [x] `POST /api/chat/messages` (SSE): conversation id (may be empty), content of 1–500 characters, slug of the product being viewed.
+  - with no id, or a conversation silent for over 24 hours, open a new conversation and return its id;
+  - send the system prompt and the 10 latest messages; stream text; store the customer message and the answer with the model;
+  - record calls and tokens in `chat_usage_day`;
+  - on failure or exhaustion: store the customer message with the error, send a status event so the widget shows the request button.
+- [x] `GET /api/chat/conversations/:id`: the messages to redisplay.
+- [x] `RATE_LIMITS`: 30 customer messages per conversation, 60 messages per hour per IP.
+- [x] A job deleting conversations whose last message is over 90 days old. The "except conversations attached to a support request" part moves to ticket 05, when the link exists.
+- [x] The system prompt lives in code, versioned, following the points in the spec's "The tool-calling loop" section.
+- [x] Tests:
+  - off, no key, exhausted call no model;
+  - a 501-character message is 400; the 31st message per conversation and the 61st per IP per hour are 429;
+  - 24 hours of silence opens a new conversation; the model only gets the 10 latest messages;
+  - a failed turn still stores the customer message; tokens recorded against the right model;
+  - without `chatbot.manage`, 403 on settings; changing settings is audited;
+  - the job deletes exactly the expired conversations (keeping those attached to a request: ticket 05).
 
-Spec: "Vòng lặp gọi công cụ", "Mô hình", "Giới hạn và khi lỗi", "API".
+Spec: "The tool-calling loop", "Model", "Limits and on failure", "API".
 
-## Quyết định khi triển khai
+## Implementation decisions
 
-- **JSON thay cho SSE.** `POST /api/chat/messages` trả `{ conversationId, outcome, reply }` một lần. Lý do: adapter không stream (ticket 01), và API nằm sau proxy Netlify (ADR 0011), có thể giữ SSE lại tới khi xong. Khung chat (ticket 04) hiện "đang trả lời…" trong lúc chờ. Thẻ sản phẩm (ticket 03) sẽ thêm vào cùng body.
-- **`outcome`:** `answered`; `exhausted`/`failed` (tin của khách đã lưu, mang `error`, không có trả lời); `disabled`/`unconfigured` (không lưu gì, `conversationId: null`). HTTP luôn 200, trừ lỗi nhập (400) và giới hạn (429).
-- **Giới hạn 30 tin mỗi cuộc** đếm bằng cột `customer_message_count`, khóa dòng cuộc khi ghi, không dùng `RATE_LIMITS`. Đủ 30 thì 429 kèm câu bảo bấm "Bắt đầu lại", và `GET` cuộc đó trả `active: false`. Giới hạn 60 tin mỗi giờ mỗi IP dùng `RATE_LIMITS.chatMessagePerIp`, áp cả khi chatbot tắt.
-- **Hết lượt không có cột riêng.** Số lần khách bị báo hết lượt đếm từ `chat_message.error = 'exhausted'`. `chat_usage_day` chỉ giữ số theo model: lượt gọi thật (không tính model bị bỏ qua), token của model đã trả lời, số 429, số lỗi khác. Để có số 429 của model trước model trả lời, `LlmResult` có thêm `attempts` (sửa adapter của ticket 01).
-- **Gọi model ngoài transaction.** Tin của khách được ghi trước trong transaction một; câu trả lời và lượt gọi ghi trong transaction hai.
-- **Mã cuộc trò chuyện là uuid bí mật.** Ai có mã thì đọc được cuộc. Không lưu tài khoản khách ở ticket này: ticket 05 gắn tài khoản lúc chuyển nhân viên. `ip_hash` là SHA-256 của IP.
-- **Lời nhắc ngôn ngữ** (`LANGUAGE_REMINDER`) là system message đặt sau tin của khách. Không tự đoán ngôn ngữ, vì khách Việt hay gõ không dấu.
-- **System prompt** ở `api/src/chat/prompt.ts`, `PROMPT_VERSION = 1`, ghi vào từng tin của chatbot. Prompt đã nhắc tới công cụ của ticket 03; trong lúc chưa có công cụ, chatbot vẫn đang tắt mặc định.
-- `scripts/chatbot-check.ts` dùng `promptMessages` của API, nên kiểm đúng prompt đang chạy.
-- **Cài đặt:** `GET/PUT /api/admin/chatbot/settings` (thay cả hai trường), khóa `pg_advisory_xact_lock`, audit `chatbot.settings.update`. Trang quản trị làm ở ticket 06.
-- **Job xóa** nằm trong `deleteExpiredRecords` (chạy 3 giờ sáng), xóa cuộc có tin cuối quá 90 ngày; tin xóa theo (`ON DELETE CASCADE`). Ticket 05 thêm điều kiện giữ cuộc đã gắn yêu cầu.
-- Migration viết tay; đã so với schema bằng `prisma migrate diff` trên Postgres tạm, không lệch ở các bảng chat.
+- **JSON instead of SSE.** `POST /api/chat/messages` returns `{ conversationId, outcome, reply }` once. Reason: the adapter does not stream (ticket 01), and the API sits behind the Netlify proxy (ADR 0011), which may buffer SSE until done. The widget (ticket 04) shows "answering…" while waiting. Product cards (ticket 03) will be added to the same body.
+- **`outcome`:** `answered`; `exhausted`/`failed` (the customer message stored with `error`, no answer); `disabled`/`unconfigured` (nothing stored, `conversationId: null`). HTTP is always 200, except input errors (400) and limits (429).
+- **The 30 messages per conversation limit** is counted with the column `customer_message_count`, locking the conversation row on write, not with `RATE_LIMITS`. At 30 it returns 429 with a sentence telling the customer to click "Bắt đầu lại" (start over), and `GET` on that conversation returns `active: false`. The 60 messages per hour per IP limit uses `RATE_LIMITS.chatMessagePerIp`, applied even when the chatbot is off.
+- **Exhaustion has no column of its own.** The number of times customers were told quota is exhausted is counted from `chat_message.error = 'exhausted'`. `chat_usage_day` keeps only per-model figures: actual calls (skipped models not counted), tokens of the answering model, 429 count, other error count. To have the 429 count of models before the answering one, `LlmResult` gains `attempts` (a change to ticket 01's adapter).
+- **Model calls happen outside transactions.** The customer message is written first in transaction one; the answer and calls are written in transaction two.
+- **The conversation id is a secret uuid.** Whoever has the id can read the conversation. No customer account is stored in this ticket: ticket 05 attaches the account on handoff. `ip_hash` is the SHA-256 of the IP.
+- **The language reminder** (`LANGUAGE_REMINDER`) is a system message placed after the customer's message. No automatic language detection, since Vietnamese customers often type without diacritics.
+- **The system prompt** lives in `api/src/chat/prompt.ts`, `PROMPT_VERSION = 1`, recorded on each chatbot message. The prompt already mentions ticket 03's tools; until there are tools, the chatbot stays off by default.
+- `scripts/chatbot-check.ts` uses the API's `promptMessages`, so it checks the prompt actually running.
+- **Settings:** `GET/PUT /api/admin/chatbot/settings` (replacing both fields), locked with `pg_advisory_xact_lock`, audit `chatbot.settings.update`. The admin page is built in ticket 06.
+- **The deletion job** lives in `deleteExpiredRecords` (running at 3 a.m.), deleting conversations whose last message is over 90 days old; messages are deleted along with them (`ON DELETE CASCADE`). Ticket 05 adds the condition keeping conversations attached to a request.
+- The migration was written by hand; compared against the schema with `prisma migrate diff` on a temporary Postgres, no drift on the chat tables.
 
-### `pnpm chatbot-check` với prompt chính thức (2026-11-21)
+### `pnpm chatbot-check` with the official prompt (2026-11-21)
 
-- Câu tiếng Anh được trả lời bằng tiếng Anh; `gpt-oss` không còn viết lẫn.
-- Còn hai điểm để ticket 03 kiểm lại với công cụ thật: `qwen` vẫn nói "đã chuyển" trước khi khách xác nhận; câu hỏi đặt trước chỉ đọc chính sách, không mở chi tiết sản phẩm.
+- English questions are answered in English; `gpt-oss` no longer mixes languages.
+- Two points left for ticket 03 to recheck with real tools: `qwen` still says "handed off" before the customer confirms; the pre-order question only reads the policy, not the product detail.

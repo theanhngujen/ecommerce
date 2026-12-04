@@ -1,51 +1,51 @@
-# 05: Chuyển nhân viên
+# 05: Handoff to staff
 
-**What to build:** Từ khung chat, khách xác nhận chuyển và tạo một yêu cầu hỗ trợ loại "khác" do chatbot tạo. Khách đã đăng nhập thì gắn tài khoản; khách vãng lai chỉ cần tên và email, nhận email kèm link theo dõi riêng. Nhân viên đọc được bản chép cuộc trò chuyện ngay trong yêu cầu.
+**What to build:** From the chat widget, the customer confirms a handoff and creates an "other" support request created by the chatbot. Signed-in customers get their account attached; guests only need a name and email, and get an email with their own tracking link. Staff read the conversation transcript right inside the request.
 
 **Blocked by:** 04
 
 **Status:** resolved
 
 - [x] Migration:
-  - `SupportAuthor` thêm `chatbot`;
-  - check `support_request`: loại `other` có đơn, hoặc tài khoản, hoặc email liên hệ do chatbot tạo; các loại khác vẫn bắt buộc đơn;
-  - token tra cứu của yêu cầu, lưu dạng băm như `order_lookup_token` (bảng `support_request_token`, mỗi email một token);
-  - liên kết cuộc trò chuyện ↔ yêu cầu.
-- [x] `POST /api/chat/handoff` (đổi đường dẫn, xem quyết định): mã cuộc (không bắt buộc), tên, email (khách vãng lai), lời nhắn. Tiêu đề lấy tóm tắt của model, cắt 120 ký tự.
-  - mỗi cuộc chuyển một lần (409);
-  - `RATE_LIMITS`: 3 lần chuyển mỗi IP mỗi ngày;
-  - tối đa 3 yêu cầu chưa kết thúc mỗi email liên hệ (409).
-- [x] Email "đã nhận yêu cầu" cho khách vãng lai kèm link `/yeu-cau/:code?token=…`.
-- [x] Trang `/yeu-cau/[code]` cho khách vãng lai: đọc, trả lời, đính ảnh, dùng lại thành phần của trang yêu cầu M6b; token sai là 404.
-- [x] Khung chat: form chuyển, rồi hiện câu thời gian phản hồi từ cài đặt.
-- [x] Trang yêu cầu của nhân viên: khối "Cuộc trò chuyện với chatbot", chỉ cần `support.handle`.
-- [x] Job xóa cuộc trò chuyện (ticket 02) giữ lại cuộc đã gắn yêu cầu hỗ trợ.
-- [x] Test:
-  - khách vãng lai tạo được yêu cầu không đơn, không tài khoản; email có link token; token sai là 404;
-  - đã đăng nhập thì gắn tài khoản; người tạo là `chatbot`;
-  - giới hạn một lần mỗi cuộc, 3 mỗi IP mỗi ngày, 3 yêu cầu mở mỗi email;
-  - check DB chặn loại khác `other` không có đơn;
-  - nhân viên `support.handle` đọc được bản chép; không có quyền thì không.
+  - `SupportAuthor` gains `chatbot`;
+  - `support_request` check: type `other` has an order, or an account, or a contact email created by the chatbot; other types still require an order;
+  - the request's lookup token, stored hashed like `order_lookup_token` (table `support_request_token`, one token per email);
+  - the conversation ↔ request link.
+- [x] `POST /api/chat/handoff` (path changed, see decisions): conversation id (optional), name, email (guests), message. The title takes the model's summary, cut to 120 characters.
+  - one handoff per conversation (409);
+  - `RATE_LIMITS`: 3 handoffs per IP per day;
+  - at most 3 unfinished requests per contact email (409).
+- [x] The "request received" email for guests with a link `/yeu-cau/:code?token=…`.
+- [x] The page `/yeu-cau/[code]` for guests: read, reply, attach images, reusing the M6b request page components; a wrong token is 404.
+- [x] Chat widget: the handoff form, then the response time sentence from settings.
+- [x] The staff request page: a "Cuộc trò chuyện với chatbot" (chatbot conversation) block, needing only `support.handle`.
+- [x] The conversation deletion job (ticket 02) keeps conversations attached to a support request.
+- [x] Tests:
+  - guests can create a request with no order and no account; the email has a token link; a wrong token is 404;
+  - signed-in customers get the account attached; the creator is `chatbot`;
+  - limits of one per conversation, 3 per IP per day, 3 open requests per email;
+  - the DB check blocks types other than `other` without an order;
+  - `support.handle` staff can read the transcript; without permission they cannot.
 
-Spec: "Chuyển nhân viên (mở rộng M6b)".
+Spec: "Handoff (extending M6b)".
 
-## Quyết định khi triển khai
+## Implementation decisions
 
-- **`POST /api/chat/handoff` thay cho `/api/chat/conversations/:id/handoff`**, mã cuộc trò chuyện không bắt buộc. Chatbot tắt hay hết lượt thì có thể chưa có cuộc nào, mà spec yêu cầu khách vẫn gửi được cho nhân viên. Không có cuộc thì phải có lời nhắn (400).
-- **Token của yêu cầu là bảng riêng `support_request_token`** (như `order_lookup_token`), không phải một cột trên yêu cầu: mỗi email tạo token mới (`requestUrl` trong `support/emails.ts`), nên một yêu cầu có nhiều token. Khách mở qua `/api/support-requests/:code?token=…` (`contactSupportRoutes`, dùng chung bộ route khách của M6b; không tạo yêu cầu mới qua đường này).
-- **Ràng buộc DB:** `support_request_order_check` cho phép yêu cầu không đơn, không tài khoản khi `created_by = 'chatbot'`; loại khác "khác" vẫn bắt buộc đơn. So sánh qua `::text` vì giá trị enum vừa thêm chưa dùng làm hằng được trong cùng transaction.
-- **Liên hệ (tên, email)** là chủ thể thứ ba của `createSupportRequest` bên cạnh đơn và tài khoản. Giới hạn 3 yêu cầu mở tính theo email (khóa `pg_advisory_xact_lock` theo email). Tin đầu ghi `author = customer` (lời khách gõ), yêu cầu ghi `created_by = chatbot`.
-- **Khách đã đăng nhập** nhận ra bằng `optionalAuth` (khung chat gọi qua `optionalAuthFetch`): yêu cầu gắn tài khoản, không hỏi tên và email, response có `link` tới trang tài khoản.
-- **Giới hạn 3 lần mỗi IP mỗi ngày** đếm sau khi kiểm dữ liệu, để khách quên điền tên không mất lượt. Cửa sổ 24 giờ làm "cửa sổ dài nhất" của job dọn bộ đếm thành 24 giờ (trước là 1 giờ): dòng đếm được giữ lâu hơn, không đổi hành vi chặn; sửa mốc trong `cleanup.test.ts`.
-- **Mỗi cuộc chuyển một lần:** điều kiện `support_request_id IS NULL` nằm trong câu UPDATE trong cùng transaction với việc tạo yêu cầu; hai lần bấm cùng lúc thì lần sau rollback, 409.
-- **Tiêu đề:** tóm tắt `handoff` gần nhất của chatbot, cắt 120 ký tự; không có thì câu mặc định. Tin đầu là lời nhắn của khách, trống thì câu mặc định "Khách chuyển từ trợ lý tư vấn…".
-- **Khách đòi gặp nhân viên mà model không gọi `handoff`** (chạy thử: 1/3 lần khi đang xem sản phẩm): API tự đề nghị chuyển khi tin của khách nhắc tới nhân viên hay người thật (`chat/intent.ts`, có dấu, không dấu, tiếng Anh), lấy câu của khách làm tiêu đề. Bắt nhầm chỉ làm nút nổi bật. Prompt cũng ghi "bắt buộc gọi handoff" nhưng không đủ tin cậy.
-- **Bản chép** đọc từ `chat_message` qua route chi tiết yêu cầu của nhân viên (`chatTranscript`). Route này mở cho `support.handle` và `order.view`, nên kho và kế toán cũng đọc được bản chép, như họ đọc được tin trong yêu cầu.
-- **Trang `/yeu-cau/[code]`** của M6b dùng chung: có `don` thì mở theo đơn như cũ; chỉ có `token` thì mở theo token của yêu cầu, không có link "Về đơn hàng".
-- **Khung chat:** nút "Gặp nhân viên" mở form (tên, email khi chưa đăng nhập; lời nhắn), gửi xong hiện mã yêu cầu, câu thời gian phản hồi và link (đã đăng nhập) hay câu "sẽ nhận email". "Bắt đầu lại" xóa trạng thái đã gửi.
-- **Chạy trên stack local** (Playwright, điện thoại 390px): khách vãng lai hỏi ở trang Coach Tabby → bấm "Gặp nhân viên" → gửi tên, email, lời nhắn → khung chat báo "Đã gửi yêu cầu #YC1001"; link trong email (log API) mở được trang yêu cầu; owner thấy yêu cầu "chuyển từ chatbot" kèm khối "Cuộc trò chuyện với chatbot". Lần chạy đó model không gọi `handoff`, từ đó có `asksForStaff`.
-- Bản chép ở trang quản trị hiện chữ thô (markdown chưa render), như tin trong yêu cầu.
+- **`POST /api/chat/handoff` instead of `/api/chat/conversations/:id/handoff`**, with an optional conversation id. When the chatbot is off or exhausted there may be no conversation yet, and the spec requires customers to still reach staff. Without a conversation a message is required (400).
+- **The request token is a separate table `support_request_token`** (like `order_lookup_token`), not a column on the request: each email creates a new token (`requestUrl` in `support/emails.ts`), so a request has several tokens. Customers open it through `/api/support-requests/:code?token=…` (`contactSupportRoutes`, sharing M6b's customer route set; no new requests are created through this path).
+- **DB constraint:** `support_request_order_check` allows requests with no order and no account when `created_by = 'chatbot'`; types other than "other" still require an order. Compared through `::text` since a newly added enum value cannot be used as a constant in the same transaction.
+- **The contact (name, email)** is a third subject of `createSupportRequest` besides order and account. The 3 open requests limit counts by email (locked with `pg_advisory_xact_lock` on the email). The first message records `author = customer` (the customer's words), the request records `created_by = chatbot`.
+- **Signed-in customers** are recognised with `optionalAuth` (the widget calls through `optionalAuthFetch`): the request is attached to the account, no name or email asked, the response has a `link` to the account page.
+- **The 3 per IP per day limit** is counted after validating the data, so a customer who forgot the name does not lose an attempt. The 24-hour window makes the counter cleanup job's "longest window" 24 hours (previously 1 hour): counter rows are kept longer, blocking behaviour unchanged; the cutoff in `cleanup.test.ts` was updated.
+- **One handoff per conversation:** the condition `support_request_id IS NULL` is in the UPDATE in the same transaction as creating the request; two simultaneous clicks roll back the second, 409.
+- **Title:** the chatbot's latest `handoff` summary, cut to 120 characters; otherwise a default sentence. The first message is the customer's message, or when empty the default sentence "Khách chuyển từ trợ lý tư vấn…" (customer handed off from the shopping assistant…).
+- **The customer asks for staff but the model does not call `handoff`** (trial runs: 1 in 3 times while viewing a product): the API proposes a handoff itself when the customer's message mentions staff or a real person (`chat/intent.ts`, with diacritics, without, English), using the customer's sentence as the title. A false match only highlights the button. The prompt also says "you must call handoff", but that is not reliable enough.
+- **The transcript** is read from `chat_message` through the staff request detail route (`chatTranscript`). That route is open to `support.handle` and `order.view`, so warehouse and accountant can also read the transcript, as they can read the request's messages.
+- **The `/yeu-cau/[code]` page** of M6b is shared: with `don` it opens by order as before; with only `token` it opens by the request's token, without the "Về đơn hàng" (back to order) link.
+- **Chat widget:** the "Gặp nhân viên" (talk to staff) button opens a form (name, email when not signed in; message); after sending it shows the request number, the response time sentence and a link (signed in) or a "you will get an email" sentence. "Bắt đầu lại" (start over) clears the sent state.
+- **Run on the local stack** (Playwright, phone 390px): a guest asks on the Coach Tabby page → clicks "Gặp nhân viên" → sends name, email, message → the widget says "Đã gửi yêu cầu #YC1001" (request #YC1001 sent); the email link (API log) opens the request page; the owner sees the request "chuyển từ chatbot" (handed off from chatbot) with the "Cuộc trò chuyện với chatbot" block. In that run the model did not call `handoff`, which led to `asksForStaff`.
+- The transcript on the admin page shows raw text (markdown not rendered), like request messages.
 
 ## Comments
 
-- Ghi chú từ ticket 04: trang `web/app/pages/yeu-cau/[code].vue` đã có từ M6b, mở yêu cầu bằng `?don=<mã đơn>&token=<token tra cứu đơn>`. Link cho khách vãng lai không có đơn phải dùng chung trang này với một kiểu token khác, không tạo trang mới trùng đường dẫn.
+- Note from ticket 04: the page `web/app/pages/yeu-cau/[code].vue` already exists since M6b, opening requests with `?don=<order number>&token=<order lookup token>`. The link for guests without an order must share this page with another kind of token, not create a new page at the same path.
