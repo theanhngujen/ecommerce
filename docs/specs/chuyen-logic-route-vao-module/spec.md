@@ -1,61 +1,61 @@
-# Spec: Chuyển logic nghiệp vụ khỏi route quản trị
+# Spec: Move business logic out of admin routes
 
 **Status:** resolved
 
-Nguồn: buổi review cấu trúc repo ngày 2026-11-25 (mục #1), nối tiếp ứng viên #4 của buổi `/codebase-design` ngày 2026-11-24. Đây là refactor: không đổi hành vi, không đổi contract API, không có migration, không có ADR mới.
+Source: the repo structure review of 2026-11-25 (item #1), following candidate #4 of the `/codebase-design` session of 2026-11-24. This is a refactor: no behaviour change, no API contract change, no migration, no new ADR.
 
 ## Problem Statement
 
-Phần lớn route quản trị chỉ đọc body, gọi `audited()` với vài lệnh ghi đơn giản rồi trả response. Đó là pattern CRUD của dự án và nên giữ. Nhưng có ba route mang quy tắc nghiệp vụ thật nằm ngay trong handler:
+Most admin routes only read the body, call `audited()` with a few simple writes and return a response. That is the project's CRUD pattern and should stay. But three routes carry real business rules inside the handler:
 
-| Route | Quy tắc nằm trong route |
+| Route | Rules living in the route |
 |---|---|
-| `admin-preorder-campaigns.ts` (380 dòng) | Mở đợt: khóa sản phẩm, mỗi sản phẩm một đợt đang mở, biến thể hợp lệ. Sửa đợt: khóa đợt rồi các dòng suất, khóa mức cọc và số ngày khi đã có đơn, suất không thấp hơn số đã dùng, không đổi hạn đợt đã đóng, báo khách khi đổi thời gian giao. Đóng đợt. |
-| `admin-vouchers.ts` (291 dòng) | Tạo mã: kiểm phạm vi, mã trùng. Sửa mã: khóa dòng mã, đã tắt thì không sửa, đã có lượt dùng thì chỉ sửa vài trường, tổng lượt không thấp hơn số đã dùng, kiểm lại ràng buộc giữa các trường. Tắt mã. |
-| `admin-products.ts` (325 dòng) | Tạo và sửa biến thể: quyền theo trường (`catalog.edit` hay `price.edit`), tổ hợp không trùng, còn biến thể đang bán, sản phẩm đã xuất bản phải có giá, đổi giá thì lên website ngay qua phiên bản mới. |
+| `admin-preorder-campaigns.ts` (380 lines) | Opening a campaign: lock the product, one open campaign per product, valid variants. Editing a campaign: lock the campaign then its allocation rows, freeze the deposit rate and day counts once there are orders, allocations not below the number used, no deadline changes on a closed campaign, notify customers when the delivery window changes. Closing a campaign. |
+| `admin-vouchers.ts` (291 lines) | Creating a voucher: check the scope, duplicate codes. Editing a voucher: lock the voucher row, no edits once disabled, only a few fields editable once there are redemptions, total uses not below the number used, recheck cross-field constraints. Disabling a voucher. |
+| `admin-products.ts` (325 lines) | Creating and editing variants: per-field permissions (`catalog.edit` or `price.edit`), no duplicate combinations, at least one variant still on sale, a published product must have a price, a price change goes live immediately through a new version. |
 
-Hệ quả:
-- Muốn hiểu quy tắc của đợt đặt trước, mã giảm giá hay biến thể thì phải đọc lẫn trong code HTTP: parse body, quyền, status code.
-- Quy tắc nằm cạnh route nên chỉ thử được qua HTTP. Không sao với test hiện tại, nhưng module nghiệp vụ không có interface rõ ràng.
-- `createVariant` và `updateVariant` nhận `req` chỉ để kiểm quyền và lấy id nhân viên.
+Consequences:
+- To understand the rules of pre-order campaigns, vouchers or variants, you have to read them mixed in with HTTP code: body parsing, permissions, status codes.
+- Rules sitting next to the route can only be exercised over HTTP. That is fine for the current tests, but the business module has no clear interface.
+- `createVariant` and `updateVariant` take `req` only to check permissions and get the staff id.
 
 ## Solution
 
-Chuyển phần ghi của ba route vào module nghiệp vụ, theo đúng pattern đã có ở `cancelPaidOrder` và `cancelUnsupplied`: hàm nhận `tx` của `audited()`, `audit`, id nhân viên và input đã parse, rồi trả kết quả. Route chỉ còn parse body, kiểm quyền vào route, gọi `audited(prisma, req, (tx, audit) => module(...))`, rồi đọc lại và trả response.
+Move the write part of the three routes into business modules, following the existing pattern of `cancelPaidOrder` and `cancelUnsupplied`: a function takes the `tx` from `audited()`, `audit`, the staff id and the parsed input, and returns the result. The route keeps only body parsing, the route-level permission check, the call `audited(prisma, req, (tx, audit) => module(...))`, then the reload and response.
 
-| Module mới | Hàm | Chuyển từ |
+| New module | Functions | Moved from |
 |---|---|---|
-| `preorders/campaign-admin.ts` | `openCampaign`, `updateCampaign`, `closeCampaign` | `admin-preorder-campaigns.ts`: POST `/`, PATCH `/:id`, POST `/:id/close`, cùng `checkNewVariants` và `mustBeFuture` |
-| `vouchers/voucher-admin.ts` | `createVoucher`, `updateVoucher`, `disableVoucher` | `admin-vouchers.ts`: POST `/`, PATCH `/:id`, POST `/:id/disable`, cùng `checkScope`, `normalize`, `columns`, `draftOf` |
-| `catalog/variants.ts` | `createVariant`, `updateVariant` | `admin-products.ts`: cùng `resolveFields` và `assertVariant` |
+| `preorders/campaign-admin.ts` | `openCampaign`, `updateCampaign`, `closeCampaign` | `admin-preorder-campaigns.ts`: POST `/`, PATCH `/:id`, POST `/:id/close`, with `checkNewVariants` and `mustBeFuture` |
+| `vouchers/voucher-admin.ts` | `createVoucher`, `updateVoucher`, `disableVoucher` | `admin-vouchers.ts`: POST `/`, PATCH `/:id`, POST `/:id/disable`, with `checkScope`, `normalize`, `columns`, `draftOf` |
+| `catalog/variants.ts` | `createVariant`, `updateVariant` | `admin-products.ts`: with `resolveFields` and `assertVariant` |
 
-**Quyền với biến thể:** hàm không nhận `req`. Thay vào đó nhận `actor: { staffId, canEditCatalog, canEditPrice }`, do route dựng từ `currentStaff(req)` và `hasPermission`. Quy tắc "đổi trường nào cần quyền nào" nằm trong module.
+**Variant permissions:** the functions do not take `req`. Instead they take `actor: { staffId, canEditCatalog, canEditPrice }`, built by the route from `currentStaff(req)` and `hasPermission`. The rule "which field change needs which permission" lives in the module.
 
-**Giữ ở route:** parse body và params, `requirePermission`, `audited()`, đọc lại để trả response (`loadCampaign`, `loadVoucher`), các GET.
+**Kept in the route:** body and params parsing, `requirePermission`, `audited()`, reloading for the response (`loadCampaign`, `loadVoucher`), the GETs.
 
 ## Implementation Decisions
 
-- Không đổi chữ ký các hàm sẵn có của module (`loadCampaign`, `usedAllocations`, `loadVoucher`, `toVoucher`…).
-- Thông điệp lỗi, `fields`, status code và nội dung audit (action, before, after) giữ nguyên từng chữ.
-- Thứ tự khóa giữ nguyên:
-  - đợt đặt trước → các dòng suất theo thứ tự biến thể;
-  - sản phẩm → schema thuộc tính (`FOR SHARE`);
-  - dòng mã giảm giá.
-- Hàm module ném `AppError` như các module khác (`stock.ts`, `vouchers/apply.ts`).
-- Comment tiếng Anh, ngắn (CODING_STANDARDS).
+- The signatures of existing module functions (`loadCampaign`, `usedAllocations`, `loadVoucher`, `toVoucher`…) do not change.
+- Error messages, `fields`, status codes and audit content (action, before, after) stay word for word.
+- Lock order stays:
+  - pre-order campaign → allocation rows in variant order;
+  - product → attribute schema (`FOR SHARE`);
+  - voucher row.
+- Module functions throw `AppError` like other modules (`stock.ts`, `vouchers/apply.ts`).
+- Comments in short English (CODING_STANDARDS).
 
 ## Testing Decisions
 
-- Test HTTP hiện có là lưới an toàn: `preorder-campaigns.test.ts`, `preorder-admin.test.ts`, `preorder-delivery.test.ts`, `vouchers-admin.test.ts`, `products.test.ts`, `product-publishing.test.ts`, cùng cả bộ test api. Mọi test phải xanh mà không sửa test. Phải sửa test là dấu hiệu hành vi đã đổi.
-- Không thêm test gọi thẳng module (CODING_STANDARDS "Test": có đường HTTP thì đi HTTP).
-- Mỗi ticket chạy: `pnpm --filter api test`, typecheck, lint.
+- The existing HTTP tests are the safety net: `preorder-campaigns.test.ts`, `preorder-admin.test.ts`, `preorder-delivery.test.ts`, `vouchers-admin.test.ts`, `products.test.ts`, `product-publishing.test.ts`, plus the whole API suite. Every test must pass without changes. Having to change a test is a sign that behaviour changed.
+- No tests calling the module directly (CODING_STANDARDS "Tests": when an HTTP path exists, go through HTTP).
+- Each ticket runs: `pnpm --filter api test`, typecheck, lint.
 
 ## Out of Scope
 
-- Các route CRUD đơn giản: thương hiệu, danh mục, trang nội dung, nhân viên, cam kết, chứng từ, ảnh.
-- Đổi API, thêm tính năng.
-- Gom kiểm quyền thành một cơ chế chung.
+- Simple CRUD routes: brands, categories, content pages, staff, commitments, documents, images.
+- API changes, new features.
+- Unifying permission checks into one shared mechanism.
 
 ## Further Notes
 
-- Ba ticket độc lập, làm theo thứ tự nào cũng được.
+- The three tickets are independent and can be done in any order.
