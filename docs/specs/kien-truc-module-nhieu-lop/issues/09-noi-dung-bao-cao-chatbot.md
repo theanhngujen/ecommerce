@@ -1,24 +1,24 @@
-# 09: Nhóm nội dung, báo cáo, chatbot
+# 09: The content, report and chatbot group
 
 **What to build:**
-- Trang nội dung, thông tin pháp lý, sitemap, báo cáo, chatbot, health check.
+- Content pages, legal information, the sitemap, reports, the chatbot, the health check.
 
 **Blocked by:** 02, 03
 
 **Status:** resolved
 
-- [x] Mỗi module (`content-page`, `legal-info`, `sitemap`, `report`, `chatbot`, `health`) có đủ các lớp theo spec, mục "Cấu trúc thư mục"; module khác chỉ import qua `index.ts`.
-- [x] Code cũ của nhóm này (route trong `routes/`, file trong thư mục miền cũ) bị xóa; `app.ts`/`modules/index.ts` gắn module mới.
-- [x] Chuyển trạng thái nào cũng khóa dòng; audit trong transaction; thông điệp lỗi, `fields`, nội dung audit giữ nguyên từng chữ.
-- [x] Typecheck, lint, bộ test api (CI) và `pnpm smoke` xanh mà không sửa test.
+- [x] Each module (`content-page`, `legal-info`, `sitemap`, `report`, `chatbot`, `health`) has every layer per the spec's "Folder structure" section; other modules import only through `index.ts`.
+- [x] This group's old code (routes in `routes/`, files in the old domain folders) is deleted; `app.ts`/`modules/index.ts` mount the new modules.
+- [x] Every state transition locks the row; audit inside the transaction; error messages, `fields` and audit content unchanged word for word.
+- [x] Typecheck, lint, the API suite (CI) and `pnpm smoke` pass without changing tests.
 
 Spec: `docs/specs/kien-truc-module-nhieu-lop/spec.md`.
 
-**Quyết định khi triển khai (2026-11-28):**
-- Cùng cách với ticket 05–08: file nghiệp vụ chuyển nguyên bằng git mv (`content/pages.ts` thành `content-page/content-page.query.ts`, `reports/*` thành `report/report-*.ts`, `chat/*` thành `chatbot/chatbot-*.ts`); lớp HTTP viết theo khuôn. Báo cáo không có repository: mỗi báo cáo là SQL riêng trong `report-*.ts`.
-- Báo cáo chatbot (`reports/chatbot.ts`) thuộc module `chatbot`, gắn ở `/admin/reports/chatbot` trước module `report` như cũ.
-- Sản phẩm đang xem trong chatbot đọc qua `ProductModule.query`. Công cụ của model (`chatbot-tools.ts`) vẫn dùng `createProductQuery` và các instance dùng chung, gỡ ở ticket 10.
-- Sửa nháp trang nội dung nay khóa dòng `content_page` như đăng bản; lưu thông tin pháp lý khóa advisory như phí giao.
-- `health` không nằm trong `createModules`: route `/healthz` gắn ở gốc, ngoài `/api`, như cũ.
-- `/admin/me` chuyển vào module `auth`. `routes/` không còn; `app.ts` chỉ gắn module, thêm một chốt đăng nhập cho đường `/admin/…` không có module để vẫn trả 401 trước 404 như router `/admin` cũ.
-- Test chỉ đổi đường dẫn import (các file test chatbot). Bộ test api (cần Docker) chạy trên CI.
+**Implementation decisions (2026-11-28):**
+- Same approach as tickets 05–08: business files moved as is with git mv (`content/pages.ts` to `content-page/content-page.query.ts`, `reports/*` to `report/report-*.ts`, `chat/*` to `chatbot/chatbot-*.ts`); the HTTP layer is written to the pattern. Reports have no repository: each report is its own SQL in `report-*.ts`.
+- The chatbot report (`reports/chatbot.ts`) belongs to the `chatbot` module, mounted at `/admin/reports/chatbot` before the `report` module as before.
+- The product being viewed in the chatbot is read through `ProductModule.query`. The model's tools (`chatbot-tools.ts`) still use `createProductQuery` and the shared instances, removed in ticket 10.
+- Editing a content page draft now locks the `content_page` row like publishing; saving legal information takes an advisory lock like the shipping fee.
+- `health` is not in `createModules`: the `/healthz` route mounts at the root, outside `/api`, as before.
+- `/admin/me` moved into the `auth` module. `routes/` is gone; `app.ts` only mounts modules, plus a sign-in gate for `/admin/…` paths with no module, so they still return 401 before 404 like the old `/admin` router.
+- Tests only changed import paths (the chatbot test files). The API suite (needs Docker) runs in CI.
