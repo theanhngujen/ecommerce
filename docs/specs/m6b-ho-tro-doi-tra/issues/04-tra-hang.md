@@ -1,106 +1,106 @@
-# 04: Trả hàng và hạn đổi trả
+# 04: Returns and the return window
 
 **What to build:**
-- Khách đã nhận hàng gửi yêu cầu trả một phần hay toàn bộ, kèm lý do và ảnh.
-- Nhân viên chấp nhận hoặc từ chối. Kho nhận hàng về: nhập lại tồn hoặc ghi hỏng. Nhân viên đề xuất hoàn; kế toán hoàn tiền như M6a.
-- Nhân viên thấy yêu cầu đã quá hạn đổi trả của nhóm hàng bao nhiêu ngày. Chủ doanh nghiệp đặt số ngày đó.
+- Customers who have received their goods send a request to return some or all of them, with a reason and images.
+- Staff accept or reject. The warehouse receives the goods: back into stock or written off as damaged. Staff propose a refund; the accountant refunds as in M6a.
+- Staff see how many days a request is past the product type's return window. The business owner sets that number of days.
 
 **Blocked by:** 01
 
 **Status:** resolved
 
 - [x] Migration:
-  - bảng `support_request_line`;
-  - các cột quyết định (chấp nhận/từ chối, người, lúc) và lúc nhận hàng trên `support_request`;
-  - bảng `return_window`;
+  - the `support_request_line` table;
+  - decision columns (accepted/rejected, by whom, when) and goods received time on `support_request`;
+  - the `return_window` table;
   - `stock_movement.support_request_id`;
-  - `refund_origin` thêm `return` cùng `refund.support_request_id`, sửa `refund_origin_check` (so theo text).
-- [x] Hạn đổi trả:
-  - `GET`/`PUT /api/admin/return-windows` (`content.edit`, audit);
-  - khi gửi yêu cầu trả hay đổi, chụp số ngày (nhỏ nhất trong các nhóm hàng của các dòng), ngày giao (sự kiện `delivered`) và số ngày đã quá.
-- [x] Tạo yêu cầu `return`:
-  - đơn `completed`;
-  - các dòng có số lượng ≥ 1 và lý do;
-  - dưới khóa đơn: tổng số các yêu cầu trả/đổi chưa bị từ chối trên mỗi dòng không vượt số lượng dòng trừ số đã nhận về ở các lần trả trước. Vượt thì 409.
-- [x] Chấp nhận/từ chối (`support.handle`): kèm tin cho khách, gửi email. Từ chối thì yêu cầu `rejected`.
-- [x] Nhận hàng về (`order.fulfill`), một hàm dùng chung cho đổi hàng ở ticket 05:
-  - mỗi dòng: nhập lại tồn + ghi hỏng = số lượng yêu cầu;
-  - biến thể thực nhận là biến thể khách đang giữ của dòng;
-  - phần nhập lại qua `changeStock` loại `return`, trỏ về đơn và yêu cầu.
-- [x] Đề xuất hoàn (`support.handle`):
-  - mặc định Σ(giá × số trả − phần giảm của dòng × số trả / số lượng dòng, làm tròn xuống tới đồng), không gồm phí giao;
-  - thấp hơn thì ghi chú bắt buộc;
-  - `createRefund` với `origin = return`. Hoàn 0 thì không tạo khoản;
-  - yêu cầu thành `resolved`.
+  - `refund_origin` gains `return` along with `refund.support_request_id`, changing `refund_origin_check` (compared as text).
+- [x] Return window:
+  - `GET`/`PUT /api/admin/return-windows` (`content.edit`, audited);
+  - when a return or exchange request is sent, capture the number of days (the smallest among the lines' product types), the delivery date (the `delivered` event) and the days overdue.
+- [x] Creating a `return` request:
+  - the order is `completed`;
+  - lines with quantity ≥ 1 and a reason;
+  - under the order lock: the total of non-rejected return/exchange requests on each line never exceeds the line's quantity minus what earlier returns have already received. Exceeding gives 409.
+- [x] Accept/reject (`support.handle`): with a message to the customer, sending an email. Rejection makes the request `rejected`.
+- [x] Receiving goods (`order.fulfill`), one function shared with exchanges in ticket 05:
+  - per line: back into stock + written off as damaged = the requested quantity;
+  - the variant actually received is the variant the customer currently holds for the line;
+  - the quantity back into stock goes through `changeStock` with kind `return`, pointing to the order and the request.
+- [x] Propose a refund (`support.handle`):
+  - by default Σ(price × quantity returned − the line's discount × quantity returned / line quantity, rounded down to the dong), excluding the shipping fee;
+  - lower requires a note;
+  - `createRefund` with `origin = return`. A refund of 0 creates no refund;
+  - the request becomes `resolved`.
 
-  Đơn giữ `completed`, lượt mã không đổi.
+  The order stays `completed`, the voucher redemption unchanged.
 - [x] Web:
-  - khách: form trả hàng (chọn dòng, số lượng, lý do), trạng thái và khoản hoàn ở trang yêu cầu;
-  - admin: khối trả hàng (cảnh báo quá hạn, chấp nhận/từ chối, form nhận hàng về theo dòng, form đề xuất hoàn), trang "Hạn đổi trả".
-- [x] Test:
-  - không gửi được khi đơn chưa giao hay số lượng vượt (kể cả hai yêu cầu song song);
-  - chụp hạn đổi trả đúng;
-  - nhận về ghi `return` đúng biến thể, đơn và yêu cầu;
-  - hoàn mặc định trừ phần giảm, không gồm phí giao, `origin = return`;
-  - đơn vẫn `completed`, lượt mã không đổi;
-  - quyền từng bước (sales không nhận hàng về; kho không đề xuất hoàn).
+  - customers: a return form (choose line, quantity, reason), status and refund on the request page;
+  - admin: a return block (overdue warning, accept/reject, a per-line receive form, a refund proposal form), a "Hạn đổi trả" (return windows) page.
+- [x] Tests:
+  - cannot be sent when the order has not been delivered or the quantity is exceeded (including two concurrent requests);
+  - the return window is captured correctly;
+  - receiving records `return` on the right variant, order and request;
+  - the default refund subtracts the discount, excludes the shipping fee, `origin = return`;
+  - the order stays `completed`, the voucher redemption unchanged;
+  - permissions per step (sales cannot receive goods; warehouse cannot propose refunds).
 
-Spec: mục "Mô hình", "Quy tắc" (trả hàng, hạn đổi trả).
+Spec: "Model", "Rules" (return, return window) sections.
 
-**Quyết định khi triển khai (2026-11-17):**
+**Implementation decisions (2026-11-17):**
 - Migration `20261117000900_support_returns`:
-  - enum `support_return_reason`, `support_decision`; `refund_origin.return`;
-  - bảng `support_request_line` (dòng đơn, số lượng, lý do, số nhập lại, số hỏng, biến thể kho thực nhận; mỗi yêu cầu một dòng cho mỗi dòng đơn);
-  - bảng `return_window` (nhóm hàng → số ngày 0–365);
-  - các cột quyết định, nhận hàng, hạn đổi trả trên `support_request`, kèm `support_request_decision_check` (chỉ nhận hàng sau khi chấp nhận);
-  - `stock_movement.support_request_id` (chỉ với `sale`/`return`) và `refund.support_request_id`;
-  - `refund_origin_check` có thêm `return` ↔ có yêu cầu, so theo text.
-- Logic trả hàng ở `api/src/support/returns.ts`, tách khỏi `support.ts`. Hai module import lẫn nhau, nhưng chỉ dùng hàm lúc chạy nên không vướng thứ tự nạp.
-- **Số còn trả được** của một dòng đơn (`returnableQuantities`, dưới khóa đơn) = số lượng dòng − tổng số lượng các yêu cầu trả/đổi chưa bị từ chối. Yêu cầu bị đóng (`resolved`) mà chưa nhận hàng thì không tính, để nhân viên lỡ đóng tay cũng không khóa số lượng mãi. Ticket 05 sẽ chỉnh hàm này cho hàng đã đổi.
-- Tạo yêu cầu `return`:
-  - đơn `completed` + `delivered`;
-  - khách chọn dòng theo `variantId` (mỗi đơn một dòng cho mỗi biến thể);
-  - sản phẩm không có trong đơn thì 400; vượt số còn trả được thì 409.
-- `CreateSupportRequest` và `AdminCreateSupportRequest` thành union theo `kind`: `other`, `cancel`, `return` (có `lines`). Nhân viên tạo hộ được cả yêu cầu trả.
-- Hạn đổi trả chụp lúc gửi:
-  - số ngày nhỏ nhất trong các nhóm hàng của các dòng; nhóm không cấu hình thì bỏ qua, không nhóm nào thì `null`;
-  - lúc giao lấy từ sự kiện đơn `delivered` gần nhất;
-  - số ngày đã quá = max(0, số ngày từ lúc giao (làm tròn xuống) − hạn).
-- Chấp nhận/từ chối (`/decide`, `support.handle`):
-  - lời nhắn cho khách bắt buộc;
-  - chấp nhận thì `in_progress` và email "đã được chấp nhận" kèm lời nhắn; từ chối thì `rejected` và email kèm lý do;
-  - người quyết định tự thành người phụ trách nếu chưa ai nhận;
-  - dùng chung cho đổi hàng và bảo hành; loại `other`/`cancel` thì 409.
-- Nhận hàng về (`/receive`, `order.fulfill`):
-  - mỗi dòng của yêu cầu đúng một mục, nhập lại + hỏng = số lượng (400 nếu sai);
-  - phần nhập lại qua `changeStock` loại `return`, trỏ về đơn và yêu cầu; phần hỏng không ghi sổ;
-  - ghi biến thể thực nhận và một tin hệ thống "Cửa hàng đã nhận hàng bạn gửi về".
-- Đề xuất hoàn (`/refund`, `support.handle`):
-  - khóa đơn trước rồi mới khóa yêu cầu, cùng thứ tự với hủy đơn;
-  - gợi ý = Σ(giá × số trả − phần giảm của dòng × số trả / số lượng dòng, làm tròn xuống), không gồm phí giao;
-  - số hoàn > còn hoàn được của đơn thì 400; thấp hơn gợi ý mà thiếu ghi chú thì 400;
-  - hoàn > 0 thì `createRefund` với `origin = return`, gắn yêu cầu;
-  - yêu cầu `resolved`, email kèm số tiền (hoặc câu "không được hoàn tiền").
-- `AdminSupportRequest` có thêm:
-  - các dòng: biến thể khách đang giữ, số nhập lại/hỏng;
-  - quyết định, nhận hàng;
+  - enums `support_return_reason`, `support_decision`; `refund_origin.return`;
+  - the `support_request_line` table (order line, quantity, reason, quantity back into stock, quantity damaged, the stock variant actually received; one row per order line per request);
+  - the `return_window` table (product type → 0–365 days);
+  - decision, goods received and return window columns on `support_request`, with `support_request_decision_check` (goods received only after acceptance);
+  - `stock_movement.support_request_id` (only with `sale`/`return`) and `refund.support_request_id`;
+  - `refund_origin_check` adds `return` ↔ has a request, compared as text.
+- The return logic lives in `api/src/support/returns.ts`, separate from `support.ts`. The two modules import each other, but only use functions at run time, so load order is not a problem.
+- A line's **returnable quantity** (`returnableQuantities`, under the order lock) = the line's quantity − the total quantity of non-rejected return/exchange requests. Requests closed (`resolved`) without goods received do not count, so a request closed by mistake does not lock the quantity forever. Ticket 05 will adjust this function for exchanged goods.
+- Creating a `return` request:
+  - the order is `completed` + `delivered`;
+  - the customer chooses lines by `variantId` (one line per variant per order);
+  - a product not in the order gives 400; exceeding the returnable quantity gives 409.
+- `CreateSupportRequest` and `AdminCreateSupportRequest` become unions by `kind`: `other`, `cancel`, `return` (with `lines`). Staff can create return requests on behalf too.
+- The return window captured at submission:
+  - the smallest number of days among the lines' product types; unconfigured types are skipped, with none configured it is `null`;
+  - the delivery time comes from the latest `delivered` order event;
+  - days overdue = max(0, days since delivery (rounded down) − window).
+- Accept/reject (`/decide`, `support.handle`):
+  - a message to the customer is required;
+  - acceptance sets `in_progress` and sends the "accepted" email with the message; rejection sets `rejected` and sends an email with the reason;
+  - the decider becomes the assignee if nobody has taken it;
+  - shared with exchanges and warranty; types `other`/`cancel` give 409.
+- Receiving goods (`/receive`, `order.fulfill`):
+  - exactly one entry per request line, back into stock + damaged = quantity (400 otherwise);
+  - the quantity back into stock goes through `changeStock` with kind `return`, pointing to the order and the request; damaged goods are not recorded in the ledger;
+  - records the variant actually received and a system message "Cửa hàng đã nhận hàng bạn gửi về" (the shop has received the goods you sent back).
+- Proposing a refund (`/refund`, `support.handle`):
+  - locks the order before the request, in the same order as cancellation;
+  - suggestion = Σ(price × quantity returned − the line's discount × quantity returned / line quantity, rounded down), excluding the shipping fee;
+  - a refund > the order's refundable amount gives 400; lower than the suggestion without a note gives 400;
+  - a refund > 0 runs `createRefund` with `origin = return`, tied to the request;
+  - the request becomes `resolved`, with an email stating the amount (or the sentence "không được hoàn tiền", no refund).
+- `AdminSupportRequest` gains:
+  - lines: the variant the customer holds, quantities back into stock/damaged;
+  - decision, goods received;
   - `returnWindow`;
-  - `returnRefund` (gợi ý và còn hoàn được, chỉ khi đã nhận hàng mà chưa đóng; route điền vì cần đọc DB);
-  - các khoản hoàn của yêu cầu.
+  - `returnRefund` (suggestion and refundable amount, only once goods are received and before closing; filled in by the route since it needs the DB);
+  - the request's refunds.
 
-  `PublicSupportRequest` có thêm các dòng, quyết định và lúc nhận hàng.
-- Hạn đổi trả: `GET`/`PUT /api/admin/return-windows`. Xem được với `content.edit`, `support.handle` hoặc `order.view`; sửa với `content.edit`. `null` là bỏ cấu hình. Không đổi gì thì không ghi audit; audit `return_window.update` dùng id cố định như phí giao.
+  `PublicSupportRequest` gains the lines, the decision and the goods received time.
+- Return windows: `GET`/`PUT /api/admin/return-windows`. Viewable with `content.edit`, `support.handle` or `order.view`; editable with `content.edit`. `null` removes the configuration. No change means no audit; the `return_window.update` audit uses a fixed id like the shipping fee.
 - Web:
-  - khách: form gửi yêu cầu có loại "Trả hàng" khi đơn đã giao (chọn dòng, số lượng, lý do); trang yêu cầu hiện các dòng, đã chấp nhận, đã nhận hàng;
-  - admin: `AdminSupportReturnPanel` (hạn đổi trả, chấp nhận/từ chối, nhận hàng về theo dòng, đề xuất hoàn); trang `/admin/return-windows` và mục menu; nhãn audit mới.
+  - customers: the request form has the "Trả hàng" (return) type when the order has been delivered (choose line, quantity, reason); the request page shows the lines, accepted, goods received;
+  - admin: `AdminSupportReturnPanel` (return window, accept/reject, per-line receive, refund proposal); the `/admin/return-windows` page and menu entry; new audit labels.
 - Test `api/test/support-returns.test.ts`.
-- Test "quá hạn đổi trả" gọi thẳng `returnWindowSnapshot` với "bây giờ" dời về sau, vì bảng sự kiện đơn chỉ ghi thêm nên không lùi được lúc giao.
-- Kết quả: 11 test mới qua; cả bộ test API 681/681. Chưa chạy thử giao diện trên trình duyệt; E2E ở ticket 07.
+- The "past the return window" test calls `returnWindowSnapshot` directly with "now" moved later, since the order events table is append-only and the delivery time cannot be moved back.
+- Results: 11 new tests pass; the whole API suite 681/681. The UI has not been tried in a browser; E2E is in ticket 07.
 
-**Bổ sung sau review (2026-11-18):**
-- `PublicSupportRequest.refunds`: khách thấy khoản hoàn của yêu cầu ngay ở trang yêu cầu (đang hoàn hay đã hoàn), cùng cách hiển thị với trang đơn (`toPublicRefunds` dùng chung). `PublicRefund` chuyển sang `shared/src/refunds.ts` để `support.ts` và `orders.ts` không import vòng.
-- Danh sách admin có bộ lọc `returnOverdue=true` (yêu cầu gửi khi đã quá hạn đổi trả, `overdueDays > 0`).
+**Added after review (2026-11-18):**
+- `PublicSupportRequest.refunds`: customers see the request's refunds right on the request page (refunding or refunded), displayed the same way as on the order page (sharing `toPublicRefunds`). `PublicRefund` moved to `shared/src/refunds.ts` so `support.ts` and `orders.ts` do not import each other.
+- The admin list has the filter `returnOverdue=true` (requests sent past the return window, `overdueDays > 0`).
 
-**Sửa sau review (2026-11-18):**
-- **Hàng đã nhận về luôn chiếm số lượng của dòng**, dù yêu cầu kết thúc thế nào. `returnableQuantities` chỉ bỏ qua yêu cầu đã kết thúc mà chưa nhận hàng. Yêu cầu đã nhận hàng thì không chuyển sang `rejected` được (409), chỉ kết thúc bằng `resolved`.
-- **Khoản hoàn tạo lại giữ yêu cầu trả.** Migration `20261117001200_refund_retry_support` cho `origin = retry` mang `support_request_id`; `retryRefund` chép từ khoản thất bại. Yêu cầu và khách vẫn thấy khoản mới.
+**Fixed after review (2026-11-18):**
+- **Goods already received always count against the line's quantity**, however the request ends. `returnableQuantities` skips only finished requests whose goods were never received. A request whose goods have been received cannot move to `rejected` (409); it can only finish as `resolved`.
+- **Recreated refunds keep the return request.** Migration `20261117001200_refund_retry_support` lets `origin = retry` carry `support_request_id`; `retryRefund` copies it from the failed refund. The request and the customer still see the new refund.

@@ -1,113 +1,113 @@
-# 01: Nền yêu cầu hỗ trợ: tạo, tin nhắn, trạng thái, người phụ trách
+# 01: Support request foundation: creation, messages, status, assignee
 
 **What to build:**
-- Khách gửi được yêu cầu loại "khác" theo ba đường:
-  - từ trang đơn qua link tra cứu (khách vãng lai);
-  - từ trang đơn hoặc trang tài khoản (khách đã đăng nhập);
-  - nhân viên tạo hộ.
-- Hai bên nhắn tin trong yêu cầu; nhân viên có ghi chú nội bộ. Yêu cầu có trạng thái và người phụ trách.
-- Khách nhận email khi có tiến triển. Bảng điều khiển hiện số việc đang chờ.
+- Customers can send "other" requests through three paths:
+  - from the order page through the lookup link (guests);
+  - from the order page or the account page (signed-in customers);
+  - staff creating one on their behalf.
+- Both sides exchange messages in the request; staff have internal notes. Requests have a status and an assignee.
+- Customers get an email when there is progress. The dashboard shows the number of waiting items.
 
-Đây là nền cho các ticket sau: chúng thêm loại mới và phần xử lý riêng của từng loại.
+This is the foundation for the later tickets: they add new types and each type's own handling.
 
-**Blocked by:** —
+**Blocked by:** none
 
 **Status:** resolved
 
 - [x] Migration:
-  - sequence mã yêu cầu;
-  - enum loại (đủ năm loại ngay từ đầu) và trạng thái;
-  - bảng `support_request` (cột chung theo spec) và `support_message`;
-  - check: bốn loại trừ `other` bắt buộc có đơn.
+  - the request number sequence;
+  - type enum (all five types from the start) and status enum;
+  - tables `support_request` (common columns per the spec) and `support_message`;
+  - check: the four types other than `other` require an order.
 
-  Cột riêng của từng loại để các ticket sau thêm.
-- [x] Quyền `support.handle` (owner, sales). Xem yêu cầu: `support.handle` hoặc `order.view`.
+  Per-type columns are added by later tickets.
+- [x] Permission `support.handle` (owner, sales). Viewing requests: `support.handle` or `order.view`.
 - [x] Module `api/src/support/`:
-  - tạo yêu cầu (người tạo khách, nhân viên hoặc hệ thống; tên và email liên hệ lấy từ đơn hoặc tài khoản);
-  - gửi tin (khách, nhân viên, ghi chú nội bộ);
-  - chuyển trạng thái theo spec. Khách gửi tin khi `waiting_customer` thì yêu cầu thành `in_progress`; yêu cầu đã kết thúc thì 409;
-  - nhận việc; giao việc (chỉ owner, `staff.manage`);
-  - giới hạn 3 yêu cầu mở mỗi đơn (409).
+  - create a request (creator customer, staff or system; contact name and email taken from the order or account);
+  - send a message (customer, staff, internal note);
+  - status transitions per the spec. A customer message on `waiting_customer` moves the request to `in_progress`; a finished request gives 409;
+  - take; assign (owner only, `staff.manage`);
+  - a limit of 3 open requests per order (409).
 
-  Mọi ghi ở admin qua `audited()` (`support.create`, `support.reply`, `support.note`, `support.status`, `support.assign`).
-- [x] API khách:
-  - `/api/account/support-requests` (danh sách, tạo, chi tiết, gửi tin);
-  - `/api/orders/:code/support-requests?token=…` (cùng các thao tác, theo token tra cứu đơn, sai token thì 404).
+  Every admin write goes through `audited()` (`support.create`, `support.reply`, `support.note`, `support.status`, `support.assign`).
+- [x] Customer API:
+  - `/api/account/support-requests` (list, create, detail, send message);
+  - `/api/orders/:code/support-requests?token=…` (the same actions, by the order lookup token, a wrong token gives 404).
 
-  Khách không thấy ghi chú nội bộ hay người phụ trách. Giới hạn tần suất: tạo 5/giờ/IP, tin 20/giờ/yêu cầu.
-- [x] API admin `/api/admin/support-requests`:
-  - danh sách lọc theo trạng thái, loại, người phụ trách, `unassigned`; phân trang;
-  - chi tiết;
-  - tạo hộ, gửi tin hoặc ghi chú (kèm trạng thái mới tùy chọn), nhận, giao.
+  Customers do not see internal notes or the assignee. Rate limits: create 5 per hour per IP, messages 20 per hour per request.
+- [x] Admin API `/api/admin/support-requests`:
+  - list filtered by status, type, assignee, `unassigned`; paged;
+  - detail;
+  - create on behalf, send a message or note (with an optional new status), take, assign.
 
-  Chi tiết đơn ở admin có danh sách yêu cầu của đơn. Bảng điều khiển có số yêu cầu chưa ai nhận và số đang chờ nhân viên (`new` + `in_progress`).
-- [x] Email cho khách (bản tạm), link vào trang yêu cầu (tài khoản, hoặc link tra cứu đơn có token mới):
-  - đã nhận yêu cầu;
-  - nhân viên trả lời;
-  - yêu cầu đã xong / bị từ chối.
+  Admin order detail has the order's list of requests. The dashboard has the number of unassigned requests and the number waiting on staff (`new` + `in_progress`).
+- [x] Customer emails (provisional), linking to the request page (account, or order lookup link with a fresh token):
+  - request received;
+  - staff replied;
+  - request resolved / rejected.
 - [x] Web:
-  - khách: nút "Gửi yêu cầu" ở trang đơn, danh sách yêu cầu của đơn, trang yêu cầu (chuỗi tin, ô trả lời), mục "Yêu cầu hỗ trợ" trong tài khoản;
-  - admin: mục "Yêu cầu hỗ trợ" (danh sách, chi tiết, trả lời, ghi chú nội bộ, nhận, giao, đổi trạng thái), số đếm ở bảng điều khiển, khối yêu cầu ở chi tiết đơn.
-- [x] Test qua HTTP:
-  - tạo theo ba đường; khách khác hay token sai thì 404;
-  - chuyển trạng thái đúng; tin vào yêu cầu đã kết thúc thì 409;
-  - ghi chú nội bộ không lộ cho khách;
-  - nhận và giao (giao bởi người không phải owner thì 403);
-  - quá 3 yêu cầu mở thì 409; giới hạn tần suất trả 429;
-  - email đúng lúc, không gửi với ghi chú nội bộ;
-  - audit có trước và sau.
+  - customers: a "Gửi yêu cầu" (send a request) button on the order page, the order's request list, the request page (thread and reply box), a "Yêu cầu hỗ trợ" (support requests) section in the account;
+  - admin: a "Yêu cầu hỗ trợ" section (list, detail, reply, internal note, take, assign, change status), dashboard counts, a request block on order detail.
+- [x] HTTP tests:
+  - creation through all three paths; another customer or a wrong token gives 404;
+  - correct status transitions; a message on a finished request gives 409;
+  - internal notes not exposed to customers;
+  - taking and assigning (assigning by a non-owner gives 403);
+  - more than 3 open requests gives 409; rate limits return 429;
+  - emails at the right moments, none for internal notes;
+  - audit has before and after.
 
-Spec: mục "Mô hình", "Quy tắc" (chuyển trạng thái), "Truy cập của khách", "Quyền", "Email", "Web".
+Spec: "Model", "Rules" (status transitions), "Customer access", "Permissions", "Email", "Web" sections.
 
-**Quyết định khi triển khai (2026-11-17):**
+**Implementation decisions (2026-11-17):**
 - Migration `20261117000700_support_requests`:
-  - enum `support_request_kind` (đủ năm loại), `support_request_status`, `support_author`;
-  - sequence mã yêu cầu bắt đầu từ 1001;
-  - bảng `support_request` có thêm `subject` (tiêu đề 1–200 ký tự, để danh sách đọc được) và `contact_email`/`contact_name`;
-  - bảng `support_message`.
-- Check DB:
-  - mọi loại trừ `other` có đơn; yêu cầu luôn có đơn hoặc tài khoản;
-  - `resolved_at` ↔ đã kết thúc;
-  - nhân viên tạo thì có nhân viên;
-  - tin của nhân viên có nhân viên; ghi chú nội bộ chỉ nhân viên viết.
+  - enums `support_request_kind` (all five types), `support_request_status`, `support_author`;
+  - the request number sequence starts at 1001;
+  - the `support_request` table also has `subject` (a title of 1–200 characters, to make the list readable) and `contact_email`/`contact_name`;
+  - the `support_message` table.
+- DB checks:
+  - every type except `other` has an order; a request always has an order or an account;
+  - `resolved_at` ↔ finished;
+  - staff-created requests have a staff member;
+  - staff messages have a staff member; internal notes are written only by staff.
 - `api/src/support/support.ts`:
-  - tạo yêu cầu khóa đơn (hay dòng khách với yêu cầu không gắn đơn) `FOR UPDATE` rồi đếm yêu cầu đang mở. Giới hạn 3 áp cả cho yêu cầu không gắn đơn của một tài khoản;
-  - mọi thay đổi khác khóa dòng yêu cầu;
-  - nhận việc chuyển yêu cầu `new` thành `in_progress`. Yêu cầu người khác đã nhận thì 409 (owner giao lại);
-  - giao việc kiểm người được giao còn hoạt động và có `support.handle`.
-- Nhân viên trả lời và chuyển trạng thái trong một lời gọi (`/reply` với `message`, `internal`, `status`):
-  - có tin gửi khách thì gửi một email "đã trả lời", kèm câu kết thúc nếu đóng cùng lúc;
-  - chỉ đóng thì gửi email "đã xong" hoặc "không được chấp nhận";
-  - ghi chú nội bộ không gửi email;
-  - không có tin và trạng thái không đổi thì không ghi gì, kể cả audit.
-- Truy cập của khách:
-  - một bộ route dùng chung cho hai đường (`support-customer.ts`), chỉ khác phạm vi;
-  - tài khoản thấy yêu cầu của mình và yêu cầu của các đơn đã gắn vào tài khoản;
-  - token đơn thấy yêu cầu của đơn;
-  - yêu cầu của người khác là 404.
+  - creating a request locks the order (or the customer row for requests without an order) `FOR UPDATE` then counts open requests. The limit of 3 also applies to an account's requests without an order;
+  - every other change locks the request row;
+  - taking moves a `new` request to `in_progress`. A request already taken by someone else gives 409 (the owner reassigns);
+  - assigning checks that the assignee is active and has `support.handle`.
+- Staff reply and change status in one call (`/reply` with `message`, `internal`, `status`):
+  - with a message to the customer, one "replied" email is sent, with a closing sentence if it closes at the same time;
+  - closing only sends a "resolved" or "not accepted" email;
+  - internal notes send no email;
+  - with no message and no status change nothing is written, not even audit.
+- Customer access:
+  - one set of routes shared by both paths (`support-customer.ts`), differing only in scope;
+  - an account sees its own requests and those of orders linked to the account;
+  - an order token sees the order's requests;
+  - other people's requests are 404.
 
-  `CreateSupportRequest` có `orderCode` tùy chọn để trang đơn trong tài khoản gắn yêu cầu vào đơn của chính khách. Đơn của người khác thì 404.
-- Khách thấy tin của nhân viên dưới tên "Cửa hàng", không thấy tên nhân viên.
-- Link trong email:
-  - yêu cầu có tài khoản: `/tai-khoan/yeu-cau/<mã>`;
-  - yêu cầu vãng lai: `/yeu-cau/<mã>?don=<mã đơn>&token=…` (token tra cứu đơn mới, chỉ lưu hash).
+  `CreateSupportRequest` has an optional `orderCode` so the order page in the account can attach the request to the customer's own order. Someone else's order gives 404.
+- Customers see staff messages under the name "Cửa hàng" (the shop), never the staff member's name.
+- Email links:
+  - requests with an account: `/tai-khoan/yeu-cau/<number>`;
+  - guest requests: `/yeu-cau/<number>?don=<order number>&token=…` (a fresh order lookup token, only its hash stored).
 
-  Không đặt dưới `/don-hang/<mã>/…`: Nuxt sẽ biến trang đơn thành trang cha.
-- Tạo yêu cầu chỉ nhận `kind: 'other'` ở ticket này (các loại khác trả 400). Ticket 03–06 mở rộng schema cùng phần xử lý.
-- Giới hạn tần suất: `support-create:ip` 5/giờ, `support-message:request` 20/giờ.
+  Not placed under `/don-hang/<number>/…`: Nuxt would turn the order page into a parent page.
+- Request creation accepts only `kind: 'other'` in this ticket (other types give 400). Tickets 03–06 extend the schema along with their handling.
+- Rate limits: `support-create:ip` 5 per hour, `support-message:request` 20 per hour.
 - Admin:
-  - danh sách mặc định "chưa kết thúc", cũ trước; lọc theo trạng thái (cả `open`, `awaiting_staff`), loại, `assignee` (id hay `me`), `unassigned`, `orderCode`;
-  - giao việc dùng danh sách nhân sự (chỉ owner đọc được), nên ô giao chỉ hiện với owner;
-  - `AdminOrder.supportRequests` cho khối yêu cầu ở chi tiết đơn.
-- Bảng điều khiển có hai số "Yêu cầu chưa ai nhận" và "Yêu cầu chờ nhân viên". Hai link có query nên kiểm quyền theo trang gốc (`gate`): `canOpen` so khớp nguyên chuỗi đường dẫn với menu, nên link có query sẽ không tìm thấy mục menu và hiện cho mọi người.
+  - the list defaults to "not finished", oldest first; filters by status (including `open`, `awaiting_staff`), type, `assignee` (id or `me`), `unassigned`, `orderCode`;
+  - assigning uses the staff list (readable only by the owner), so the assign field shows only for the owner;
+  - `AdminOrder.supportRequests` for the request block on order detail.
+- The dashboard has two counts, "Yêu cầu chưa ai nhận" (unassigned requests) and "Yêu cầu chờ nhân viên" (requests waiting on staff). Both links carry a query, so permission is checked against the base page (`gate`): `canOpen` matches the whole path string against the menu, so a link with a query would find no menu item and show for everyone.
 - Web:
-  - `utils/supportClient.ts` (client cho hai đường), `SupportRequests.vue` (danh sách và form), `SupportThread.vue` (chuỗi tin và ô trả lời);
-  - trang `/yeu-cau/[code]`, `/tai-khoan/yeu-cau/[code]`;
-  - khối yêu cầu ở hai trang đơn và trang tài khoản;
-  - admin: `/admin/support` (danh sách, chi tiết, tạo hộ), mục menu, khối ở chi tiết đơn.
-- Test `api/test/support-requests.test.ts` (12 test).
-- Kết quả: 12 test mới qua; cả bộ test API 656/656. Chưa chạy thử giao diện trên trình duyệt; E2E ở ticket 07.
+  - `utils/supportClient.ts` (client for both paths), `SupportRequests.vue` (list and form), `SupportThread.vue` (thread and reply box);
+  - pages `/yeu-cau/[code]`, `/tai-khoan/yeu-cau/[code]`;
+  - request blocks on both order pages and the account page;
+  - admin: `/admin/support` (list, detail, create on behalf), a menu entry, the block on order detail.
+- Test `api/test/support-requests.test.ts` (12 tests).
+- Results: 12 new tests pass; the whole API suite 656/656. The UI has not been tried in a browser; E2E is in ticket 07.
 
-**Bổ sung sau review (2026-11-18):**
-- Trang tạo hộ `/admin/support/new` tạo được mọi loại như khách tự gửi. Nhập mã đơn thì trang tải đơn và chỉ hiện các loại đơn đó cho phép: hủy khi `canRequestCancel`; trả, đổi, bảo hành khi đơn đã giao xong. Phần chọn dòng dùng chung component `SupportLinesPicker` với form của khách. Gợi ý đổi cho nhân viên lấy từ `GET /api/admin/support-requests/exchange-options?orderCode=` (`support.handle`).
-- Yêu cầu không gắn đơn lấy tên liên hệ từ địa chỉ nhận hàng gần nhất của tài khoản (`findSupportCustomer`), vì tài khoản không có tên. Chưa từng đặt mua thì để trống.
+**Added after review (2026-11-18):**
+- The create-on-behalf page `/admin/support/new` can create every type, as customers can. Entering an order number loads the order and shows only the types it allows: cancel when `canRequestCancel`; return, exchange, warranty when the order has been delivered. Line selection shares the `SupportLinesPicker` component with the customer form. Exchange suggestions for staff come from `GET /api/admin/support-requests/exchange-options?orderCode=` (`support.handle`).
+- Requests without an order take the contact name from the account's latest shipping address (`findSupportCustomer`), since accounts have no name. With no order ever placed it stays empty.

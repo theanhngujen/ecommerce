@@ -1,39 +1,39 @@
-# 03: Yêu cầu hủy đơn
+# 03: Cancellation requests
 
 **What to build:**
-- Khách đã trả hoặc đã cọc gửi được yêu cầu hủy đơn khi hàng chưa giao đi.
-- Nhân viên mở thao tác hủy của M6a ngay từ yêu cầu. Đơn hủy xong thì yêu cầu tự đóng.
+- Customers who have paid or paid a deposit can send a cancellation request while the goods have not been shipped.
+- Staff open the M6a cancel action straight from the request. Once the order is cancelled the request closes itself.
 
 **Blocked by:** 01
 
 **Status:** resolved
 
-- [x] Tạo yêu cầu loại `cancel`: chỉ khi đơn `processing`, đã nhận tiền (`paid` hoặc `deposit_paid`) và chưa bàn giao (`not_prepared`, `preparing`). Không thỏa thì 409 kèm lý do. Đơn chưa trả thì khách dùng nút hủy sẵn có.
-- [x] `cancelPaidOrder` thành công thì mọi yêu cầu `cancel` đang mở của đơn sang `resolved`, kèm một tin hệ thống ("Đơn đã được hủy"), trong cùng transaction. Email "đã xong" của yêu cầu không gửi, vì khách đã nhận email "Đơn đã hủy".
+- [x] Creating a `cancel` request: only when the order is `processing`, has received money (`paid` or `deposit_paid`) and is not yet handed over (`not_prepared`, `preparing`). Otherwise 409 with the reason. For unpaid orders the customer uses the existing cancel button.
+- [x] When `cancelPaidOrder` succeeds, every open `cancel` request of the order moves to `resolved`, with a system message ("Đơn đã được hủy", the order has been cancelled), in the same transaction. The request's "resolved" email is not sent, since the customer already got the "Đơn đã hủy" (order cancelled) email.
 - [x] Web:
-  - form gửi yêu cầu chỉ hiện loại "Hủy đơn" khi đủ điều kiện;
-  - trang yêu cầu ở admin có nút mở `AdminCancelPaidForm` của đơn (người có `order.cancel_paid`).
-- [x] Test:
-  - gửi được và không gửi được theo từng trạng thái đơn;
-  - hủy đơn đóng yêu cầu và có tin hệ thống;
-  - đơn đã bàn giao thì yêu cầu vẫn mở để nhân viên trả lời.
+  - the request form shows the "Hủy đơn" (cancel order) type only when the conditions hold;
+  - the admin request page has a button opening the order's `AdminCancelPaidForm` (for users with `order.cancel_paid`).
+- [x] Tests:
+  - can and cannot be sent for each order state;
+  - cancelling the order closes the request with a system message;
+  - when the order has been handed over, the request stays open for staff to reply.
 
-Spec: mục "Quy tắc" (hủy đơn).
+Spec: "Rules" section (cancel order).
 
-**Quyết định khi triển khai (2026-11-17):**
-- Điều kiện gửi yêu cầu hủy là hàm `canRequestCancel` trong `shared/src/orders.ts`, dùng chung cho API (lúc tạo) và web (hiện loại "Hủy đơn"): đơn `processing`, `paid` hoặc `deposit_paid`, `not_prepared` hoặc `preparing`. Hàm nằm ở `orders.ts` vì `orders.ts` đã import `support.ts`; đặt ngược lại sẽ thành import vòng.
-- `createSupportRequest`: đọc trạng thái đơn dưới chính khóa `FOR UPDATE` dùng để đếm yêu cầu mở. Sai điều kiện thì 409, kèm lời hướng dẫn: đơn chưa trả thì tự hủy, đã giao thì gửi yêu cầu trả hàng. Mọi loại trừ `other` không có đơn thì 400.
-- `CreatableSupportKind` (`other`, `cancel`) dùng cho cả khách và nhân viên tạo hộ. Nhân viên tạo hộ yêu cầu hủy mà không có mã đơn thì 400.
-- `resolveCancelRequests` chạy trong transaction của `cancelPaidOrder`:
-  - các yêu cầu hủy đang mở của đơn thành `resolved`, kèm tin hệ thống;
-  - không gửi email "đã xong", vì khách đã nhận email "Đơn đã hủy";
-  - đơn có sự kiện mới `support_resolved` với mã các yêu cầu đã đóng.
+**Implementation decisions (2026-11-17):**
+- The condition for sending a cancellation request is the function `canRequestCancel` in `shared/src/orders.ts`, shared by the API (at creation) and the web (showing the "Hủy đơn" type): the order is `processing`, `paid` or `deposit_paid`, `not_prepared` or `preparing`. The function lives in `orders.ts` because `orders.ts` already imports `support.ts`; the other way round would be a circular import.
+- `createSupportRequest`: reads the order state under the same `FOR UPDATE` lock used to count open requests. Failing the condition gives 409, with guidance: unpaid orders can be cancelled by the customer, delivered orders should send a return request. Every type except `other` without an order gives 400.
+- `CreatableSupportKind` (`other`, `cancel`) is used for both customers and staff creating on behalf. Staff creating a cancellation request without an order number gives 400.
+- `resolveCancelRequests` runs in the `cancelPaidOrder` transaction:
+  - the order's open cancellation requests become `resolved`, with a system message;
+  - no "resolved" email, since the customer already got the "Đơn đã hủy" email;
+  - the order gets a new event `support_resolved` with the numbers of the closed requests.
 
-  Cách này áp cho mọi đường hủy đơn đã nhận tiền, kể cả hủy hàng loạt (ticket 04 của M6a).
-- Đơn bàn giao sau khi khách gửi thì yêu cầu vẫn mở; nhân viên trả lời rồi đóng.
+  This applies to every path that cancels orders that have received money, including bulk cancellation (M6a ticket 04).
+- If the order is handed over after the customer sent the request, the request stays open; staff reply and then close it.
 - Web:
-  - `SupportRequests` có prop `canCancel`; khi đúng thì form có ô chọn "Hủy đơn đã thanh toán". Hai trang đơn truyền `canRequestCancel(order)`; trang tài khoản (không gắn đơn) thì không;
-  - trang yêu cầu ở admin có khối "Khách xin hủy đơn" (người có `order.cancel_paid`). Bấm "Hủy đơn" thì nạp `AdminOrder` và mở `AdminCancelPaidForm` của M6a. Đơn không còn hủy được thì báo để nhân viên trả lời khách. Hủy xong thì nạp lại yêu cầu (đã tự đóng);
-  - nhãn cho sự kiện `support_resolved`.
-- Test `api/test/support-cancel.test.ts` (5 test). Chưa chạy thử giao diện trên trình duyệt; E2E ở ticket 07.
-- Kết quả: 5 test mới qua; cả bộ test API 670/670.
+  - `SupportRequests` has a `canCancel` prop; when true the form has the option "Hủy đơn đã thanh toán" (cancel a paid order). Both order pages pass `canRequestCancel(order)`; the account page (no order) does not;
+  - the admin request page has a "Khách xin hủy đơn" (customer asks to cancel) block (for users with `order.cancel_paid`). Clicking "Hủy đơn" loads `AdminOrder` and opens M6a's `AdminCancelPaidForm`. If the order can no longer be cancelled, staff are told so they can reply to the customer. After cancelling, the request is reloaded (now closed by itself);
+  - a label for the `support_resolved` event.
+- Test `api/test/support-cancel.test.ts` (5 tests). The UI has not been tried in a browser; E2E is in ticket 07.
+- Results: 5 new tests pass; the whole API suite 670/670.
