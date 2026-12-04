@@ -1,101 +1,101 @@
-# Triển khai bản demo
+# Deploying the demo
 
-Bản demo chạy ở bốn nơi: ADR 0011 cho API, DB và ảnh, ADR 0021 cho web.
+The demo runs in four places: ADR 0011 covers the API, database and images; ADR 0021 covers the web.
 
-- **Web:** chạy trên Cloudflare Workers, deploy bằng `pnpm deploy:web` từ máy.
-- **API:** Render tự build lại khi push lên `main`. Hay không tự chạy, khi đó bấm "Manual deploy".
-- **Lần đầu dựng:** chạy wizard `bash scripts/deploy-demo.sh`. Wizard mở từng trang, hỏi từng giá trị và ghi vào `.env.deploy` (file này không commit).
+- **Web:** runs on Cloudflare Workers, deployed with `pnpm deploy:web` from a local machine.
+- **API:** Render rebuilds on every push to `main`. It often does not run on its own; then click "Manual deploy".
+- **First setup:** run the wizard `bash scripts/deploy-demo.sh`. The wizard opens each page, asks for each value and writes it to `.env.deploy` (this file is not committed).
 
 ```
-trình duyệt ──► Cloudflare Worker: web Nuxt (SSR) ── /api/* proxy ──► Render: API (api/Dockerfile) ──► Neon: Postgres (direct)
-                 └─ /admin/*: SPA tĩnh (admin/dist)
-                                                                     └──────────────────► Cloudflare R2: ảnh, chứng từ
-cron-job.org ──► https://<api>.onrender.com/healthz mỗi 10 phút, để API không ngủ
+browser ──► Cloudflare Worker: Nuxt web (SSR) ── /api/* proxy ──► Render: API (api/Dockerfile) ──► Neon: Postgres (direct)
+             └─ /admin/*: static SPA (admin/dist)
+                                                                 └──────────────────► Cloudflare R2: images, documents
+cron-job.org ──► https://<api>.onrender.com/healthz every 10 minutes, so the API does not sleep
 ```
 
-Bản đang chạy: web ở `https://shop.ateliere.workers.dev`, API ở `https://atelier-demo-api.onrender.com`.
+The live deployment: web at `https://shop.ateliere.workers.dev`, API at `https://atelier-demo-api.onrender.com`.
 
-## Biến môi trường
+## Environment variables
 
-| Nơi    | Biến                                                        | Giá trị                                                                       |
-| ------ | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Worker | `NUXT_API_BASE`                                             | `https://<api>.onrender.com`: proxy `/api` và SSR gọi thẳng API               |
-| Worker | `NUXT_PUBLIC_SITE_URL`                                      | `https://<worker>.<subdomain>.workers.dev`                                    |
-| Render | `DATABASE_URL`                                              | Connection string **direct** của Neon (không có `-pooler`), `sslmode=require` |
-| Render | `SITE_URL`                                                  | URL web (như `NUXT_PUBLIC_SITE_URL`): link trong email, trang VNPAY quay về   |
-| Render | `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`   | Endpoint S3 và API token của Cloudflare R2                                    |
-| Render | `R2_PUBLIC_BUCKET`, `R2_PRIVATE_BUCKET`, `MEDIA_PUBLIC_URL` | Tên hai bucket; URL công khai `https://pub-….r2.dev` của bucket public        |
-| Render | `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`                       | Khóa sandbox VNPAY                                                            |
-| Render | `BREVO_API_KEY`, `MAIL_FROM`                                | API key Brevo; người gửi đã xác minh trong Brevo, dạng `Atelier <email>`      |
-| Render | `PROXY_SECRET`                                              | Bằng Worker secret `NUXT_PROXY_SECRET`; giá trị trong `.env.deploy`           |
+| Where  | Variable                                                    | Value                                                                              |
+| ------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Worker | `NUXT_API_BASE`                                             | `https://<api>.onrender.com`: the `/api` proxy and SSR call the API directly       |
+| Worker | `NUXT_PUBLIC_SITE_URL`                                      | `https://<worker>.<subdomain>.workers.dev`                                         |
+| Render | `DATABASE_URL`                                              | Neon's **direct** connection string (without `-pooler`), `sslmode=require`         |
+| Render | `SITE_URL`                                                  | The web URL (same as `NUXT_PUBLIC_SITE_URL`): links in emails, VNPAY return page   |
+| Render | `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`   | S3 endpoint and API token of Cloudflare R2                                         |
+| Render | `R2_PUBLIC_BUCKET`, `R2_PRIVATE_BUCKET`, `MEDIA_PUBLIC_URL` | The two bucket names; the public URL `https://pub-….r2.dev` of the public bucket   |
+| Render | `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`                       | VNPAY sandbox keys                                                                 |
+| Render | `BREVO_API_KEY`, `MAIL_FROM`                                | Brevo API key; the sender verified in Brevo, in the form `Atelier <email>`         |
+| Render | `PROXY_SECRET`                                              | Equal to the Worker secret `NUXT_PROXY_SECRET`; the value is in `.env.deploy`      |
 
-Các biến cố định:
+Fixed variables:
 
-- **Của Worker:** nằm trong `web/wrangler.jsonc`, mục `vars`. Đổi xong thì deploy lại.
-- **Của Render:** nằm trong `render.yaml`.
-  - `JWT_SECRET`: Render tự sinh.
+- **Worker:** in `web/wrangler.jsonc`, under `vars`. Redeploy after changing them.
+- **Render:** in `render.yaml`.
+  - `JWT_SECRET`: generated by Render.
   - `TRUST_PROXY=5`, `MAIL_PROVIDER=brevo`, `STORAGE_PROVIDER=r2`, `VNPAY_ENV=sandbox`, `PAYMENT_SIMULATOR=allow`.
 
-## Web trên Cloudflare Workers
+## Web on Cloudflare Workers
 
 ```sh
-pnpm --filter @ecommerce/web exec wrangler login   # lần đầu trên máy
-pnpm deploy:web                                    # build web + admin rồi deploy
+pnpm --filter @ecommerce/web exec wrangler login   # first time on a machine
+pnpm deploy:web                                    # build web + admin, then deploy
 ```
 
-Những gì Worker làm:
+What the Worker does:
 
-- **`/api/*`:** `web/cloudflare/api-proxy.ts` chuyển sang `NUXT_API_BASE`, đặt `X-Forwarded-For` bằng IP thật của khách (lấy từ `CF-Connecting-IP`) và gửi kèm khóa `X-Proxy-Secret`. API chỉ tin `X-Forwarded-For` khi khóa khớp, nên ai gọi thẳng `onrender.com` không giả được IP.
-- **Khóa proxy:** Worker secret `NUXT_PROXY_SECRET`, đặt bằng `pnpm --filter @ecommerce/web exec wrangler secret put NUXT_PROXY_SECRET`. Đặt cho Worker và deploy web **trước**, rồi mới đặt `PROXY_SECRET` (cùng giá trị) trên Render.
-- **`/admin/*`:** file tĩnh do Workers assets trả. Đường dẫn của SPA thì `web/cloudflare/admin-fallback.ts` trả trang admin.
-- **Cùng origin:** admin và `/api` dùng chung origin, nên refresh cookie của nhân viên vẫn chạy, không cần CORS.
+- **`/api/*`:** `web/cloudflare/api-proxy.ts` forwards to `NUXT_API_BASE`, sets `X-Forwarded-For` to the customer's real IP (from `CF-Connecting-IP`) and sends the `X-Proxy-Secret` key. The API trusts `X-Forwarded-For` only when the key matches, so anyone calling `onrender.com` directly cannot fake an IP.
+- **Proxy key:** the Worker secret `NUXT_PROXY_SECRET`, set with `pnpm --filter @ecommerce/web exec wrangler secret put NUXT_PROXY_SECRET`. Set it on the Worker and deploy the web **first**, then set `PROXY_SECRET` (same value) on Render.
+- **`/admin/*`:** static files served by Workers assets. For SPA routes, `web/cloudflare/admin-fallback.ts` returns the admin page.
+- **Same origin:** the admin and `/api` share one origin, so staff cookie refresh keeps working without CORS.
 
-Lần đầu, tài khoản Cloudflare phải có subdomain `workers.dev`: Workers & Pages → Subdomain.
+The first time, the Cloudflare account needs a `workers.dev` subdomain: Workers & Pages → Subdomain.
 
-**Tự deploy khi merge (tùy chọn):** vào Worker `shop` → Settings → Builds → nối repo GitHub, nhánh `main`. Điền:
+**Deploy on merge (optional):** open the `shop` Worker → Settings → Builds → connect the GitHub repo, branch `main`. Fill in:
 
 - Build command: `node scripts/build-web-cloudflare.ts`
 - Deploy command: `pnpm --filter @ecommerce/web exec wrangler deploy`
-- Root directory: gốc repo
+- Root directory: the repo root
 
-## Chủ shop và dữ liệu mẫu
+## Owner account and demo data
 
-Chạy từ máy, nhắm vào DB và site của bản deploy:
+Run from a local machine, targeting the deployment's database and site:
 
 ```sh
 cd api
-DATABASE_URL='<neon direct>' OWNER_EMAIL=... OWNER_PASSWORD='<≥12 ký tự>' OWNER_NAME='Chủ shop' pnpm seed:owner
+DATABASE_URL='<neon direct>' OWNER_EMAIL=... OWNER_PASSWORD='<≥12 characters>' OWNER_NAME='Chủ shop' pnpm seed:owner
 cd ..
 DEMO_SEED_BASE_URL=https://<web> OWNER_EMAIL=... OWNER_PASSWORD=... node scripts/demo-seed.ts
 ```
 
-Mật khẩu demo ghi trong `scripts/demo-seed.ts` chỉ dùng cho máy local. Repo công khai, nên bản deploy phải có mật khẩu riêng.
+The demo passwords written in `scripts/demo-seed.ts` are only for local machines. The repo is public, so the deployment needs its own passwords.
 
 ## VNPAY sandbox
 
-- **Trang quay về:** VNPAY đưa khách về `<SITE_URL>/don-hang/<mã>?ket-qua=1`. URL này đi theo từng đơn nên không phải khai.
-- **IPN:** khai `https://<api>.onrender.com/api/payments/vnpay/ipn` với VNPAY, nếu trang merchant sandbox có mục đó. Không khai thì trang quay về vẫn ghi nhận được (`docs/vnpay.md`).
+- **Return page:** VNPAY sends the customer to `<SITE_URL>/don-hang/<code>?ket-qua=1`. This URL is passed per order, so nothing needs registering.
+- **IPN:** register `https://<api>.onrender.com/api/payments/vnpay/ipn` with VNPAY, if the sandbox merchant page has that option. Without it, the return page still records payments (`docs/vnpay.md`).
 
-## Vận hành
+## Operations
 
-- **Xem log của API:** dashboard Render.
-- **Xem log của web:** dashboard Cloudflare → Worker → Logs, hoặc `pnpm --filter @ecommerce/web exec wrangler tail`. Log có CPU time của từng request.
-- **Email:** gửi thật qua Brevo (ADR 0020).
-  - Thư gửi lỗi thì log Render có dòng `Brevo trả …`.
-  - Trang Transactional → Logs của Brevo cho biết thư đã tới đâu.
-- **Deploy lại:**
+- **API logs:** the Render dashboard.
+- **Web logs:** Cloudflare dashboard → Worker → Logs, or `pnpm --filter @ecommerce/web exec wrangler tail`. The logs include the CPU time of each request.
+- **Email:** sent for real through Brevo (ADR 0020).
+  - When sending fails, the Render log has a line `Brevo trả …`.
+  - Brevo's Transactional → Logs page shows where each email went.
+- **Redeploying:**
   - Web: `pnpm deploy:web`.
-  - API: push lên `main`, hoặc bấm "Manual deploy" trên Render.
-  - Migration chạy mỗi lần API khởi động. Nếu không có migration mới thì nó không làm gì.
+  - API: push to `main`, or click "Manual deploy" on Render.
+  - Migrations run every time the API starts. With no new migration they do nothing.
 
-## Giới hạn
+## Limits
 
 - **Render Free:**
-  - Ngủ sau 15 phút nếu ping ngừng, mất khoảng 1 phút để bật lại. Trong lúc đó job hủy đơn và email bị dừng.
-  - Có thể khởi động lại service bất kỳ lúc nào.
+  - Sleeps after 15 minutes if the ping stops, and takes about a minute to wake. Meanwhile the order cancellation job and emails pause.
+  - The service may restart at any time.
 - **Workers Free:**
-  - 100.000 request mỗi ngày.
-  - 10 ms CPU mỗi request. SSR dùng 11–44 ms (ADR 0021). Nếu khách gặp lỗi 1102 thì lên Workers Paid (5 USD/tháng).
-- **Neon:** 100 CU-giờ mỗi tháng.
-- **Brevo Free:** 300 thư mỗi ngày.
-- **Không bán thật:** thanh toán là sandbox. Bán thật thì theo kế hoạch VPS hoặc lên gói trả phí.
+  - 100,000 requests per day.
+  - 10 ms of CPU per request. SSR uses 11–44 ms (ADR 0021). If customers see error 1102, move to Workers Paid (5 USD/month).
+- **Neon:** 100 CU-hours per month.
+- **Brevo Free:** 300 emails per day.
+- **No real sales:** payments are sandbox. Selling for real follows the VPS plan or a paid plan.

@@ -1,301 +1,301 @@
-# Tổng quan dự án thương mại điện tử thời trang thương hiệu nhập khẩu
+# Project overview: e-commerce for imported brand-name fashion
 
-> Tài liệu định hướng sản phẩm và nghiệp vụ, dùng để thống nhất phạm vi với chủ doanh nghiệp và đội ngũ triển khai. Đây chưa phải đặc tả kỹ thuật hoặc chính sách bán hàng đã ban hành.
+> A product and business direction document, used to agree the scope with the business owner and the delivery team. It is not yet a technical specification or an issued sales policy.
 
-## 1. Định hướng và mục tiêu
+## 1. Direction and goals
 
-Dự án xây dựng website bán lẻ cho một doanh nghiệp chuyên nhập khẩu và trực tiếp bán giày, dép, quần áo, đồng hồ, túi xách và nước hoa từ các thương hiệu nổi tiếng. Doanh nghiệp quản lý hàng hóa, giá bán, đơn hàng và dịch vụ sau bán; không vận hành sàn cho nhiều nhà bán.
+The project builds a retail website for a business that imports and directly sells shoes, sandals, clothing, watches, handbags and perfume from well-known brands. The business manages the goods, prices, orders and after-sales service; it does not run a marketplace for many sellers.
 
-Website phục vụ khách hàng tại Việt Nam, sử dụng tiếng Việt, giá VND và giao hàng trong nước. Hai hình thức bán hàng cùng tồn tại: **hàng có sẵn trong kho** và **hàng đặt trước, khách đặt cọc trực tiếp trên website**.
+The website serves customers in Vietnam, in Vietnamese, with prices in VND and domestic delivery. Two ways of selling coexist: **in-stock goods** and **pre-order goods, with the customer paying a deposit directly on the website**.
 
-Định hướng trải nghiệm là giúp khách **tin vào nguồn gốc sản phẩm, chọn đúng mặt hàng và hiểu rõ điều kiện mua**. Website vừa là nơi giới thiệu hàng hóa, vừa là kênh giao dịch và công cụ vận hành cho doanh nghiệp.
+The experience aims to help customers **trust the origin of the goods, choose the right item and understand the terms of purchase**. The website is at once a showcase for the goods, a sales channel and an operations tool for the business.
 
-| Mục tiêu                   | Giá trị cần đạt                                                                                |
-| -------------------------- | ---------------------------------------------------------------------------------------------- |
-| Tạo sự tin tưởng           | Thông tin sản phẩm, nguồn gốc, giá và chính sách hậu mãi rõ ràng, có căn cứ                    |
-| Giúp khách lựa chọn        | Dễ tìm theo thương hiệu, nhu cầu, ngân sách và thuộc tính; có hướng dẫn chọn và chatbot hỗ trợ |
-| Hoàn tất mua hàng          | Khách biết mua gì, cần trả bao nhiêu, khi nào dự kiến nhận hàng và cách theo dõi               |
-| Giảm thao tác thủ công     | Nhân viên quản lý tập trung tồn kho, tiền đã nhận, đơn hàng và tiến độ nhập                    |
-| Duy trì quan hệ khách hàng | Có lịch sử mua, chăm sóc sau bán; phát triển điểm thưởng ở giai đoạn tiếp theo                 |
+| Goal                         | What it must achieve                                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Build trust                  | Clear, grounded information about products, origin, prices and after-sales policies                  |
+| Help customers choose        | Easy search by brand, need, budget and attributes; buying guides and chatbot support                 |
+| Complete the purchase        | Customers know what they buy, how much to pay, when they can expect the goods and how to track them  |
+| Reduce manual work           | Staff manage stock, money received, orders and import progress in one place                         |
+| Keep customer relationships  | Purchase history and after-sales care; loyalty points developed in a later phase                     |
 
-Phiên bản mở bán tập trung vào mua hàng, đặt trước, thanh toán, voucher và chatbot AI cơ bản. Tích/đổi điểm được triển khai sau khi luồng bán hàng ổn định.
+The launch version focuses on purchasing, pre-orders, payment, vouchers and a basic AI chatbot. Earning and redeeming points comes after the sales flow is stable.
 
-## 2. Người dùng và trách nhiệm
+## 2. Users and responsibilities
 
-| Nhóm người dùng                   | Nhu cầu và phạm vi sử dụng                                                                                                        |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Khách mua hàng                    | Xem và tìm sản phẩm, chọn biến thể, mua hoặc đặt trước, thanh toán, theo dõi đơn và gửi yêu cầu hỗ trợ                            |
-| Nhân viên bán hàng/chăm sóc khách | Tư vấn, theo dõi đơn và yêu cầu hỗ trợ, cập nhật tiến độ nhập, tiếp nhận đổi trả/bảo hành và các cuộc trò chuyện được chuyển tiếp |
-| Nhân viên kho                     | Nhập kho, quản lý số lượng từng biến thể, kiểm tra hàng về, chuẩn bị hàng và cập nhật bàn giao vận chuyển                         |
-| Chủ doanh nghiệp/quản trị viên    | Quản lý nhân viên và quyền truy cập, giá bán, chương trình khuyến mãi, chính sách, phê duyệt ngoại lệ và xem báo cáo              |
+| User group                          | Needs and scope of use                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Shoppers                            | Browse and search products, choose a variant, buy or pre-order, pay, track orders and send support requests               |
+| Sales / customer care staff         | Advise, follow orders and support requests, update import progress, handle returns/warranty and conversations handed over |
+| Warehouse staff                     | Receive stock, manage quantities per variant, check arriving goods, prepare goods and record handover to the carrier      |
+| Business owner / administrator      | Manage staff and access, prices, promotions, policies, approve exceptions and read reports                                |
 
-Một người có thể đảm nhiệm nhiều vai trò trong giai đoạn đầu. Quyền sửa giá, điều chỉnh tồn và xử lý hoàn tiền cần được cấp rõ ràng, có lịch sử thao tác để tra cứu.
+One person may hold several roles at first. Permission to change prices, adjust stock and handle refunds must be granted explicitly, with a history of actions for later lookup.
 
-Khách được xem danh mục và hỏi thông tin sản phẩm mà không cần đăng nhập. Tài khoản khách hàng phục vụ quản lý thông tin nhận hàng, lịch sử mua và quyền lợi sau này; cách xác minh khi tra cứu đơn cần bảo vệ thông tin người nhận.
+Customers can browse the catalog and ask about products without signing in. A customer account serves delivery details, purchase history and future benefits; verification when looking up an order must protect the recipient's information.
 
-## 3. Danh mục và mô hình hàng hóa
+## 3. Catalog and goods model
 
-### 3.1. Sản phẩm và biến thể
+### 3.1. Products and variants
 
-Mỗi sản phẩm có thương hiệu, danh mục, tên, hình ảnh, mô tả, hướng dẫn sử dụng/bảo quản và chính sách áp dụng. Các thuộc tính riêng cần phù hợp với từng nhóm hàng, tránh bắt mọi sản phẩm dùng chung một bộ thông tin.
+Each product has a brand, category, name, images, description, usage/care instructions and applicable policies. Specific attributes must fit each product type, rather than forcing every product into one shared set of fields.
 
-| Nhóm hàng | Thông tin đặc trưng cần hỗ trợ                                                     |
-| --------- | ---------------------------------------------------------------------------------- |
-| Giày, dép | Size và hệ size, màu, chất liệu, hướng dẫn đo/chọn kích cỡ                         |
-| Quần áo   | Size, màu, chất liệu, phom dáng, bảng kích thước                                   |
-| Đồng hồ   | Mã mẫu, kích thước mặt, chất liệu, loại bộ máy và thông tin bảo hành được xác nhận |
-| Túi xách  | Kích thước, màu, chất liệu, kiểu dáng và phụ kiện đi kèm                           |
-| Nước hoa  | Dung tích, nồng độ, nhóm hương, dạng đóng gói và hướng dẫn bảo quản                |
+| Product type      | Specific information to support                                                     |
+| ----------------- | ----------------------------------------------------------------------------------- |
+| Shoes, sandals    | Size and size system, colour, material, how to measure/choose a size                |
+| Clothing          | Size, colour, material, fit, size chart                                             |
+| Watches           | Model code, case size, material, movement type and confirmed warranty information   |
+| Handbags          | Dimensions, colour, material, style and included accessories                        |
+| Perfume           | Volume, concentration, scent family, packaging and storage instructions             |
 
-**Biến thể** là lựa chọn cụ thể khách mua, chẳng hạn một đôi giày màu đen size 40 hoặc một chai nước hoa dung tích 100 ml. Giá, mã hàng và số lượng tồn được quản lý ở cấp biến thể khi có khác biệt. Không dùng số lượng chung của sản phẩm để kết luận mọi size/màu đều còn hàng.
+A **variant** is the specific choice a customer buys, for example a pair of black shoes in size 40 or a 100 ml bottle of perfume. Price, item code and stock are managed at variant level when they differ. The product's overall quantity must never be used to conclude that every size/colour is in stock.
 
-### 3.2. Hình thức bán và khả năng cung ứng
+### 3.2. Ways of selling and supply
 
-- **Hàng có sẵn:** thể hiện số lượng có thể bán từ kho, thời gian xử lý và giao hàng dự kiến.
-- **Hàng đặt trước:** thể hiện khả năng nhận đặt, giá đã công bố, mức cọc, số tiền còn phải trả, thời gian giao dự kiến và điều kiện hủy/hoàn.
-- **Hàng tạm hết hoặc ngừng nhận đặt:** hiển thị rõ tình trạng; không tự chuyển hàng hết kho thành hàng đặt trước nếu doanh nghiệp chưa mở hình thức này.
+- **In stock:** shows the quantity available to sell from the warehouse, processing time and expected delivery.
+- **Pre-order:** shows whether orders are accepted, the published price, the deposit, the amount still to pay, the expected delivery time and the cancellation/refund terms.
+- **Temporarily out of stock or no longer accepting orders:** the status is shown clearly; out-of-stock goods are never automatically turned into pre-order goods unless the business has opened that option.
 
-Cùng một mẫu có thể có hàng sẵn và hàng đặt trước. Lựa chọn của khách phải được ghi rõ trong đơn để nhân viên biết nguồn cung và lời hẹn giao tương ứng. Chỉ mở nhận cọc khi doanh nghiệp đã kiểm tra khả năng cung ứng và thiết lập điều kiện bán.
+The same model can be both in stock and on pre-order. The customer's choice must be recorded clearly on the order so staff know the supply source and the delivery promise that goes with it. Deposits are accepted only after the business has checked supply and set the terms of sale.
 
-### 3.3. Nguồn gốc và cam kết
+### 3.3. Origin and commitments
 
-Website cần có nội dung về doanh nghiệp, quy trình nhập/kiểm tra hàng, tình trạng sản phẩm và chính sách sau bán. Chứng từ hoặc bằng chứng nguồn hàng được lưu phục vụ đối chiếu; phần công khai do doanh nghiệp duyệt, không tự công khai tài liệu nội bộ hoặc thông tin của đối tác.
+The website needs content about the business, its import/inspection process, the condition of products and after-sales policies. Documents or evidence of the source of goods are stored for cross-checking; what is made public is approved by the business, and internal documents or partner information are never published automatically.
 
-Phân biệt **thông tin do doanh nghiệp công bố** với **cam kết có bằng chứng xác nhận**. Không mặc định doanh nghiệp là đại lý được thương hiệu ủy quyền; không tự gắn bảo hành chính hãng hay bảo hành quốc tế cho mọi sản phẩm. Chatbot sử dụng cùng nội dung đã được duyệt.
+Distinguish **information published by the business** from **commitments backed by evidence**. Do not assume the business is a brand-authorised dealer; do not attach an official or international warranty to every product. The chatbot uses the same approved content.
 
-## 4. Phạm vi phiên bản mở bán
+## 4. Scope of the launch version
 
-| Nhóm chức năng            | Khả năng trong giai đoạn 1                                                                                                 |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Khám phá sản phẩm         | Danh mục, thương hiệu, tìm kiếm theo tên/mã, bộ lọc giá, hình thức bán và thuộc tính theo nhóm hàng                        |
-| Chi tiết sản phẩm         | Hình ảnh, thông tin nguồn gốc, biến thể, giá, tình trạng hàng, hướng dẫn chọn/bảo quản, chính sách đổi trả/bảo hành        |
-| Giỏ hàng và đặt mua       | Chọn biến thể/số lượng, thông tin người nhận, phí giao hàng, voucher, kiểm tra lại giá và khả năng cung ứng trước xác nhận |
-| Hàng đặt trước            | Công bố điều kiện, thu cọc trên website, theo dõi nhập hàng, thông báo hàng về và thu phần còn lại                         |
-| Thanh toán                | Theo dõi tiền đã nhận/còn phải thu, lịch sử giao dịch, truy vấn giao dịch chưa rõ kết quả và quản lý hoàn tiền             |
-| Tài khoản và theo dõi đơn | Thông tin nhận hàng, lịch sử mua, trạng thái đơn và yêu cầu hỗ trợ; xác minh quyền truy cập thông tin đơn                  |
-| Kho và đơn hàng           | Quản lý mã hàng, tồn theo biến thể, nhập/điều chỉnh kho, chuẩn bị hàng và bàn giao vận chuyển                              |
-| Voucher                   | Giảm theo số tiền hoặc tỷ lệ, thời hạn, điều kiện áp dụng và giới hạn sử dụng                                              |
-| Chăm sóc khách            | Thông báo thay đổi quan trọng, tiếp nhận đổi trả/bảo hành và yêu cầu được chuyển từ chatbot                                |
-| Chatbot AI                | Tìm/gợi ý sản phẩm, giải thích thông tin và chính sách, chuyển nhân viên khi cần                                           |
-| Quản trị và báo cáo       | Phân quyền, lịch sử thao tác, tổng hợp bán hàng, giao dịch, tiền cọc, số còn phải thu và đơn cần xử lý                     |
+| Feature group              | Capabilities in phase 1                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Product discovery          | Categories, brands, search by name/code, filters for price, way of selling and attributes per product type               |
+| Product detail             | Images, origin information, variants, price, availability, choosing/care guides, return/warranty policies               |
+| Cart and checkout          | Choose variant/quantity, recipient details, shipping fee, voucher, recheck of price and supply before confirmation       |
+| Pre-orders                 | Publish terms, take deposits on the website, track imports, notify arrival and collect the remainder                     |
+| Payment                    | Track money received/still due, transaction history, query transactions with unclear outcomes and manage refunds         |
+| Account and order tracking | Delivery details, purchase history, order status and support requests; verified access to order information             |
+| Warehouse and orders       | Item codes, stock per variant, receiving/adjusting stock, preparing goods and handing over to carriers                   |
+| Vouchers                   | Fixed-amount or percentage discounts, validity period, conditions and usage limits                                        |
+| Customer care              | Notices of important changes, return/warranty intake and requests handed over from the chatbot                           |
+| AI chatbot                 | Find/suggest products, explain information and policies, hand over to staff when needed                                  |
+| Administration and reports | Permissions, action history, sales summaries, transactions, deposits, amounts still due and orders needing action        |
 
-Giai đoạn đầu cho phép nhân viên cập nhật tiến độ nhập và mã vận đơn trên trang quản trị. Không yêu cầu tự động kết nối nhà cung cấp hoặc đơn vị vận chuyển để có thể vận hành bản mở bán.
+In the first phase, staff may update import progress and tracking numbers in the admin. Automatic connections to suppliers or carriers are not required to run the launch version.
 
-Chưa đưa vào giai đoạn 1: tích/đổi điểm, ứng dụng di động riêng, sàn nhiều nhà bán, thanh toán đa tiền tệ, quản lý nhiều kho và AI tự thực hiện giao dịch.
+Not in phase 1: earning/redeeming points, a separate mobile app, a multi-seller marketplace, multi-currency payment, multiple warehouses and AI that completes transactions on its own.
 
-## 5. Các luồng nghiệp vụ chính
+## 5. Main business flows
 
-### 5.1. Mua hàng có sẵn
-
-```mermaid
-flowchart LR
-    A[Chọn sản phẩm và biến thể] --> B[Kiểm tra tồn và giá]
-    B --> C[Nhập thông tin nhận hàng]
-    C --> D[Xem phí giao và voucher]
-    D --> E[Xác nhận đơn và thanh toán]
-    E --> F[Chuẩn bị hàng]
-    F --> G[Giao hàng]
-    G --> H[Hoàn tất hoặc tiếp nhận hậu mãi]
-```
-
-Hệ thống kiểm tra khả năng bán tại thời điểm xác nhận, tránh nhận vượt số lượng khi nhiều khách mua cùng một biến thể. Việc giữ hàng trong lúc chờ thanh toán cần có thời hạn; thời lượng cụ thể sẽ được chốt khi thiết kế chi tiết.
-
-Giá, giảm giá, phí giao và chính sách khách đã chấp nhận được lưu cùng đơn. Việc sửa giá trên danh mục không tự làm thay đổi đơn đã xác nhận.
-
-### 5.2. Đặt trước và đặt cọc trên website
+### 5.1. Buying in-stock goods
 
 ```mermaid
 flowchart LR
-    A[Chọn hàng đặt trước] --> B[Xem giá, mức cọc và điều kiện]
-    B --> C[Tạo đơn chờ cọc]
-    C --> D[Thanh toán cọc trên website]
-    D --> E[Xác nhận đã nhận cọc]
-    E --> F[Đặt nhập và cập nhật tiến độ]
-    F --> G[Hàng về và kiểm tra]
-    G --> H[Thông báo và thu phần còn lại]
-    H --> I[Chuẩn bị và giao hàng]
+    A[Choose product and variant] --> B[Check stock and price]
+    B --> C[Enter delivery details]
+    C --> D[See shipping fee and voucher]
+    D --> E[Confirm order and pay]
+    E --> F[Prepare goods]
+    F --> G[Deliver]
+    G --> H[Complete or handle after-sales]
 ```
 
-Trước khi thu cọc, khách phải thấy tổng giá trị đơn, khoản cần trả ngay, số còn lại, phí đã biết, khoảng thời gian giao dự kiến và điều kiện hủy/hoàn. Mức cọc có thể cấu hình theo mặt hàng; tài liệu này không ấn định một tỷ lệ chung.
+The system checks what can be sold at the moment of confirmation, so it never accepts more than the available quantity when several customers buy the same variant. Holding goods while waiting for payment needs a time limit; the exact duration is settled in detailed design.
 
-Đơn chỉ được xác nhận **đã nhận cọc** sau khi xác minh kết quả giao dịch. Khi hàng về, nhân viên kiểm tra rồi gửi thông báo để khách thanh toán phần còn lại. Định hướng ban đầu là thu đủ trước khi giao; hạn thanh toán và cách xử lý quá hạn cần được doanh nghiệp ban hành.
+The price, discount, shipping fee and policies the customer accepted are stored with the order. Changing a price in the catalog does not change confirmed orders.
 
-Không tự thay thế mẫu, đổi size/màu hoặc tăng giá đơn đã xác nhận. Nếu điều kiện cung ứng thay đổi, nhân viên cần trao đổi và ghi nhận lựa chọn của khách theo chính sách đã công bố.
+### 5.2. Pre-order with a deposit on the website
 
-**Ví dụ minh họa:** với một đơn có tổng phải trả 5.000.000 VND và mức cọc giả định 30%, khách trả 1.500.000 VND trước, còn 3.500.000 VND. Đây chỉ là ví dụ tính toán, không phải chính sách cọc được chốt.
+```mermaid
+flowchart LR
+    A[Choose pre-order goods] --> B[See price, deposit and terms]
+    B --> C[Create order awaiting deposit]
+    C --> D[Pay deposit on the website]
+    D --> E[Confirm deposit received]
+    E --> F[Order from supplier and update progress]
+    F --> G[Goods arrive and are checked]
+    G --> H[Notify and collect the remainder]
+    H --> I[Prepare and deliver]
+```
 
-### 5.3. Giỏ hàng có cả hàng sẵn và hàng đặt trước
+Before paying a deposit, the customer must see the order total, the amount due now, the remainder, known fees, the expected delivery window and the cancellation/refund terms. The deposit can be configured per item; this document does not set a common rate.
 
-Đề xuất tách thành đơn hàng có sẵn và đơn đặt trước. Trước khi khách xác nhận, website hiển thị rõ từng nhóm, số tiền cần trả, phí giao và lịch giao dự kiến. Không để khách hiểu rằng mọi sản phẩm sẽ được giao cùng lúc.
+An order is confirmed as **deposit received** only after the transaction result is verified. When goods arrive, staff check them and then notify the customer to pay the remainder. The initial direction is to collect in full before delivery; the payment deadline and how overdue payments are handled must be issued by the business.
 
-Voucher được kiểm tra theo từng đơn đủ điều kiện, không nhân đôi quyền lợi chỉ vì tách đơn. Việc có gộp giao hàng hay không là chính sách vận hành cần xác định trước khi mở bán.
+Do not substitute a model, change size/colour or raise the price of a confirmed order. If supply conditions change, staff discuss with the customer and record the customer's choice under the published policy.
 
-### 5.4. Theo dõi trạng thái riêng
+**Illustrative example:** for an order with a total of 5,000,000 VND and an assumed 30% deposit, the customer pays 1,500,000 VND first and 3,500,000 VND later. This is only a calculation example, not a settled deposit policy.
 
-| Khía cạnh  | Nội dung cần theo dõi                                                                                   |
-| ---------- | ------------------------------------------------------------------------------------------------------- |
-| Đơn hàng   | Chờ xác nhận, đang xử lý, hoàn tất hoặc đã hủy                                                          |
-| Thanh toán | Chờ thanh toán, đã nhận cọc, đã trả đủ; các giao dịch hoàn tiền đang xử lý/đã hoàn và số tiền tương ứng |
-| Nhập hàng  | Chưa đặt nhập, đã đặt nhập, đang vận chuyển về, đã về kho hoặc gặp sự cố                                |
-| Giao hàng  | Chưa chuẩn bị, đang chuẩn bị, đã bàn giao, đang giao, đã giao hoặc giao thất bại                        |
-| Hậu mãi    | Tiếp nhận yêu cầu, đang đánh giá và kết quả đổi trả/bảo hành                                            |
+### 5.3. A cart with both in-stock and pre-order goods
 
-Các nhãn trên mô tả nhu cầu nghiệp vụ, chưa phải bộ trạng thái kỹ thuật cuối cùng. **Đã cọc không đồng nghĩa đã trả đủ; đã trả đủ không đồng nghĩa đã giao hàng.**
+The proposal is to split it into an in-stock order and a pre-order. Before the customer confirms, the website shows each group clearly, the amount to pay, the shipping fee and the expected delivery schedule. Customers must not be led to think everything will arrive together.
 
-### 5.5. Xử lý ngoại lệ
+Vouchers are checked per eligible order and never double a benefit just because the order was split. Whether to combine deliveries is an operating policy to settle before launch.
 
-| Tình huống                                | Hành vi mong muốn                                                                                               |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Biến thể hết hàng khi xác nhận            | Dừng đặt mua, thông báo rõ và cho khách điều chỉnh; không âm tồn hoặc tự chuyển sang đặt trước                  |
-| Thanh toán thất bại/hết hạn               | Giữ trạng thái chưa thanh toán; cho kiểm tra kết quả hoặc thử lại mà không tạo nghĩa vụ trả trùng               |
-| Thông báo giao dịch đến nhiều lần         | Chỉ ghi nhận một lần; không cộng tiền, trừ kho hoặc sử dụng voucher nhiều lần                                   |
-| Giao dịch thành công nhưng đơn đã hết hạn | Đưa vào danh sách cần đối soát; kiểm tra khả năng thực hiện hoặc hoàn tiền, không tự giao khi chưa đủ điều kiện |
-| Hàng nhập về chậm                         | Cập nhật tiến độ, chủ động thông báo và xử lý lựa chọn của khách theo điều kiện đã công bố                      |
-| Không nhập được hàng                      | Dừng nhận thêm đơn bị ảnh hưởng, liên hệ khách và xử lý hoàn khoản đã nhận theo chính sách/cam kết áp dụng      |
-| Đổi trả hoặc giao thất bại                | Có người chịu trách nhiệm và lịch sử xử lý; việc nhập lại kho dựa trên hàng thực nhận và kết quả kiểm tra       |
+### 5.4. Separate status tracking
 
-## 6. Thanh toán và voucher
+| Aspect      | What to track                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| Order       | Awaiting confirmation, processing, completed or cancelled                                             |
+| Payment     | Awaiting payment, deposit received, paid in full; refund transactions in progress/refunded and amounts |
+| Import      | Not ordered, ordered, in transit, arrived at the warehouse or with an issue                           |
+| Delivery    | Not prepared, preparing, handed over, in delivery, delivered or failed delivery                       |
+| After-sales | Request received, under assessment and the outcome of the return/warranty                            |
 
-### 6.1. Thanh toán, đối soát và hoàn tiền
+These labels describe business needs, not the final technical set of states. **Deposit paid does not mean paid in full; paid in full does not mean delivered.**
 
-Đề xuất bắt đầu với một cổng thanh toán phục vụ thị trường Việt Nam, hỗ trợ khoản thanh toán cho hàng có sẵn, tiền cọc và phần còn lại của đơn đặt trước. Nhà cung cấp cụ thể chưa được chọn; cần xác nhận khả năng tích hợp và điều kiện sử dụng thực tế. (M3 chọn ZaloPay, rồi đổi sang VNPAY: xem `docs/adr/0010-vnpay-thay-zalopay.md`.)
+### 5.5. Handling exceptions
 
-Mỗi giao dịch gắn với đúng đơn và mục đích thu tiền. Trang quản trị thể hiện tổng phải trả, tiền đã nhận, tiền đã hoàn và số còn phải thu. Báo cáo tách khoản cọc của đơn chưa giao khỏi giá trị các đơn đã hoàn tất để chủ doanh nghiệp không nhầm số tiền nhận với kết quả giao hàng.
+| Situation                                   | Desired behaviour                                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Variant out of stock at confirmation        | Stop the checkout, say so clearly and let the customer adjust; never go negative or switch to pre-order on its own  |
+| Payment failed/expired                      | Keep the order unpaid; allow checking the result or retrying without creating a duplicate obligation to pay         |
+| Transaction notice arrives several times    | Record it once; never add money, deduct stock or use a voucher more than once                                       |
+| Successful transaction but the order expired| Put it on the reconciliation list; check whether it can be fulfilled or refunded, never deliver before conditions are met |
+| Imports arrive late                         | Update progress, notify proactively and handle the customer's choice under the published terms                     |
+| Goods cannot be imported                    | Stop taking affected orders, contact customers and refund what was received under the applicable policy/commitment  |
+| Returns or failed deliveries                | Someone is responsible and there is a handling history; restocking is based on goods actually received and inspected |
 
-Hệ thống cần xác minh thông báo từ cổng thanh toán, đối chiếu đơn/số tiền và xử lý thông báo lặp. Tài liệu VNPAY phân biệt địa chỉ thông báo máy chủ (IPN) dùng để cập nhật giao dịch với trang khách được chuyển về để hiển thị kết quả. Đây là nguồn tham khảo cho thiết kế, chưa phải quyết định chọn VNPAY. [Tham khảo kết nối thanh toán VNPAY](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html).
+## 6. Payment and vouchers
 
-Giao dịch chưa rõ kết quả cần được đối soát trước khi yêu cầu khách trả lại. Hoàn tiền phải theo dõi đến khi có kết quả, tách biệt với thao tác hủy đơn; VNPAY có tài liệu riêng về truy vấn và yêu cầu hoàn tiền. [Tham khảo QueryDr và Refund](https://sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien/querydr%26refund.html).
+### 6.1. Payment, reconciliation and refunds
 
-COD hoặc chuyển khoản đối soát thủ công chỉ bổ sung khi doanh nghiệp chốt nhu cầu và quy trình. Website không cần tự lưu thông tin thẻ thanh toán.
+The proposal is to start with one payment gateway serving the Vietnamese market, supporting payments for in-stock goods, deposits and the remainder of pre-orders. No provider has been chosen yet; integration and real terms of use must be confirmed. (M3 chose ZaloPay, then switched to VNPAY: see `docs/adr/0010-vnpay-thay-zalopay.md`.)
 
-### 6.2. Voucher cơ bản
+Each transaction is tied to the right order and the right purpose. The admin shows the total due, money received, money refunded and the amount still to collect. Reports separate deposits of undelivered orders from the value of completed orders, so the owner does not confuse money received with delivery results.
 
-- Hỗ trợ giảm theo số tiền hoặc tỷ lệ; với giảm theo tỷ lệ có thể cấu hình mức giảm tối đa.
-- Có thời gian hiệu lực, giá trị đơn tối thiểu, phạm vi sản phẩm/hình thức bán và giới hạn sử dụng.
-- Đề xuất mỗi đơn áp dụng một voucher trong phiên bản đầu; hiển thị lý do khi mã không hợp lệ.
-- Kiểm tra lại điều kiện khi xác nhận đơn, không chỉ khi khách nhập mã trong giỏ.
-- Với đơn đặt trước, ưu đãi được tính một lần trên đơn đủ điều kiện; khoản cọc và khoản trả còn lại không được hưởng lại cùng một ưu đãi.
+The system must verify notices from the gateway, match order/amount and handle duplicate notices. The VNPAY documentation distinguishes the server notification URL (IPN), used to update transactions, from the customer return page, used to display the result. This is a design reference, not yet a decision to choose VNPAY. [VNPAY payment integration reference](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html).
 
-Quy tắc tính phí giao, cơ sở tính giảm giá và xử lý quyền lợi khi hủy/hoàn cần công bố trước mở bán. Chưa kết hợp điểm thưởng trong giai đoạn 1.
+Transactions with an unclear outcome must be reconciled before asking the customer to pay again. Refunds must be tracked until they have an outcome, separately from the cancellation action; VNPAY has separate documentation for querying and refund requests. [QueryDr and Refund reference](https://sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien/querydr%26refund.html).
 
-## 7. Chatbot AI hỗ trợ tư vấn
+Cash on delivery or manually reconciled bank transfers are added only once the business settles the need and the process. The website never needs to store card details.
 
-### 7.1. Vai trò và khả năng
+### 6.2. Basic vouchers
 
-Chatbot đóng vai trò trợ lý giúp khách tìm hiểu và lựa chọn, sử dụng danh mục và chính sách do doanh nghiệp quản lý.
+- Support fixed-amount or percentage discounts; percentage discounts can have a maximum discount.
+- Have a validity period, minimum order value, product/way-of-selling scope and usage limits.
+- The proposal is one voucher per order in the first version; show the reason when a code is invalid.
+- Recheck conditions when the order is confirmed, not only when the customer types the code in the cart.
+- For pre-orders, the benefit is applied once to the eligible order; the deposit and the remainder do not each receive the same benefit again.
 
-| Khả năng              | Ví dụ                                                                                     |
-| --------------------- | ----------------------------------------------------------------------------------------- |
-| Làm rõ nhu cầu        | Hỏi ngân sách, nhóm hàng, dịp sử dụng hoặc sở thích khi thông tin chưa đủ                 |
-| Tìm và gợi ý sản phẩm | Gợi ý túi theo ngân sách hoặc giày có size khách cần, kèm liên kết sản phẩm               |
-| Giải thích thuộc tính | Hướng dẫn đọc bảng size, so sánh chất liệu/dung tích từ thông tin đã có                   |
-| Giải đáp chính sách   | Giải thích mua hàng sẵn, đặt cọc, giao hàng, đổi trả và bảo hành theo nội dung được duyệt |
-| Chuyển nhân viên      | Tiếp nhận yêu cầu xác minh hàng nhập, khiếu nại hoặc trường hợp thiếu dữ liệu             |
+Rules for the shipping fee, the basis for the discount and handling benefits on cancellation/refund must be published before launch. Loyalty points are not combined in phase 1.
 
-### 7.2. Nguồn thông tin và giới hạn
+## 7. AI chatbot for advice
 
-Thông tin mô tả và chính sách lấy từ nội dung được duyệt. Giá, tồn kho, khả năng nhận đặt trước và lịch hàng về lấy từ hệ thống nghiệp vụ tại thời điểm tư vấn. Nếu không lấy được dữ liệu đáng tin cậy, chatbot cần nói rõ chưa xác nhận được và hướng khách đến nhân viên hoặc trang thông tin tương ứng.
+### 7.1. Role and capabilities
 
-Chatbot không tự cam kết tính xác thực của hàng hóa, tư cách đại lý, độ vừa vặn tuyệt đối hay ngày giao chắc chắn khi thiếu căn cứ. Gợi ý size chỉ là hỗ trợ dựa trên bảng đo và thông tin khách cung cấp.
+The chatbot is an assistant that helps customers learn and choose, using the catalog and policies managed by the business.
 
-Trong giai đoạn đầu, chatbot không tự sửa đơn, thay đổi giá, tạo voucher, thu tiền hoặc thực hiện hoàn tiền. Thông tin đơn cá nhân chỉ được cung cấp qua luồng tra cứu có xác minh hoặc nhân viên có quyền xử lý.
+| Capability                | Example                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------ |
+| Clarify needs             | Ask about budget, product type, occasion or preferences when information is missing        |
+| Find and suggest products | Suggest bags within a budget or shoes in the customer's size, with product links          |
+| Explain attributes        | Explain how to read a size chart, compare materials/volumes from existing information     |
+| Answer policy questions   | Explain in-stock purchase, deposits, delivery, returns and warranty from approved content |
+| Hand over to staff        | Take requests to verify imported goods, complaints or cases without data                   |
 
-Yêu cầu chuyển tiếp cần có nơi tiếp nhận và trạng thái xử lý trên trang quản trị. Ngoài giờ phục vụ, khách có thể để lại yêu cầu theo kênh được công bố; không mặc định có nhân viên trực liên tục. Khi dịch vụ AI lỗi, việc xem sản phẩm và mua hàng vẫn hoạt động.
+### 7.2. Sources of information and limits
 
-## 8. Vận hành và giải pháp tổng thể
+Descriptions and policies come from approved content. Price, stock, pre-order availability and arrival schedules come from the business system at the time of the conversation. If reliable data cannot be obtained, the chatbot must say it cannot confirm and direct the customer to staff or the relevant page.
 
-### 8.1. Công việc của doanh nghiệp
+The chatbot never commits on its own to authenticity, dealer status, a perfect fit or a firm delivery date without grounds. Size suggestions are only support based on the size chart and what the customer provides.
 
-Trước khi mở bán, doanh nghiệp cần chuẩn bị dữ liệu sản phẩm, hình ảnh, bảng size, nội dung nguồn gốc, chính sách và đầu mối xử lý từng nghiệp vụ. Với hàng đặt trước, cần có người cập nhật tiến độ và chủ động xử lý các đơn sắp trễ.
+In the first phase the chatbot does not edit orders, change prices, create vouchers, take money or refund. Personal order information is given only through a verified lookup flow or by staff with the right permission.
 
-Nhân viên kho kiểm tra số lượng và tình trạng khi nhập, chuẩn bị đúng biến thể khi giao, ghi nhận điều chỉnh có lý do. Nhân viên bán hàng theo dõi khoản cọc, phần còn lại, yêu cầu hỗ trợ và các giao dịch cần đối soát. Chủ doanh nghiệp xem danh sách ngoại lệ để quyết định kịp thời.
+Handed-over requests need a place to land and a handling status in the admin. Outside service hours customers can leave a request through the published channel; staff are not assumed to be on duty around the clock. When the AI service fails, browsing and buying still work.
 
-### 8.2. Các thành phần hệ thống
+## 8. Operations and the overall solution
+
+### 8.1. The business's work
+
+Before launch, the business prepares product data, images, size charts, origin content, policies and a contact person for each process. For pre-orders, someone must update progress and proactively handle orders about to run late.
+
+Warehouse staff check quantity and condition on receipt, prepare the right variant for delivery and record adjustments with a reason. Sales staff follow deposits, remainders, support requests and transactions to reconcile. The owner reviews the exception list to decide in time.
+
+### 8.2. System components
 
 ```mermaid
 flowchart TB
-    Customer[Website khách hàng] --> Core[Hệ thống nghiệp vụ]
-    Admin[Trang quản trị nhân viên] --> Core
-    Customer --> Chat[Chatbot AI]
-    Chat --> Knowledge[Nội dung được duyệt và tra cứu sản phẩm có giới hạn]
+    Customer[Customer website] --> Core[Business system]
+    Admin[Staff admin] --> Core
+    Customer --> Chat[AI chatbot]
+    Chat --> Knowledge[Approved content and limited product lookup]
     Knowledge --> Core
-    Core --> Data[Dữ liệu sản phẩm, kho, khách hàng và giao dịch]
-    Core --> Media[Lưu hình ảnh và tài liệu theo quyền truy cập]
-    Core <--> Payment[Cổng thanh toán]
-    Core --> Notify[Dịch vụ thông báo]
-    Core -. Khi cần tự động hóa .-> Shipping[Đơn vị vận chuyển]
+    Core --> Data[Product, stock, customer and transaction data]
+    Core --> Media[Image and document storage with access control]
+    Core <--> Payment[Payment gateway]
+    Core --> Notify[Notification service]
+    Core -. When automation is needed .-> Shipping[Carrier]
 ```
 
-Website ưu tiên dùng tốt trên điện thoại; nhân viên làm việc qua trang quản trị. Hệ thống nghiệp vụ quản lý các nhóm chức năng: sản phẩm, tồn kho, đơn hàng/đặt trước, thanh toán, khuyến mãi và chăm sóc khách.
+The website is designed mobile first; staff work through the admin. The business system manages the feature groups: products, stock, orders/pre-orders, payment, promotions and customer care.
 
-Đề xuất khởi đầu bằng một hệ thống nghiệp vụ thống nhất, chia nhóm chức năng rõ ràng để dễ triển khai và vận hành. Dữ liệu giá, kho và giao dịch có một nguồn chính thức; chatbot chỉ được tra cứu thông tin cần thiết, không truy cập trực tiếp tài liệu nhập hàng nội bộ.
+The proposal is to start with a single unified business system, with clearly separated feature groups to keep delivery and operation simple. Price, stock and transaction data have one official source; the chatbot may only look up the information it needs and never reads internal import documents directly.
 
-Các yêu cầu nền tảng gồm phân quyền, bảo vệ thông tin khách hàng/chứng từ, ghi nhận thao tác quan trọng, sao lưu có khả năng phục hồi và theo dõi lỗi thanh toán/thông báo/AI. Đây là điều kiện phục vụ vận hành thực tế, không phải một giai đoạn tính năng riêng.
+Foundation requirements include permissions, protection of customer data and documents, recording important actions, recoverable backups and monitoring of payment/notification/AI errors. These are conditions for real operation, not a separate feature phase.
 
-Chưa chốt ngôn ngữ lập trình, cơ sở dữ liệu, nhà cung cấp AI, hạ tầng hoặc ngân sách/thời gian. Các quyết định này cần dựa vào đội ngũ, quy mô dự kiến và chi phí vận hành sau khi thống nhất nghiệp vụ.
+The programming language, database, AI provider, infrastructure and budget/timeline are not decided yet. These decisions depend on the team, the expected scale and running costs once the business is agreed.
 
-## 9. Lộ trình phát triển
+## 9. Roadmap
 
-| Giai đoạn         | Nội dung                                                                                                            | Điều kiện đánh giá                                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| 1. Mở bán         | Toàn bộ phạm vi tại mục 4; hoàn thiện hai luồng hàng sẵn/đặt trước, thanh toán, voucher, quản trị và chatbot cơ bản | Khách hoàn tất được giao dịch; nhân viên xử lý được đơn, ngoại lệ và đối soát mà không mất dấu tiền/hàng |
-| 2. Giữ chân khách | Tích/đổi điểm, danh sách yêu thích, đánh giá sau mua và thông báo hàng về                                           | Luồng bán ổn định, dữ liệu giao dịch đáng tin cậy và có người vận hành chương trình khách hàng           |
-| 3. Tối ưu         | Cá nhân hóa gợi ý, tự động hóa vận chuyển, phân tích khuyến mãi; mở rộng nhiều kho khi phát sinh nhu cầu            | Ưu tiên theo số liệu sử dụng, chi phí và vấn đề vận hành thực tế                                         |
+| Phase                 | Contents                                                                                                                 | Evaluation criteria                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| 1. Launch             | The full scope in section 4; complete both in-stock/pre-order flows, payment, vouchers, administration and a basic chatbot | Customers complete transactions; staff handle orders, exceptions and reconciliation without losing track of money or goods |
+| 2. Customer retention | Earning/redeeming points, wish lists, post-purchase reviews and back-in-stock notices                                    | Stable sales flow, reliable transaction data and someone to run the customer programme                 |
+| 3. Optimisation       | Personalised suggestions, shipping automation, promotion analysis; multiple warehouses when needed                       | Prioritised by usage data, cost and real operating problems                                            |
 
-**Định hướng điểm thưởng:** cộng điểm cho giao dịch đủ điều kiện đã hoàn tất; điều chỉnh khi hủy/hoàn trả, lưu lịch sử cộng/trừ để giải thích cho khách. Tỷ lệ tích, giá trị đổi, hạn dùng, mức sử dụng tối đa và cách kết hợp voucher sẽ được thiết kế ở giai đoạn 2. Không coi điểm thưởng là ví tiền hoặc tự cam kết khả năng rút tiền.
+**Loyalty direction:** earn points for eligible completed transactions; adjust on cancellation/return, keeping a history of additions/deductions to explain to customers. The earning rate, redemption value, expiry, maximum use and how points combine with vouchers are designed in phase 2. Points are not treated as a wallet and no withdrawal is promised.
 
-Không ấn định lịch phát hành khi chưa biết đội ngũ và ngân sách. Mỗi giai đoạn cần có phạm vi và tiêu chí nghiệm thu trước khi triển khai.
+No release dates are set while the team and budget are unknown. Each phase needs a scope and acceptance criteria before work starts.
 
-## 10. Kiểm tra chất lượng và đo lường
+## 10. Quality checks and measurement
 
-### 10.1. Tình huống cần nghiệm thu khi xây dựng
+### 10.1. Scenarios to accept during the build
 
-| Tình huống                                | Kết quả cần kiểm chứng                                                                            |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Mua đúng size còn hàng                    | Đơn lưu đúng biến thể, giá, số lượng và người nhận; tồn và thông báo được cập nhật đúng           |
-| Nhiều khách mua biến thể cuối cùng        | Không xác nhận vượt khả năng cung ứng; khách không mua được nhận thông báo rõ                     |
-| Voucher sai điều kiện                     | Nêu lý do, tính đúng tổng tiền và cho tiếp tục mua theo lựa chọn của khách                        |
-| Đặt cọc thành công                        | Thể hiện đúng tiền đã nhận, số còn lại và tiến độ nhập; chưa đánh dấu trả đủ/giao xong            |
-| Thanh toán thất bại hoặc thông báo lặp    | Không ghi nhận tiền khi chưa xác minh, không xử lý trùng và có đường đối soát                     |
-| Giỏ hàng có hai hình thức bán             | Khách thấy rõ các đơn, phí, số phải trả và thời gian giao trước xác nhận                          |
-| Hàng nhập trễ hoặc không nhập được        | Có cập nhật, thông báo, người xử lý và lịch sử giải quyết/hoàn tiền tương ứng                     |
-| Hủy đơn hoặc hoàn trả                     | Phân biệt quyết định hủy, hoàn tiền và hàng thực nhập lại kho; không tự kết luận mọi việc đã xong |
-| Chatbot thiếu dữ liệu hoặc dịch vụ AI lỗi | Không bịa giá/tồn/lời hẹn; có hướng chuyển tiếp và không chặn luồng mua                           |
-| Người không có quyền truy cập             | Không xem được đơn của người khác hoặc sửa thông tin vượt quyền được cấp                          |
+| Scenario                                     | Result to verify                                                                                      |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Buying an in-stock size                      | The order stores the right variant, price, quantity and recipient; stock and notices update correctly |
+| Several customers buying the last unit       | Never confirm beyond available supply; the customer who misses out gets a clear notice                |
+| Voucher with unmet conditions                | State the reason, compute the total correctly and let the customer continue as they choose            |
+| Successful deposit                           | Show money received, the remainder and import progress correctly; not marked paid in full or delivered |
+| Failed payment or duplicate notice           | Record no money before verification, no duplicate processing, and a path to reconciliation            |
+| Cart with both ways of selling               | Customers clearly see the orders, fees, amounts to pay and delivery times before confirming           |
+| Late or failed imports                       | Updates, notices, a person in charge and a history of resolution/refund                               |
+| Cancellation or return                       | Distinguish the cancellation decision, the refund and goods actually restocked; never assume everything is done |
+| Chatbot without data or AI service failure   | Never invent prices/stock/promises; offer a handover path and never block purchasing                  |
+| A person without access                      | Cannot see other people's orders or change information beyond the granted permissions                 |
 
-Đây là yêu cầu nghiệm thu cho hệ thống tương lai, không phải kết quả kiểm thử của phần mềm hiện có.
+These are acceptance requirements for the future system, not test results of existing software.
 
-### 10.2. Chỉ số vận hành đề xuất
+### 10.2. Proposed operating metrics
 
-| Chỉ số                  | Cách theo dõi và ý nghĩa                                                                                                                                                                              |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tỷ lệ hoàn tất mua hàng | Số phiên thanh toán có ít nhất một đơn nhận đủ khoản ban đầu cần thiết trên tổng phiên bắt đầu thanh toán; mỗi phiên chỉ tính một lần dù tách đơn, phân biệt trả đủ hàng sẵn và cọc đặt trước         |
-| Tỷ lệ hủy đơn           | Đơn bị hủy trên tổng đơn đã xác nhận, phân nhóm lý do và hình thức bán                                                                                                                                |
-| Tỷ lệ giao đúng hẹn     | Đơn giao không trễ mốc đã hẹn trên số đơn đến hạn giao trong kỳ, kể cả đơn đang trễ chưa giao                                                                                                         |
-| Hiệu quả tư vấn AI      | Tỷ lệ cuộc tư vấn gắn với ít nhất một đơn mua trên tổng cuộc tư vấn trong khoảng ghi nhận thống nhất, kèm tỷ lệ chuyển nhân viên; đây là mối liên hệ để theo dõi, chưa chứng minh AI tạo ra giao dịch |
-| Tình trạng tiền và hàng | Khoản cọc đang giữ, số còn phải thu, giao dịch chờ đối soát, đơn nhập trễ và biến thể sắp hết                                                                                                         |
+| Metric                    | How it is tracked and what it means                                                                                                                                                                       |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Purchase completion rate  | Checkout sessions with at least one order receiving its full initial amount over all checkout sessions started; each session counts once even if split, distinguishing in-stock full payments from pre-order deposits |
+| Cancellation rate         | Cancelled orders over confirmed orders, grouped by reason and way of selling                                                                                                                              |
+| On-time delivery rate     | Orders delivered no later than the promised date over orders due for delivery in the period, including late orders not yet delivered                                                                      |
+| AI advice effectiveness   | Share of conversations linked to at least one order over all conversations within an agreed window, with the handoff rate; this is a correlation to watch, not proof that the AI created the sale       |
+| Money and goods position  | Deposits held, amounts still due, transactions awaiting reconciliation, late imports and variants running low                                                                                            |
 
-Chưa đặt mục tiêu số. Cần thống nhất cách ghi nhận dữ liệu và thu thập số liệu ban đầu trước khi đặt mục tiêu cải thiện.
+No numeric targets are set. The way data is recorded must be agreed and baseline figures collected before setting improvement targets.
 
-## 11. Các quyết định cần chốt trước triển khai
+## 11. Decisions to settle before delivery
 
-| Quyết định                       | Nội dung cần thống nhất                                                                                       | Bên chịu trách nhiệm chính              |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| Chính sách nguồn gốc và bảo hành | Bằng chứng được phép công bố; phạm vi cam kết của doanh nghiệp và của thương hiệu                             | Chủ doanh nghiệp                        |
-| Điều kiện nhận đặt trước         | Khả năng nhận đơn, giới hạn số lượng, giá, tỷ lệ/số tiền cọc và thời gian giao dự kiến theo mặt hàng          | Chủ doanh nghiệp và phụ trách nhập hàng |
-| Phần tiền còn lại                | Hạn trả sau thông báo hàng về, cách nhắc và xử lý quá hạn                                                     | Chủ doanh nghiệp                        |
-| Hủy/đổi trả/hoàn tiền            | Phân biệt hàng sẵn và đặt trước, điều kiện từng nhóm hàng, hàng giao trễ/không nhập được và chi phí liên quan | Chủ doanh nghiệp và chăm sóc khách      |
-| Phí và cách giao hàng            | Biểu phí, khu vực phục vụ, gộp/tách giao, đối tác phù hợp từng loại hàng, kể cả nước hoa                      | Phụ trách vận hành                      |
-| Cổng và phương thức thanh toán   | Khả năng thu cọc/trả phần còn lại, đối soát/hoàn, điều kiện sử dụng, chi phí và việc có dùng COD/chuyển khoản | Chủ doanh nghiệp và đội triển khai      |
-| Voucher                          | Sản phẩm/đơn đủ điều kiện, cơ sở tính giảm, giới hạn và quyền lợi khi hủy/hoàn                                | Chủ doanh nghiệp                        |
-| Chăm sóc khách và AI             | Kênh/giờ tiếp nhận, người xử lý chuyển tiếp, nội dung được duyệt và ngân sách dịch vụ AI                      | Phụ trách chăm sóc khách                |
-| Nguồn lực triển khai             | Đội ngũ, ngân sách, quy mô dự kiến, yêu cầu hạ tầng và kế hoạch vận hành sau mở bán                           | Chủ doanh nghiệp và đội triển khai      |
+| Decision                          | What must be agreed                                                                                          | Main owner                                |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| Origin and warranty policy        | Evidence that may be published; scope of the business's commitments and of the brand's                      | Business owner                            |
+| Pre-order terms                   | Ability to take orders, quantity limits, price, deposit rate/amount and expected delivery time per item     | Business owner and import lead            |
+| The remainder                     | Payment deadline after the arrival notice, reminders and handling of overdue payments                       | Business owner                            |
+| Cancellation/returns/refunds      | In-stock versus pre-order, conditions per product type, late or failed imports and related costs            | Business owner and customer care          |
+| Shipping fees and delivery        | Fee table, service area, combined/split delivery, suitable carriers per kind of goods, including perfume    | Operations lead                           |
+| Payment gateway and methods       | Deposits/remainders, reconciliation/refunds, terms of use, cost and whether to offer COD/bank transfer      | Business owner and delivery team          |
+| Vouchers                          | Eligible products/orders, discount basis, limits and benefits on cancellation/refund                        | Business owner                            |
+| Customer care and AI              | Intake channels/hours, who handles handovers, approved content and AI service budget                        | Customer care lead                        |
+| Delivery resources                | Team, budget, expected scale, infrastructure requirements and the post-launch operating plan                | Business owner and delivery team          |
 
-Các mục chưa chốt ở trên là quyết định nghiệp vụ cần hoàn thiện trước khi biến tài liệu này thành đặc tả triển khai. Không dùng ví dụ hoặc đề xuất mặc định trong tài liệu thay cho chính sách doanh nghiệp đã ban hành.
+The open items above are business decisions to complete before turning this document into a delivery specification. Examples or default proposals in this document must not stand in for policies the business has issued.
 
-## 12. Tài liệu tham khảo
+## 12. References
 
-- [VNPAY — Kết nối cổng thanh toán, IPN và trang trả kết quả](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html): tham khảo việc xác minh và cập nhật giao dịch.
-- [VNPAY — Truy vấn kết quả thanh toán và yêu cầu hoàn tiền](https://sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien/querydr%26refund.html): tham khảo đối soát và theo dõi hoàn tiền.
+- [VNPAY — Payment gateway integration, IPN and return page](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html): reference for verifying and updating transactions.
+- [VNPAY — Querying payment results and refund requests](https://sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien/querydr%26refund.html): reference for reconciliation and refund tracking.
 
-Các nguồn này hỗ trợ phần định hướng thanh toán. Việc chọn đối tác và đặc tả tích hợp cần được xác nhận khi triển khai; tài liệu hiện tại không chỉ định nhà cung cấp.
+These sources support the payment direction. The choice of partner and the integration specification must be confirmed during delivery; this document does not name a provider.

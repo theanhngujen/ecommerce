@@ -1,32 +1,32 @@
-# Kết nối VNPAY
+# Connecting VNPAY
 
-Cổng thanh toán thật là VNPAY (ADR 0010). Hiện chỉ chạy **sandbox**, chưa nhận tiền thật (người dùng chốt 2026-11-11). Chưa có khóa thì API dùng cổng giả lập `/thanh-toan-gia-lap`.
+The real payment gateway is VNPAY (ADR 0010). It currently runs in **sandbox** only and takes no real money (user decision, 2026-11-11). Without keys, the API uses the payment simulator at `/thanh-toan-gia-lap`.
 
-Tài liệu VNPAY (đọc ngày 2026-11-11):
+VNPAY documentation (read 2026-11-11):
 
 - https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html
 - https://sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien/querydr&refund.html
 - https://sandbox.vnpayment.vn/apis/vnpay-demo/
 
-## Cách API chọn cổng
+## How the API picks a gateway
 
-| Khóa VNPAY        | `VNPAY_ENV`          | `NODE_ENV`        | Kết quả                                               |
-| ----------------- | -------------------- | ----------------- | ----------------------------------------------------- |
-| Đủ cả hai         | `sandbox` (mặc định) | khác `production` | VNPAY sandbox, mở IPN `/api/payments/vnpay/ipn`       |
-| Đủ cả hai         | `sandbox` (mặc định) | `production`      | API dừng khởi động, trừ khi `PAYMENT_SIMULATOR=allow` |
-| Đủ cả hai         | `production`         | bất kỳ            | VNPAY thật                                            |
-| Không có khóa nào | không dùng           | khác `production` | Cổng giả lập (`pnpm dev`, test)                       |
-| Không có khóa nào | không dùng           | `production`      | API dừng khởi động, trừ khi `PAYMENT_SIMULATOR=allow` |
-| Chỉ có một khóa   | bất kỳ               | bất kỳ            | API dừng khởi động, báo khóa còn thiếu                |
+| VNPAY keys    | `VNPAY_ENV`           | `NODE_ENV`         | Result                                                    |
+| ------------- | --------------------- | ------------------ | --------------------------------------------------------- |
+| Both          | `sandbox` (default)   | not `production`   | VNPAY sandbox, IPN open at `/api/payments/vnpay/ipn`      |
+| Both          | `sandbox` (default)   | `production`       | API refuses to start, unless `PAYMENT_SIMULATOR=allow`    |
+| Both          | `production`          | any                | Real VNPAY                                                |
+| Neither       | unused                | not `production`   | Payment simulator (`pnpm dev`, tests)                     |
+| Neither       | unused                | `production`       | API refuses to start, unless `PAYMENT_SIMULATOR=allow`    |
+| Only one      | any                   | any                | API refuses to start and names the missing key            |
 
-Image Docker của API luôn chạy `NODE_ENV=production`, nên `docker compose up` trên máy cần `PAYMENT_SIMULATOR=allow` trong `.env` (đã có trong `.env.example`), dù dùng cổng giả lập hay sandbox. `pnpm smoke` tự xóa khóa VNPAY và tự đặt biến này.
+The API Docker image always runs with `NODE_ENV=production`, so `docker compose up` on a local machine needs `PAYMENT_SIMULATOR=allow` in `.env` (already in `.env.example`), whether it uses the simulator or the sandbox. `pnpm smoke` clears the VNPAY keys and sets this variable itself.
 
-Bản chạy thật không bao giờ đặt `PAYMENT_SIMULATOR`: cổng giả lập cho bất kỳ ai báo "đã thanh toán", còn sandbox không thu tiền thật.
+A real deployment never sets `PAYMENT_SIMULATOR`: the simulator lets anyone report "paid", and the sandbox takes no real money.
 
-## Lấy khóa sandbox
+## Getting sandbox keys
 
-1. Đăng ký ở https://pay.vnpaytest.vn/dev-registration. VNPAY gửi thông tin kết nối qua email: **vnp_TmnCode** (mã định danh kết nối) và **vnp_HashSecret** (chuỗi bí mật).
-2. Chép vào `.env` (không commit, kể cả khóa sandbox):
+1. Register at https://pay.vnpaytest.vn/dev-registration. VNPAY emails the connection details: **vnp_TmnCode** (the terminal code) and **vnp_HashSecret** (the secret).
+2. Copy them into `.env` (never committed, sandbox keys included):
 
    ```
    VNPAY_TMN_CODE=...
@@ -35,71 +35,71 @@ Bản chạy thật không bao giờ đặt `PAYMENT_SIMULATOR`: cổng giả l�
    PAYMENT_SIMULATOR=allow
    ```
 
-3. Chạy `docker compose up --build`. Log `API đang chạy` có `payments: "VnpayPaymentGateway"` là đã dùng VNPAY.
+3. Run `docker compose up --build`. When the `API đang chạy` log line shows `payments: "VnpayPaymentGateway"`, VNPAY is in use.
 
-`vnp_HashSecret` dùng để ký URL thanh toán và lệnh truy vấn, và để kiểm chữ ký của IPN (HMAC-SHA512).
+`vnp_HashSecret` signs payment URLs and query requests, and verifies the IPN signature (HMAC-SHA512).
 
-## Trả tiền trên sandbox
+## Paying in the sandbox
 
-Đặt một đơn trên website, rồi ở trang VNPAY chọn **Thẻ nội địa và tài khoản ngân hàng**, ngân hàng **NCB**, và nhập:
+Place an order on the website, then on the VNPAY page choose **Thẻ nội địa và tài khoản ngân hàng** (domestic card and bank account), bank **NCB**, and enter:
 
-| Trường         | Giá trị               |
-| -------------- | --------------------- |
-| Số thẻ         | `9704198526191432198` |
-| Tên chủ thẻ    | `NGUYEN VAN A`        |
-| Ngày phát hành | `07/15`               |
-| OTP            | `123456`              |
+| Field         | Value                 |
+| ------------- | --------------------- |
+| Card number   | `9704198526191432198` |
+| Card holder   | `NGUYEN VAN A`        |
+| Issue date    | `07/15`               |
+| OTP           | `123456`              |
 
-Các thẻ test khác, gồm thẻ báo lỗi (không đủ số dư, thẻ khóa) và thẻ quốc tế, có ở https://sandbox.vnpayment.vn/apis/vnpay-demo/.
+Other test cards, including failing cards (insufficient balance, locked card) and international cards, are at https://sandbox.vnpayment.vn/apis/vnpay-demo/.
 
-Trả xong, VNPAY đưa khách về `/don-hang/<mã>?ket-qua=1&vnp_...`. Trang kết quả làm ba việc:
+After paying, VNPAY sends the customer to `/don-hang/<code>?ket-qua=1&vnp_...`. The result page does three things:
 
-1. Gửi các tham số `vnp_*` có chữ ký cho `POST /api/payments/vnpay/return`. API kiểm chữ ký bằng `vnp_HashSecret` rồi ghi nhận khoản tiền (nguồn "Trang quay về"; ADR 0010).
-2. Bỏ các tham số `vnp_*` khỏi URL.
-3. Tải đơn kèm `refresh=1`.
+1. Sends the signed `vnp_*` parameters to `POST /api/payments/vnpay/return`. The API verifies the signature with `vnp_HashSecret`, then records the payment (source: return page; ADR 0010).
+2. Removes the `vnp_*` parameters from the URL.
+3. Loads the order with `refresh=1`.
 
-Đã thử ngày 2026-11-12: đơn #100004 đi trọn luồng đặt mua → thẻ NCB → quay về "Đã thanh toán".
+Tried on 2026-11-12: order #100004 went through the whole flow, checkout → NCB card → back to "Đã thanh toán" (paid).
 
-`querydr` (truy vấn VNPAY, dùng cho `refresh=1` và job hết hạn) trên sandbox đang trả `99 Unexpected error` cho mọi request. Vì vậy hiện chỉ trang quay về và IPN ghi nhận được.
+`querydr` (the VNPAY query, used by `refresh=1` and the expiry job) currently returns `99 Unexpected error` for every request in the sandbox. So for now only the return page and the IPN record payments.
 
-## IPN (VNPAY báo kết quả về server)
+## IPN (VNPAY reports the result to the server)
 
-IPN là đường ghi nhận chính khi chạy thật, vì khách có thể đóng trình duyệt trước khi quay về. Khi thử trên máy thì không bắt buộc, vì trang quay về đã ghi nhận được. Muốn thử IPN:
+The IPN is the main recording path in production, because customers may close the browser before returning. It is optional when trying things locally, since the return page already records payments. To try the IPN:
 
-1. Mở tunnel HTTPS tới Caddy (cổng `HTTP_PORT`, mặc định 80):
+1. Open an HTTPS tunnel to Caddy (port `HTTP_PORT`, default 80):
 
    ```sh
    cloudflared tunnel --url http://localhost:80
    ```
 
-2. Gửi cho VNPAY URL `https://<địa-chỉ-tunnel>/api/payments/vnpay/ipn`. URL IPN không đi theo từng đơn: tài liệu nói gửi cho VNPAY khi thiết lập xong, hoặc khai ở trang quản trị merchant sandbox nếu có mục đó. Tunnel đổi địa chỉ thì phải khai lại.
+2. Send VNPAY the URL `https://<tunnel-address>/api/payments/vnpay/ipn`. The IPN URL is not passed per order: the documentation says to send it to VNPAY once set up, or register it on the sandbox merchant admin page if that option exists. When the tunnel address changes, register it again.
 
-IPN trả JSON `{ RspCode, Message }`:
+The IPN returns JSON `{ RspCode, Message }`:
 
-- `00`: đã nhận (kể cả giao dịch không thành công và tiền lệch, đã vào danh sách cần đối soát);
-- `01`: không thấy đơn;
-- `02`: đã ghi từ trước;
-- `97`: sai chữ ký;
-- `99`: lỗi phía hệ thống, để VNPAY gửi lại.
+- `00`: received (including unsuccessful transactions and mismatched amounts, which go to the Needs reconciliation list);
+- `01`: order not found;
+- `02`: already recorded;
+- `97`: invalid signature;
+- `99`: system error, so VNPAY retries.
 
-VNPAY gửi lại khi nhận mã khác `00`/`02`, tối đa 10 lần, cách nhau 5 phút.
+VNPAY retries on any code other than `00`/`02`, up to 10 times, 5 minutes apart.
 
-## Cần kiểm trên sandbox
+## To check in the sandbox
 
-Tài liệu chưa nói rõ những điểm dưới đây. Kết quả thử ngày 2026-11-12 ghi ở ticket 16 (`docs/specs/m3-mua-hang/issues/16-thu-vnpay-sandbox.md`):
+The documentation is unclear on the points below. Results of the 2026-11-12 trial are in ticket 16 (`docs/specs/m3-mua-hang/issues/16-thu-vnpay-sandbox.md`):
 
-- Chữ ký URL thanh toán và chữ ký VNPAY gửi về: **đúng**. VNPAY nhận URL; code dự án kiểm đúng chữ ký thật, sửa số tiền thì không qua.
-- VNPAY nối `vnp_*` vào `vnp_ReturnUrl` có sẵn query bằng `&`: **`ket-qua=1` còn nguyên**.
-- `vnp_PayDate` là **giờ Việt Nam**: tạo link 10:50:12, trả lúc 10:50:57.
-- Trang VNPAY đếm ngược theo `vnp_ExpireDate` ("Giao dịch hết hạn sau 14:38"). Chưa thử trả sau hạn.
-- Thuật toán ký `querydr`: **chưa xác minh được**, vì sandbox trả `99` cho mọi request.
+- The payment URL signature and the signature VNPAY sends back: **correct**. VNPAY accepts the URL; the project code verifies real signatures, and a changed amount fails.
+- VNPAY appends `vnp_*` to a `vnp_ReturnUrl` that already has a query using `&`: **`ket-qua=1` survives**.
+- `vnp_PayDate` is in **Vietnam time**: link created 10:50:12, paid at 10:50:57.
+- The VNPAY page counts down to `vnp_ExpireDate` ("Giao dịch hết hạn sau 14:38"). Paying after expiry has not been tried.
+- The `querydr` signing algorithm: **not verified**, because the sandbox returns `99` for every request.
 
-## Tiền thật (chưa làm ở M3)
+## Real money (not done in M3)
 
-Trước khi mở bán:
+Before opening sales:
 
-- ký hợp đồng merchant với VNPAY;
-- xác nhận địa chỉ production (`VNPAY_HOSTS` trong code đang theo hiểu biết chung, chưa đối chiếu tài liệu), biểu phí, và việc nhận tiền về tài khoản TPBank;
-- đặt khóa thật với `VNPAY_ENV=production`, xóa `PAYMENT_SIMULATOR`, khai URL IPN thật;
-- hỏi VNPAY vì sao `querydr` trả `99`, và thuật toán ký của lệnh này;
-- thử một giao dịch số tiền nhỏ, ghi nhận qua cả IPN, trang quay về và `refresh=1`.
+- sign a merchant contract with VNPAY;
+- confirm the production addresses (`VNPAY_HOSTS` in the code is based on general knowledge, not checked against the documentation), the fee schedule, and settlement to the TPBank account;
+- set the real keys with `VNPAY_ENV=production`, remove `PAYMENT_SIMULATOR`, register the real IPN URL;
+- ask VNPAY why `querydr` returns `99`, and its signing algorithm;
+- try a small transaction, recorded through the IPN, the return page and `refresh=1`.
