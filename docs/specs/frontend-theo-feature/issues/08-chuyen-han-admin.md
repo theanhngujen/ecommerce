@@ -1,54 +1,54 @@
-# 08: Chuyển hẳn `/admin` sang SPA và xóa admin khỏi Nuxt
+# 08: Cut `/admin` over to the SPA and remove the admin from Nuxt
 
 **What to build:**
-- `/admin/**` do SPA phục vụ ở local, trong Docker và trên demo. Nuxt không còn code admin.
+- `/admin/**` is served by the SPA locally, in Docker and on the demo. Nuxt has no admin code left.
 
 **Blocked by:** 03, 04, 05, 06, 07
 
 **Status:** resolved
 
-- [x] Docker: `admin/Dockerfile` (build tĩnh, phục vụ bằng `caddy file_server`, SPA fallback về `index.html`). `docker-compose.yml` thêm service `admin`; `Caddyfile` thêm `handle /admin*`.
-- [x] `/admin` không có dấu `/` cuối phải mở được SPA trên cả Caddy lẫn Netlify (ticket 02: Vite chỉ phục vụ `/admin/`; router tự bỏ dấu `/` cuối).
-- [x] Netlify: build command build cả admin, chép `admin/dist` vào `web/dist/admin`; redirect `/admin/*` → `/admin/index.html` 200 (sau `/api/*`); `[[headers]]` cho `/admin/*` (no-store, noindex), riêng `/admin/assets/*` thì cache lâu.
-- [x] Xóa `web/app/pages/admin`, `components/admin`, `layouts/admin.vue`, `middleware/admin-auth.ts`, `assets/admin.css`, `utils/adminMenu.ts`, `useAdminSession`, `page-meta.d.ts` (nếu chỉ admin dùng), `routeRules['/admin/**']`.
-- [x] CI: job unit test chạy thêm test admin; job smoke/E2E dựng thêm admin.
-- [x] Sửa `docs/deploy.md` (bước build mới), `docs/agents/local-walkthrough.md`, README, mục "Web" trong `CODING_STANDARDS.md` cho phần admin.
-- [x] `pnpm smoke` và `pnpm e2e` xanh mà không sửa test (trừ kiểm tra `/admin/login` của smoke, xem bên dưới).
+- [x] Docker: `admin/Dockerfile` (static build, served by `caddy file_server`, SPA fallback to `index.html`). `docker-compose.yml` adds an `admin` service; the `Caddyfile` adds `handle /admin*`.
+- [x] `/admin` without a trailing `/` must open the SPA on both Caddy and Netlify (ticket 02: Vite serves only `/admin/`; the router drops the trailing `/`).
+- [x] Netlify: the build command also builds the admin and copies `admin/dist` into `web/dist/admin`; redirect `/admin/*` → `/admin/index.html` 200 (after `/api/*`); `[[headers]]` for `/admin/*` (no-store, noindex), with long caching only for `/admin/assets/*`.
+- [x] Delete `web/app/pages/admin`, `components/admin`, `layouts/admin.vue`, `middleware/admin-auth.ts`, `assets/admin.css`, `utils/adminMenu.ts`, `useAdminSession`, `page-meta.d.ts` (if only the admin uses it), `routeRules['/admin/**']`.
+- [x] CI: the unit test job also runs admin tests; the smoke/E2E job also builds the admin.
+- [x] Update `docs/deploy.md` (the new build step), `docs/agents/local-walkthrough.md`, the README, and the "Web" section of `CODING_STANDARDS.md` for the admin.
+- [x] `pnpm smoke` and `pnpm e2e` pass without changing tests (except smoke's `/admin/login` check, see below).
 
 Spec: `docs/specs/frontend-theo-feature/spec.md`.
 
-**Quyết định khi triển khai (2026-11-28):**
+**Implementation decisions (2026-11-28):**
 - Docker:
-  - `admin/Dockerfile` build bằng Node rồi chép `dist` vào `/srv/admin` của image `caddy:2-alpine`, nên đường dẫn URL khớp đường dẫn file.
-  - `admin/Caddyfile`: `try_files {path} /admin/index.html` (đường dẫn không phải file thì trả trang SPA; `/admin` không có dấu `/` cũng ra trang SPA). Header `X-Robots-Tag: noindex, nofollow` cho mọi đường dẫn, `Cache-Control: no-store` cho trang, cache lâu cho `/admin/assets/*`.
-  - Caddy chính thêm `handle /admin*` → `admin:80`, đặt trước `handle` mặc định.
-  - CI không phải sửa gì: smoke và E2E dựng stack bằng `docker compose`, nên tự có service `admin`.
+  - `admin/Dockerfile` builds with Node and copies `dist` into `/srv/admin` of a `caddy:2-alpine` image, so URL paths match file paths.
+  - `admin/Caddyfile`: `try_files {path} /admin/index.html` (paths that are not files return the SPA page; `/admin` without a trailing `/` also returns it). The `X-Robots-Tag: noindex, nofollow` header on every path, `Cache-Control: no-store` for the page, long caching for `/admin/assets/*`.
+  - The main Caddy adds `handle /admin*` → `admin:80`, before the default `handle`.
+  - CI needed no changes: smoke and E2E build the stack with `docker compose`, so the `admin` service comes along.
 - Netlify:
   - Build command: `pnpm --filter @ecommerce/web... --filter @ecommerce/admin... build && mkdir -p web/dist/admin && cp -R admin/dist/. web/dist/admin/`.
-  - Ba redirect đều `force = true`, giống `/api/*` vẫn đang chạy trên demo, để function SSR của Nuxt không bao giờ trả lời `/admin`:
-    - `/admin/assets/*` trỏ về chính nó (file tĩnh);
+  - All three redirects use `force = true`, like the `/api/*` one already running on the demo, so Nuxt's SSR function never answers `/admin`:
+    - `/admin/assets/*` points to itself (static files);
     - `/admin` → `/admin/index.html`;
     - `/admin/*` → `/admin/index.html`.
 
-    Luật khớp đầu tiên được dùng, nên thứ tự là quan trọng.
-  - Header: chỉ một luật `/admin/*` (no-store, noindex). Netlify có thể gộp giá trị của các luật chồng nhau, nên không tách riêng cache cho `/admin/assets/*` như dự kiến. Trên demo, file assets cũng `no-store`, nhưng chỉ phải tải lại khi mở lại trang; trong Docker thì Caddy vẫn cache được.
-  - Chưa kiểm được trên Netlify thật; cần xem lại sau lần deploy đầu.
-- Xóa khỏi Nuxt:
-  - toàn bộ trang và component admin, layout, middleware, `admin.css`, `page-meta.d.ts`, `routeRules['/admin/**']`;
+    The first matching rule wins, so order matters.
+  - Headers: only one `/admin/*` rule (no-store, noindex). Netlify may merge the values of overlapping rules, so caching for `/admin/assets/*` is not split out as planned. On the demo, asset files are `no-store` too, but only need reloading when the page is reopened; in Docker, Caddy still caches them.
+  - Not yet checked on real Netlify; review after the first deploy.
+- Removed from Nuxt:
+  - every admin page and component, the layout, middleware, `admin.css`, `page-meta.d.ts`, `routeRules['/admin/**']`;
   - `useAdminSession`, `useReportPeriod`;
-  - các util chỉ admin dùng: `adminMenu`, `auditLabels`, `contentPageKind`, `preorderLabels`, `productDraft`, `stockLabels`, `voucherLabels`.
+  - admin-only utils: `adminMenu`, `auditLabels`, `contentPageKind`, `preorderLabels`, `productDraft`, `stockLabels`, `voucherLabels`.
 
-  Đã kiểm tra trước khi xóa: không còn file nào của web dùng chúng.
-- `chat.ts` vẫn có `/admin` trong danh sách đường dẫn ẩn widget chatbot. Dòng này vô hại, giờ không còn tác dụng; giữ lại vì `chat.test.ts` kiểm tra nó.
-- **Một test phải sửa:** `scripts/smoke.ts` kiểm `/admin/login` chứa `<div id="__nuxt">`, tức đúng phần cài đặt mà ticket này thay. Kiểm tra mới: `/admin/login` chứa `<div id="app">` và `/admin/assets/`, giữ nguyên hai header no-store và noindex. Thêm `/admin` và `/admin/orders/100000` (đường dẫn sâu) phải ra trang SPA. Ngoài ra không sửa test nào.
-- Tài liệu:
-  - README: thêm `admin/` và `web-kit/`, cách chạy admin dev.
-  - `docs/deploy.md`: mục build và redirect admin.
-  - `local-walkthrough.md`: service `admin` và cách build lại.
-  - `CODING_STANDARDS.md` mục "Web": quy tắc feature của admin, `web-kit`, vị trí `ADMIN_PAGE_PERMISSIONS`.
-- Kiểm local (Docker Desktop):
-  - `pnpm smoke --keep` đạt 35/35, kể cả ba kiểm tra admin mới.
-  - `pnpm e2e` qua 14/14. Các spec này dùng admin: bảng điều khiển, đặt trước, hoàn tiền, báo cáo, hỗ trợ, voucher.
-  - Đăng nhập owner trên chính stack đó rồi mở 43 trang admin (35 trang danh sách và báo cáo, 8 trang chi tiết lấy từ dữ liệu thật): không có lỗi JS, không có 5xx, không trang nào hiện thông báo lỗi. Bước này kiểm luôn phần "chưa thử với API thật" của ticket 02–07.
-  - Typecheck, lint, test (web 18, web-kit 3, admin 11), `nuxt build`, `vite build` đều xanh.
-- Trên máy này phải chạy smoke với `BUILDX_BAKE_ENTITLEMENTS_FS=0 SMOKE_POSTGRES_PORT=56432`, vì Docker Compose cần cờ entitlements và Windows giữ riêng cổng 55432.
+  Checked before deleting: no web file still uses them.
+- `chat.ts` still has `/admin` in the list of paths that hide the chatbot widget. The line is harmless and now has no effect; kept because `chat.test.ts` checks it.
+- **One test had to change:** `scripts/smoke.ts` checked that `/admin/login` contains `<div id="__nuxt">`, exactly the setup this ticket replaces. The new check: `/admin/login` contains `<div id="app">` and `/admin/assets/`, keeping both the no-store and noindex headers. Added: `/admin` and `/admin/orders/100000` (a deep path) must return the SPA page. No other test changed.
+- Documents:
+  - README: added `admin/` and `web-kit/`, and how to run the admin in dev.
+  - `docs/deploy.md`: the admin build and redirect section.
+  - `local-walkthrough.md`: the `admin` service and how to rebuild it.
+  - The "Web" section of `CODING_STANDARDS.md`: the admin feature rules, `web-kit`, the location of `ADMIN_PAGE_PERMISSIONS`.
+- Checked locally (Docker Desktop):
+  - `pnpm smoke --keep` passes 35/35, including the three new admin checks.
+  - `pnpm e2e` passes 14/14. These specs use the admin: dashboard, pre-orders, refunds, reports, support, vouchers.
+  - Signed in as owner on that stack and opened 43 admin pages (35 list and report pages, 8 detail pages from real data): no JS errors, no 5xx, no page showing an error notice. This step also covers the "not yet tried against the real API" parts of tickets 02–07.
+  - Typecheck, lint, tests (web 18, web-kit 3, admin 11), `nuxt build`, `vite build` all green.
+- On this machine smoke must run with `BUILDX_BAKE_ENTITLEMENTS_FS=0 SMOKE_POSTGRES_PORT=56432`, because Docker Compose needs the entitlements flag and Windows reserves port 55432.

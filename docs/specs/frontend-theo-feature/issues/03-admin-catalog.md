@@ -1,31 +1,31 @@
 # 03: Admin feature `catalog`
 
 **What to build:**
-- Chuyển các trang danh mục sản phẩm sang `admin/src/features/catalog/`.
+- Move the catalog pages into `admin/src/features/catalog/`.
 
 **Blocked by:** 02
 
 **Status:** resolved
 
-- [x] Trang: `products/index`, `products/[id]`, `brands`, `categories`, `attribute-schemas`, `commitment-types`, `bulk-images`, `import`.
-- [x] Component: AttributeInput, ProductCommitments, ProductDocuments, ProductImages, ProductStatusBadge, PublicationPanel, SizeChartEditor, VariantMatrix. Util: productDraft (và productType nếu admin dùng).
-- [x] Mọi lệnh gọi `/api/admin/...` của các trang này nằm trong `features/catalog/api.ts`, parse bằng schema shared; trang không gọi `adminFetch`.
-- [x] Markup và class giữ nguyên. `NuxtLink` → `RouterLink`, `definePageMeta` → `meta` trong `routes.ts`.
-- [ ] Mở thử từng trang trong dev: danh sách, sửa, upload ảnh, import. Đã chạy với API giả lập; chưa chạy với API thật, xem bên dưới.
+- [x] Pages: `products/index`, `products/[id]`, `brands`, `categories`, `attribute-schemas`, `commitment-types`, `bulk-images`, `import`.
+- [x] Components: AttributeInput, ProductCommitments, ProductDocuments, ProductImages, ProductStatusBadge, PublicationPanel, SizeChartEditor, VariantMatrix. Utils: productDraft (and productType if the admin uses it).
+- [x] Every `/api/admin/...` call of these pages lives in `features/catalog/api.ts`, parsed with shared schemas; pages do not call `adminFetch`.
+- [x] Markup and classes unchanged. `NuxtLink` → `RouterLink`, `definePageMeta` → `meta` in `routes.ts`.
+- [ ] Open each page in dev: list, edit, image upload, import. Ran against a mock API; not yet against the real API, see below.
 
 Spec: `docs/specs/frontend-theo-feature/spec.md`.
 
-**Quyết định khi triển khai (2026-11-28):**
-- Phần lặp lại làm bằng script (`NuxtLink` → `RouterLink`, `<AdminX>` → `<X>` kèm import, bỏ `definePageMeta`, thêm import tường minh cho Vue, vue-router, web-kit, session và file trong feature). Phần tách API thì sửa tay từng chỗ. Markup, class và `data-testid` không đổi.
-- Tên file trang: `<Tên>Page.vue` (`ProductsPage`, `ProductDetailPage`, `BrandsPage`, …). `routes.ts` giữ đúng quyền cũ (`['catalog.edit', 'price.edit']` cho sản phẩm, `commitment.edit`, `media.upload`, còn lại `catalog.edit`).
-- `api.ts`: một hàm cho mỗi lệnh gọi, response parse bằng schema shared, body tạo FormData nằm trong api. Body nào khớp schema request của shared thì đặt kiểu bằng `z.input<…>` (thương hiệu, danh mục, loại cam kết, cam kết, ảnh, schema thuộc tính). Draft của trình sửa sản phẩm và biến thể có giá trị `null` hoặc trường thừa, nên để kiểu lỏng (`Record<string, unknown>`); API vẫn validate và trả lỗi theo trường như trước. Admin thêm dependency `zod` (chỉ dùng kiểu).
-- `PRODUCT_TYPE_LABELS` (`productType.ts`) trang khách cũng dùng (menu, tìm kiếm, trang sản phẩm), nên chuyển vào `web-kit/src/labels/`. Web vẫn auto-import nó như trước. `productDraft.ts` chỉ admin dùng: chép vào `features/catalog/` (gộp luôn `PRODUCT_STATUS_LABELS` của ticket 02); bản trong web xóa ở ticket 08.
-- `App.vue` thêm hai việc để chạy giống `NuxtPage`:
-  - Bọc trang trong `<Suspense>`, vì các trang `await` ngay trong `<script setup>`. Đặt `key = route.path`, để khi chỉ đổi param (`/admin/products/1` → `/2`) thì trang dựng lại.
-  - `onErrorCaptured`: lỗi lúc tải trang (sản phẩm không tồn tại, mất kết nối API) hiện thông báo "Không tải được trang: …" trong layout, đổi trang thì xóa. Nuxt trước đây hiện trang lỗi; nếu không có chỗ bắt này, SPA để trống cả trang.
-- Alias `@` đổi thành `'/src'` (đường dẫn tính từ root) trong `vite.config.ts` và `vitest.config.ts`. Đường dẫn tuyệt đối cho ra ký tự ổ đĩa `d:` viết thường, khác `D:` của root, nên Vite phục vụ file qua `/@fs/...`. Cùng một module khi đó có thể bị nạp hai lần, ví dụ session có hai bản. Đã kiểm tra lại: file được phục vụ qua `/src/...`.
-- Kiểm local: typecheck, lint, test (web 18, web-kit 3, admin 8) xanh; `vite build` và `nuxt build` qua. Docker Desktop vẫn tắt, nên mở trang bằng Chromium (Playwright) với API giả lập:
-  - 7 trang danh sách (sản phẩm, thương hiệu, danh mục, schema thuộc tính, loại cam kết, ảnh hàng loạt, import) hiện đúng tiêu đề, không có lỗi JS.
-  - Trang sửa sản phẩm qua 15/15 bước: đủ các khối (thông tin, biến thể, ảnh, chứng từ, cam kết, xuất bản, chính sách); lưu sản phẩm, lưu biến thể, xuất bản đều gửi đúng request và body, có thông báo và badge cập nhật.
-  - Luồng đăng nhập của ticket 02 vẫn 18/18.
-  - Chưa thử upload file thật và chưa thử với API thật.
+**Implementation decisions (2026-11-28):**
+- The repetitive part was done by script (`NuxtLink` → `RouterLink`, `<AdminX>` → `<X>` with an import, dropping `definePageMeta`, adding explicit imports for Vue, vue-router, web-kit, the session and files in the feature). Extracting the API was done by hand, call by call. Markup, classes and `data-testid` unchanged.
+- Page file names: `<Name>Page.vue` (`ProductsPage`, `ProductDetailPage`, `BrandsPage`, …). `routes.ts` keeps exactly the old permissions (`['catalog.edit', 'price.edit']` for products, `commitment.edit`, `media.upload`, otherwise `catalog.edit`).
+- `api.ts`: one function per call, responses parsed with shared schemas, FormData bodies built inside the api. Bodies that match a shared request schema are typed with `z.input<…>` (brands, categories, commitment types, commitments, images, attribute schemas). The product and variant editor drafts hold `null` values or extra fields, so they are loosely typed (`Record<string, unknown>`); the API still validates and returns per-field errors as before. The admin adds a `zod` dependency (types only).
+- `PRODUCT_TYPE_LABELS` (`productType.ts`) is also used by customer pages (menu, search, product page), so it moved into `web-kit/src/labels/`. The web still auto-imports it as before. `productDraft.ts` is admin-only: copied into `features/catalog/` (also merging ticket 02's `PRODUCT_STATUS_LABELS`); the web copy is deleted in ticket 08.
+- `App.vue` adds two things to behave like `NuxtPage`:
+  - Pages are wrapped in `<Suspense>`, because they `await` directly in `<script setup>`. With `key = route.path`, a page is rebuilt when only a param changes (`/admin/products/1` → `/2`).
+  - `onErrorCaptured`: an error while loading a page (product not found, API connection lost) shows "Không tải được trang: …" (could not load the page) inside the layout, cleared on navigation. Nuxt used to show an error page; without this catch the SPA would leave the whole page blank.
+- The `@` alias changed to `'/src'` (a root-relative path) in `vite.config.ts` and `vitest.config.ts`. An absolute path produced a lowercase drive letter `d:`, different from the root's `D:`, so Vite served files through `/@fs/...`. The same module could then load twice, for example two copies of the session. Rechecked: files are served through `/src/...`.
+- Checked locally: typecheck, lint, tests (web 18, web-kit 3, admin 8) green; `vite build` and `nuxt build` pass. Docker Desktop was still off, so pages were opened in Chromium (Playwright) against a mock API:
+  - 7 list pages (products, brands, categories, attribute schemas, commitment types, bulk images, import) show the right titles, with no JS errors.
+  - The product edit page passed 15/15 steps: every block present (details, variants, images, documents, commitments, publishing, policies); saving the product, saving a variant and publishing all send the right request and body, with a notice and an updated badge.
+  - Ticket 02's sign-in flow still 18/18.
+  - Real file uploads and the real API are not tried yet.

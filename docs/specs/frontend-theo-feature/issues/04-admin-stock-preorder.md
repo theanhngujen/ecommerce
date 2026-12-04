@@ -1,7 +1,7 @@
-# 04: Admin feature `stock` và `preorder`
+# 04: Admin features `stock` and `preorder`
 
 **What to build:**
-- Chuyển các trang tồn kho và đặt trước sang `admin/src/features/stock/` và `admin/src/features/preorder/`.
+- Move the stock and pre-order pages into `admin/src/features/stock/` and `admin/src/features/preorder/`.
 
 **Blocked by:** 02
 
@@ -9,23 +9,23 @@
 
 - [x] `stock`: `stock/index`, `stock/movements`, `stock/receipts/index`, `stock/receipts/[id]`.
 - [x] `preorder`: `preorders/index`, `preorders/new`, `preorders/[id]`, `preorders/attention`; PreorderCampaignForm.
-- [x] Gọi API qua `api.ts` của từng feature. Chỗ nào cần dữ liệu của catalog (chọn biến thể) thì dùng phần `features/catalog/index.ts` export ra.
-- [ ] Mở thử: tạo phiếu nhập, chia hàng về cho đơn đặt trước, tạo đợt đặt trước. Đã chạy với API giả lập; chưa chạy với API thật, xem bên dưới.
+- [x] API calls through each feature's `api.ts`. Where catalog data is needed (choosing variants), use what `features/catalog/index.ts` exports.
+- [ ] Try: create a stock receipt, allocate arriving goods to pre-orders, create a pre-order campaign. Ran against a mock API; not yet against the real API, see below.
 
 Spec: `docs/specs/frontend-theo-feature/spec.md`.
 
-**Quyết định khi triển khai (2026-11-28):**
-- Tên trang: `StockPage`, `StockMovementsPage`, `StockReceiptsPage`, `StockReceiptDetailPage`, `PreordersPage`, `PreorderNewPage`, `PreorderDetailPage`, `PreorderAttentionPage`. Quyền trong `routes.ts` giữ như cũ: kho dùng `STOCK_VIEW_PERMISSIONS`; đặt trước dùng `['order.view', 'preorder.manage']`, trang tạo đợt cần `preorder.manage`, trang cần xử lý cần `order.view`.
-- Catalog export thêm `getProduct`, `listProducts`, `listBrands` qua `index.ts`. Trang kho lọc theo thương hiệu; trang đặt trước chọn sản phẩm đã xuất bản và biến thể của nó. Không feature nào gọi lại URL `/api/admin/products` tự viết.
-- `preorderLabels.ts` (nhãn tình trạng nhập hàng, `variantLabel`) về `features/preorder/`, `stockLabels.ts` về `features/stock/`. `toDateTimeLocal` về `admin/src/shared/datetimeLocal.ts`, vì cả form đặt trước lẫn form voucher (ticket 06) cùng dùng. Bản trong web xóa ở ticket 08.
-- Kiểu body:
-  - Điều chỉnh tồn kho: kiểu lỏng, vì key của số lượng tính lúc chạy từ `ADJUSTMENT_INPUT`.
-  - Phiếu nhập: kiểu draft có `quantity: number | null`, vì form để API trả lỗi theo dòng.
-  - Đợt đặt trước: theo `PreorderCampaignUpdate` của shared.
-- Sửa script chuyển đổi: thẻ đóng `</NuxtLink` bị Prettier tách dòng (`</NuxtLink\n>`), nên giờ script thay theo tên thẻ, không cần dấu `>`. Trang sổ xuất nhập đã sửa tay.
-- Kiểm local: typecheck, lint, test xanh; `vite build` qua. Docker Desktop vẫn tắt, nên chạy Chromium (Playwright) với API giả lập:
-  - 8/8 trang hiện đúng tiêu đề, không có lỗi JS. Trang chi tiết phiếu nhập và chi tiết đợt dùng bản ghi đúng schema.
-  - Điều chỉnh kiểm kê gửi `{ variantId, reason: 'stocktake', expectedOnHand: 8, note, countedQuantity: 6 }` và hiện thông báo.
-  - Phiếu nhập: lần bấm thứ nhất gọi `preview`, lần thứ hai ghi `{ supplierName, receivedOn, note, lines }` và hiện thông báo.
-  - Chi tiết đợt: hiện biến thể, đơn, tình trạng nhập. Bấm sửa thì nạp sản phẩm qua catalog và hiện biến thể chưa có trong đợt. Đóng đợt gửi `POST …/close` và hiện thông báo.
-  - Chưa thử với API thật: chia hàng về cho đơn đặt trước và hủy đơn không nhập được hàng.
+**Implementation decisions (2026-11-28):**
+- Page names: `StockPage`, `StockMovementsPage`, `StockReceiptsPage`, `StockReceiptDetailPage`, `PreordersPage`, `PreorderNewPage`, `PreorderDetailPage`, `PreorderAttentionPage`. Permissions in `routes.ts` stay as before: stock uses `STOCK_VIEW_PERMISSIONS`; pre-orders use `['order.view', 'preorder.manage']`, the new-campaign page needs `preorder.manage`, the attention page needs `order.view`.
+- Catalog also exports `getProduct`, `listProducts`, `listBrands` through `index.ts`. The stock page filters by brand; the pre-order page picks a published product and its variants. No feature calls the `/api/admin/products` URL with its own code.
+- `preorderLabels.ts` (import status labels, `variantLabel`) moved to `features/preorder/`, `stockLabels.ts` to `features/stock/`. `toDateTimeLocal` moved to `admin/src/shared/datetimeLocal.ts`, because both the pre-order form and the voucher form (ticket 06) use it. The web copies are deleted in ticket 08.
+- Body types:
+  - Stock adjustment: loose, because the quantity key is computed at runtime from `ADJUSTMENT_INPUT`.
+  - Stock receipt: a draft type with `quantity: number | null`, because the form lets the API return per-line errors.
+  - Pre-order campaign: shared's `PreorderCampaignUpdate`.
+- Fixed the conversion script: the closing tag `</NuxtLink` was split across lines by Prettier (`</NuxtLink\n>`), so the script now replaces by tag name, without needing the `>`. The stock ledger page was fixed by hand.
+- Checked locally: typecheck, lint, tests green; `vite build` passes. Docker Desktop still off, so ran Chromium (Playwright) against a mock API:
+  - 8/8 pages show the right titles, with no JS errors. The receipt detail and campaign detail pages use records valid against the schema.
+  - A stocktake adjustment sends `{ variantId, reason: 'stocktake', expectedOnHand: 8, note, countedQuantity: 6 }` and shows a notice.
+  - Stock receipt: the first click calls `preview`, the second writes `{ supplierName, receivedOn, note, lines }` and shows a notice.
+  - Campaign detail: shows variants, orders, import status. Clicking edit loads the product through catalog and shows variants not yet in the campaign. Closing the campaign sends `POST …/close` and shows a notice.
+  - Not yet tried against the real API: allocating arriving goods to pre-orders and cancelling unsupplied orders.
