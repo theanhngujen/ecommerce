@@ -1,18 +1,18 @@
-# 03: `listAdminOrders` cạnh `loadAdminOrder`
+# 03: `listAdminOrders` next to `loadAdminOrder`
 
 **What to build:**
-- Danh sách đơn quản trị (lọc, tìm kiếm, phân trang, map response) là một hàm của `orders/admin-order.ts`. Route `GET /admin/orders` chỉ còn parse query và trả kết quả.
+- The admin order list (filters, search, paging, response mapping) is a function in `orders/admin-order.ts`. The `GET /admin/orders` route keeps only query parsing and returning the result.
 
 **Blocked by:** —
 
 **Status:** resolved
 
-- [x] `listAdminOrders(prisma, query: AdminOrderQuery): Promise<AdminOrderPage>` trong `orders/admin-order.ts`, mang theo `searchWhere`, không export helper.
-- [x] Thứ tự sắp xếp (theo mã đơn), cách tìm theo số điện thoại (`+84`, dấu cách, chấm, gạch) và bộ lọc `refund=open` giữ nguyên.
-- [x] `admin-orders.test.ts`, `admin-orders-voucher.test.ts` và cả bộ test api xanh mà không sửa.
+- [x] `listAdminOrders(prisma, query: AdminOrderQuery): Promise<AdminOrderPage>` in `orders/admin-order.ts`, taking `searchWhere` along, with no helper exported.
+- [x] Sort order (by order code), phone number search (`+84`, spaces, dots, dashes) and the `refund=open` filter are unchanged.
+- [x] `admin-orders.test.ts`, `admin-orders-voucher.test.ts` and the whole API suite pass without changes.
 
-Spec: mục "Problem Statement" 3.
+Spec: "Problem Statement" 3.
 
-**Quyết định khi triển khai (2026-11-27):**
-- `listAdminOrders(db: DbClient, query)` nhận `DbClient` như `loadAdminOrder`; thân hàm chép nguyên từ route, không đổi truy vấn. Route `GET /` còn hai dòng.
-- Bộ test api (cần Docker) chạy trên CI.
+**Implementation decisions (2026-11-27):**
+- `listAdminOrders(db: DbClient, query)` takes a `DbClient` like `loadAdminOrder`; the body is copied verbatim from the route, with no query changes. The `GET /` route is down to two lines.
+- The API suite (needs Docker) runs in CI.

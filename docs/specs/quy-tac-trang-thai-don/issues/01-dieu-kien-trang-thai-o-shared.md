@@ -1,25 +1,25 @@
-# 01: Điều kiện trạng thái đơn dùng chung ở `shared`
+# 01: Shared order state conditions in `shared`
 
 **What to build:**
-- `canCancelPaid` và `isDelivered` trong `shared/src/orders.ts`. API và web cùng gọi, không chép tay ở nơi nào khác.
+- `canCancelPaid` and `isDelivered` in `shared/src/orders.ts`. API and web both call them, with no hand-written copies anywhere else.
 
 **Blocked by:** —
 
 **Status:** resolved
 
-- [x] `canCancelPaid(order)`: `status === 'processing'`, `paymentStatus` là `paid` hoặc `deposit_paid`, `fulfillmentStatus` là `not_prepared`, `preparing` hoặc `returned`. Khớp điều kiện tổng của `cancel-paid-order.ts:48-55`.
-- [x] `isDelivered(order)`: `status === 'completed'` và `fulfillmentStatus === 'delivered'`.
-- [x] API: `cancel-paid-order.ts` và `support/support.ts:304` dùng hai hàm này sau `FOR UPDATE`. `cancel-paid-order.ts` vẫn giữ hai thông điệp lỗi hiện có, kiểm theo nhánh khi `canCancelPaid` trả `false`.
-- [x] Web: `pages/admin/orders/[code].vue`, `pages/admin/support/[code].vue`, `pages/admin/support/new.vue`, `pages/don-hang/[code].vue`, `pages/tai-khoan/don-hang/[code].vue` gọi hàm shared thay cho điều kiện viết tay.
-- [x] Test hàm thuần trong `shared` cho cả hai hàm, phủ từng nhánh (mỗi trạng thái giao hàng, đơn đã hủy mà vẫn ở `returned`).
-- [x] Bộ test api xanh mà không sửa; `pnpm smoke` qua.
+- [x] `canCancelPaid(order)`: `status === 'processing'`, `paymentStatus` is `paid` or `deposit_paid`, `fulfillmentStatus` is `not_prepared`, `preparing` or `returned`. Matches the overall condition of `cancel-paid-order.ts:48-55`.
+- [x] `isDelivered(order)`: `status === 'completed'` and `fulfillmentStatus === 'delivered'`.
+- [x] API: `cancel-paid-order.ts` and `support/support.ts:304` use these two functions after `FOR UPDATE`. `cancel-paid-order.ts` keeps its two existing error messages, checked per branch when `canCancelPaid` returns `false`.
+- [x] Web: `pages/admin/orders/[code].vue`, `pages/admin/support/[code].vue`, `pages/admin/support/new.vue`, `pages/don-hang/[code].vue`, `pages/tai-khoan/don-hang/[code].vue` call the shared functions instead of hand-written conditions.
+- [x] Pure-function tests in `shared` for both functions, covering each branch (every fulfillment status, a cancelled order still at `returned`).
+- [x] The API suite passes without changes; `pnpm smoke` passes.
 
-**Thay đổi hành vi (web):** ở trang yêu cầu hỗ trợ (`admin/support/[code].vue`), một đơn đã hủy mà vẫn ở `returned` không mở form hủy nữa, mà hiện thông báo "Đơn không còn hủy được…" có sẵn. Trước đây form mở ra rồi API trả 409.
+**Behaviour change (web):** on the support request page (`admin/support/[code].vue`), a cancelled order still at `returned` no longer opens the cancel form, and shows the existing "Đơn không còn hủy được…" message instead. Previously the form opened and the API returned 409.
 
-Spec: mục "Problem Statement" 1.
+Spec: "Problem Statement" 1.
 
-**Quyết định khi triển khai (2026-11-27):**
-- `shared` không có trình chạy test, nên test hàm thuần đặt ở `api/test/order-state-rules.test.ts` (như `chat-intent.test.ts`), import từ `@ecommerce/shared`. 10 test, phủ mọi trạng thái giao hàng.
-- Trong hai trang admin, hàm được import dưới tên `orderCanCancelPaid`, vì trang đơn đã có `computed` tên `canCancelPaid` dùng ở template.
-- `cancel-paid-order.ts`: điều kiện tổng là `canCancelPaid`; khi sai, chỉ còn một phép kiểm "đang xử lý và đã nhận tiền" để chọn một trong hai thông điệp có sẵn.
-- Bộ test api (cần Docker) chạy trên CI.
+**Implementation decisions (2026-11-27):**
+- `shared` has no test runner, so the pure-function tests live in `api/test/order-state-rules.test.ts` (like `chat-intent.test.ts`), importing from `@ecommerce/shared`. 10 tests, covering every fulfillment status.
+- In the two admin pages, the function is imported as `orderCanCancelPaid`, because the order page already has a `computed` named `canCancelPaid` used in the template.
+- `cancel-paid-order.ts`: the overall condition is `canCancelPaid`; when false, only one check, "processing and paid", remains to pick one of the two existing messages.
+- The API suite (needs Docker) runs in CI.
