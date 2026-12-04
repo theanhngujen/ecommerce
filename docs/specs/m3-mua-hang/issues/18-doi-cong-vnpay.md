@@ -1,76 +1,76 @@
-# 18: Đổi cổng thanh toán từ ZaloPay sang VNPAY
+# 18: Switching the payment gateway from ZaloPay to VNPAY
 
 **What to build:**
-- Bản cài đặt VNPAY của interface cổng thanh toán thay cho ZaloPay (ADR 0010), chạy được ngay khi có khóa sandbox hoặc khóa thật. Bỏ hẳn code ZaloPay.
-- IPN của VNPAY ghi nhận thanh toán qua `recordPayment`, như callback ZaloPay trước đây.
-- Trang quay về (`refresh=1`) và job hết hạn hỏi VNPAY bằng lệnh `querydr`.
-- Tài liệu dự án nói về VNPAY thay cho ZaloPay.
+- A VNPAY implementation of the payment gateway interface replacing ZaloPay (ADR 0010), working as soon as there are sandbox or real keys. Remove the ZaloPay code entirely.
+- VNPAY's IPN records payments through `recordPayment`, like the ZaloPay callback did.
+- The return page (`refresh=1`) and the expiry job ask VNPAY with the `querydr` command.
+- Project documents talk about VNPAY instead of ZaloPay.
 
-**Blocked by:** 17 (Đổi cổng sang ZaloPay). Thay phần cổng thật của ticket 17.
+**Blocked by:** 17 (Switching the gateway to ZaloPay). Replaces ticket 17's real gateway part.
 
 **Status:** resolved
 
-Lý do (người dùng chốt 2026-11-11): chỉ cần thanh toán thử trên sandbox. Merchant sandbox công khai của ZaloPay chỉ cho trả bằng app ZaloPay sandbox, mà app đó cần tài khoản test ZaloPay cấp tay. VNPAY cho tự đăng ký sandbox và trả bằng thẻ test ngay trên trình duyệt.
+Reason (the user decided 2026-11-11): only sandbox test payments are needed. ZaloPay's public sandbox merchant only allows paying with the ZaloPay sandbox app, and that app needs a ZaloPay test account issued by hand. VNPAY allows self-service sandbox registration and paying with a test card right in the browser.
 
-Sự kiện về VNPAY (đọc 2026-11-11):
-- **Nguồn:**
+Facts about VNPAY (read 2026-11-11):
+- **Sources:**
   - `https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html`
   - `.../truy-van-hoan-tien/querydr&refund.html`
   - `https://sandbox.vnpayment.vn/apis/vnpay-demo/`
-- **Đăng ký sandbox:** tự phục vụ ở `https://pay.vnpaytest.vn/dev-registration`. VNPAY gửi `vnp_TmnCode` và `vnp_HashSecret` qua email.
-- **URL thanh toán:** GET `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?...`. Tạo ở phía merchant, không gọi API.
-  - Tham số `vnp_*`: `Version=2.1.0`, `Command=pay`, `TmnCode`, `Amount` (×100), `CurrCode=VND`, `TxnRef`, `OrderInfo`, `OrderType`, `Locale`, `ReturnUrl`, `IpAddr`, `CreateDate`, `ExpireDate`.
-  - Ngày giờ dạng `yyyyMMddHHmmss`, GMT+7.
-  - `TxnRef` không được trùng trong ngày.
-  - `OrderInfo` là tiếng Việt không dấu, không có ký tự đặc biệt.
-  - Không gửi `vnp_SecureHashType`.
-- **Chữ ký:** HMAC-SHA512 (hex) trên các tham số `vnp_*` khác rỗng, trừ chữ ký. Sắp tăng dần theo tên, `key=value` đã URL-encode (khoảng trắng thành `+`, theo mẫu PHP/Java), nối bằng `&`.
-- **IPN:** GET, cần HTTPS. URL gửi cho VNPAY một lần, không đi theo từng đơn.
-  - Tham số: `vnp_Amount`, `vnp_BankCode`, `vnp_PayDate`, `vnp_TransactionNo`, `vnp_ResponseCode`, `vnp_TransactionStatus`, `vnp_TxnRef`, `vnp_SecureHash`…
-  - Chỉ thành công khi cả `ResponseCode` lẫn `TransactionStatus` là `00`. Các mẫu của VNPAY không thống nhất (mẫu PHP dùng OR); chọn AND.
-  - Trả JSON `{RspCode, Message}`: `00` ok, `01` không thấy đơn, `02` đã xác nhận, `04` sai tiền, `97` sai chữ ký, `99` lỗi khác.
-  - `00` và `02` làm VNPAY dừng gửi. Mã khác, hoặc hết thời gian chờ, làm VNPAY gửi lại tối đa 10 lần, cách nhau 5 phút.
-- **Return URL:** mang cùng tham số với IPN. Tài liệu dặn chỉ dùng để hiển thị, không cập nhật đơn tại đây.
+- **Sandbox registration:** self-service at `https://pay.vnpaytest.vn/dev-registration`. VNPAY sends `vnp_TmnCode` and `vnp_HashSecret` by email.
+- **Payment URL:** GET `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?...`. Built on the merchant side, no API call.
+  - `vnp_*` parameters: `Version=2.1.0`, `Command=pay`, `TmnCode`, `Amount` (×100), `CurrCode=VND`, `TxnRef`, `OrderInfo`, `OrderType`, `Locale`, `ReturnUrl`, `IpAddr`, `CreateDate`, `ExpireDate`.
+  - Dates as `yyyyMMddHHmmss`, GMT+7.
+  - `TxnRef` must not repeat within a day.
+  - `OrderInfo` is Vietnamese without diacritics, no special characters.
+  - Do not send `vnp_SecureHashType`.
+- **Signature:** HMAC-SHA512 (hex) over the non-empty `vnp_*` parameters except the signature. Sorted ascending by name, URL-encoded `key=value` (spaces become `+`, per the PHP/Java samples), joined with `&`.
+- **IPN:** GET, needs HTTPS. The URL is given to VNPAY once, not per order.
+  - Parameters: `vnp_Amount`, `vnp_BankCode`, `vnp_PayDate`, `vnp_TransactionNo`, `vnp_ResponseCode`, `vnp_TransactionStatus`, `vnp_TxnRef`, `vnp_SecureHash`…
+  - Success only when both `ResponseCode` and `TransactionStatus` are `00`. VNPAY's samples disagree (the PHP sample uses OR); AND was chosen.
+  - Returns JSON `{RspCode, Message}`: `00` ok, `01` order not found, `02` already confirmed, `04` wrong amount, `97` wrong signature, `99` other error.
+  - `00` and `02` make VNPAY stop sending. Other codes, or a timeout, make VNPAY resend up to 10 times, 5 minutes apart.
+- **Return URL:** carries the same parameters as IPN. The documentation says to use it only for display, not to update the order there.
 - **`querydr`:** POST JSON `https://sandbox.vnpayment.vn/merchant_webapi/api/transaction`.
-  - Chữ ký là chuỗi nối bằng `|`: `RequestId|Version|Command|TmnCode|TxnRef|TransactionDate|CreateDate|IpAddr|OrderInfo`. `TransactionDate` là `vnp_CreateDate` lúc tạo URL.
-  - Response ký trên chuỗi `|` gồm 15 trường.
-  - `ResponseCode`: `00` ok, `91` không thấy giao dịch, `97` sai chữ ký, `99` lỗi khác.
-  - `TransactionStatus`: `00` thành công, `01` chưa hoàn tất, `02` lỗi.
-- **Hủy URL:** không có API. **Hoàn tiền:** có lệnh `refund`, M6 mới dùng.
-- **Thẻ test:** NCB `9704198526191432198`, `NGUYEN VAN A`, `07/15`, OTP `123456`.
-- **Chưa có trong tài liệu đã đọc:**
-  - URL production;
-  - thuật toán ký của `querydr` (chỉ ghi `hashWithSecureType`);
-  - múi giờ `vnp_PayDate`;
-  - cách nối tham số vào return URL đã có query.
+  - The signature is over a `|`-joined string: `RequestId|Version|Command|TmnCode|TxnRef|TransactionDate|CreateDate|IpAddr|OrderInfo`. `TransactionDate` is the `vnp_CreateDate` from when the URL was built.
+  - The response is signed over a `|` string of 15 fields.
+  - `ResponseCode`: `00` ok, `91` transaction not found, `97` wrong signature, `99` other error.
+  - `TransactionStatus`: `00` success, `01` not completed, `02` error.
+- **Cancelling the URL:** no API. **Refunds:** there is a `refund` command, only M6 uses it.
+- **Test card:** NCB `9704198526191432198`, `NGUYEN VAN A`, `07/15`, OTP `123456`.
+- **Not in the documentation read:**
+  - the production URL;
+  - the `querydr` signing algorithm (only says `hashWithSecureType`);
+  - the time zone of `vnp_PayDate`;
+  - how parameters are appended to a return URL that already has a query.
 
-- [x] `VnpayPaymentGateway`: URL thanh toán ký sẵn; `getPayment` qua `querydr` (kiểm chữ ký response); `cancelLink` không làm gì
-- [x] `GET /api/payments/vnpay/ipn` ánh xạ kết quả `recordPayment` sang `RspCode` (ADR 0010)
-- [x] (Bổ sung 2026-11-12, sau khi thử sandbox) `POST /api/payments/vnpay/return`: trang kết quả chuyển tham số `vnp_*` có chữ ký cho API, xử lý chung với IPN, nguồn `return`; vì `querydr` của sandbox trả `99` cho mọi request (ticket 16)
-- [x] `PaymentLinkRequest` thêm `clientIp`; đặt mua truyền IP khách
-- [x] Biến môi trường `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_ENV` (mặc định `sandbox`), `VNPAY_SERVER_IP`; production với sandbox hay thiếu khóa bị chặn trừ khi `PAYMENT_SIMULATOR=allow`
-- [x] Bỏ code, test và tài liệu ZaloPay; ADR 0010, `docs/vnpay.md`, spec M3, GLOSSARY, ticket 16 cập nhật theo VNPAY
-- [x] Test: URL và chữ ký tính độc lập; `querydr` gửi đúng body, ánh xạ mã; IPN đúng/sai chữ ký, gửi trùng, giao dịch thất bại, mã đơn lạ, tiền về sau khi hủy, IPN và truy vấn cùng về
+- [x] `VnpayPaymentGateway`: a pre-signed payment URL; `getPayment` through `querydr` (verifying the response signature); `cancelLink` does nothing
+- [x] `GET /api/payments/vnpay/ipn` maps `recordPayment` results to `RspCode` (ADR 0010)
+- [x] (Added 2026-11-12, after the sandbox trial) `POST /api/payments/vnpay/return`: the result page forwards the signed `vnp_*` parameters to the API, handled together with IPN, source `return`; because the sandbox `querydr` returns `99` for every request (ticket 16)
+- [x] `PaymentLinkRequest` gains `clientIp`; checkout passes the customer's IP
+- [x] Environment variables `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_ENV` (default `sandbox`), `VNPAY_SERVER_IP`; production with sandbox or missing keys is blocked unless `PAYMENT_SIMULATOR=allow`
+- [x] Remove the ZaloPay code, tests and documents; ADR 0010, `docs/vnpay.md`, the M3 spec, GLOSSARY, ticket 16 updated for VNPAY
+- [x] Tests: URL and signature computed independently; `querydr` sends the right body and maps codes; IPN with right/wrong signature, duplicates, failed transactions, unknown order codes, money after cancellation, IPN and query arriving together
 
-**Quyết định khi triển khai (2026-11-11):**
-- **`vnp_TxnRef = <mã đơn>T<yyyyMMddHHmmss>`** (giờ tạo link, GMT+7), lưu ở `order.gateway_reference`; cột có sẵn nên không cần migration.
-  - Giờ tạo trong mã giữ cho mã không trùng khi reset DB. Đây là bài học từ ZaloPay (ticket 16).
-  - Truy vấn đọc lại `vnp_TransactionDate` từ chính mã này.
-- **Mã trả lời IPN:**
-  - `97`: sai chữ ký;
-  - `01`: `vnp_TxnRef` lạ, thiếu trường cần dùng, hoặc đơn không có;
-  - `00`: giao dịch không thành công (chỉ log), hoặc `recordPayment` trả `paid`/`flagged`;
+**Implementation decisions (2026-11-11):**
+- **`vnp_TxnRef = <order code>T<yyyyMMddHHmmss>`** (link creation time, GMT+7), stored in `order.gateway_reference`; the column already exists so no migration is needed.
+  - The creation time in the reference keeps it unique when the DB is reset. This is the lesson from ZaloPay (ticket 16).
+  - The query reads `vnp_TransactionDate` back from this reference.
+- **IPN response codes:**
+  - `97`: wrong signature;
+  - `01`: unknown `vnp_TxnRef`, a missing required field, or no such order;
+  - `00`: an unsuccessful transaction (only logged), or `recordPayment` returned `paid`/`flagged`;
   - `02`: `duplicate`;
-  - `99`: lỗi DB.
+  - `99`: DB error.
 
-  Không dùng `04`: lệch tiền đã vào đối soát.
-- **`vnp_OrderInfo`** là mô tả đơn bỏ dấu và ký tự đặc biệt (`asciiOrderInfo`). Cổng giả lập vẫn nhận mô tả có dấu.
+  `04` is not used: amount mismatches already go to reconciliation.
+- **`vnp_OrderInfo`** is the order description with diacritics and special characters removed (`asciiOrderInfo`). The simulated gateway still takes the description with diacritics.
 - **`vnp_IpAddr`:**
-  - Khi tạo link: `req.ip` (đã `trust proxy`), bỏ tiền tố `::ffff:`.
-  - Khi truy vấn: `VNPAY_SERVER_IP`, mặc định `127.0.0.1`.
-- **Response `querydr`:**
-  - Mã `91`, hay trạng thái `01`, là `pending`.
-  - `00` kèm `00` là `paid`: `reference` = `vnp_TransactionNo`, `amount` = `vnp_Amount/100`, `paidAt` = `vnp_PayDate` (thiếu thì lấy giờ truy vấn).
-  - Trạng thái khác là `failed`.
-  - Response sai chữ ký hay mã lỗi khác thì ném `PaymentGatewayError`.
-- **`VNPAY_HOSTS.production`** lấy theo hiểu biết chung (`pay.vnpay.vn`, `merchant.vnpay.vn`), có comment "kiểm khi ký hợp đồng".
+  - When creating the link: `req.ip` (with `trust proxy`), dropping the `::ffff:` prefix.
+  - When querying: `VNPAY_SERVER_IP`, default `127.0.0.1`.
+- **`querydr` response:**
+  - Code `91`, or status `01`, is `pending`.
+  - `00` with `00` is `paid`: `reference` = `vnp_TransactionNo`, `amount` = `vnp_Amount/100`, `paidAt` = `vnp_PayDate` (the query time when missing).
+  - Any other status is `failed`.
+  - A response with a wrong signature or another error code throws `PaymentGatewayError`.
+- **`VNPAY_HOSTS.production`** is taken from general knowledge (`pay.vnpay.vn`, `merchant.vnpay.vn`), with a comment "check when signing the contract".

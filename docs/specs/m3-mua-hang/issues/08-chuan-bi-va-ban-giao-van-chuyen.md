@@ -1,45 +1,45 @@
-# 08: Chuẩn bị và bàn giao vận chuyển
+# 08: Preparing and handover to the carrier
 
 **What to build:**
-- Nhân viên kho đánh dấu đơn đang chuẩn bị, rồi ghi bàn giao vận chuyển với đơn vị vận chuyển và mã vận đơn.
-- Hàng rời tồn lúc bàn giao (ADR 0007): trừ cả tồn và số đang giữ, sổ xuất nhập ghi dòng xuất bán có tham chiếu tới đơn.
+- Warehouse staff mark an order as preparing, then record the handover to the carrier with the carrier and tracking number.
+- Goods leave stock at handover (ADR 0007): both stock and the reserved quantity decrease, and the stock ledger records a sale issue line referencing the order.
 
-**Blocked by:** 07 (Đơn hàng ở trang quản trị)
+**Blocked by:** 07 (Orders in the admin)
 
 **Status:** resolved
 
-- [x] Sổ xuất nhập có loại mới `sale` và cột `order_id`, kèm check: dòng loại `sale` bắt buộc có đơn. Trang Sổ xuất nhập hiện loại "Xuất bán" kèm link tới đơn
-- [x] Hai chuyển trạng thái `not_prepared` → `preparing` và `preparing` → `handed_over`:
-  - cần quyền `order.fulfill`, đi qua `audited()`;
-  - chỉ làm được khi thanh toán đã `paid`;
-  - sai cạnh trạng thái thì 409.
-- [x] Bàn giao bắt buộc có `carrier` và `trackingNumber`. Trong một transaction:
-  1. khóa các biến thể theo thứ tự id;
-  2. trừ `on_hand` và `reserved`;
-  3. ghi một dòng sổ `sale` cho mỗi dòng đơn.
-- [x] Trang chi tiết đơn có nút chuẩn bị và form bàn giao
-- [x] Có test qua HTTP:
-  - chuẩn bị rồi bàn giao: `on_hand` và `reserved` cùng giảm, sổ có dòng `sale` tham chiếu tới đơn;
-  - bàn giao thiếu mã vận đơn thì 400 theo trường;
-  - sai cạnh trạng thái thì 409;
-  - đơn chưa trả tiền không chuẩn bị được;
-  - thiếu `order.fulfill` thì 403;
-  - mỗi thao tác đều ghi audit
+- [x] The stock ledger gets a new kind `sale` and an `order_id` column, with a check: `sale` lines must have an order. The Stock ledger page shows the kind "Xuất bán" (sale issue) with a link to the order
+- [x] Two transitions `not_prepared` → `preparing` and `preparing` → `handed_over`:
+  - need `order.fulfill`, go through `audited()`;
+  - only possible when payment is `paid`;
+  - a wrong status edge is 409.
+- [x] Handover requires `carrier` and `trackingNumber`. In one transaction:
+  1. lock the variants in id order;
+  2. decrease `on_hand` and `reserved`;
+  3. write one `sale` ledger line per order line.
+- [x] The order detail page has a prepare button and a handover form
+- [x] HTTP tests:
+  - prepare then hand over: `on_hand` and `reserved` both decrease, the ledger has a `sale` line referencing the order;
+  - handover without a tracking number is 400 by field;
+  - a wrong status edge is 409;
+  - an unpaid order cannot be prepared;
+  - without `order.fulfill`, 403;
+  - each action writes an audit
 
-**Quyết định khi triển khai (2026-11-02):**
+**Implementation decisions (2026-11-02):**
 - Migration `20261102000800_order_handover`:
-  - `stock_movement_kind` thêm `sale`; cột `stock_movement.order_id` (FK `order`, index), check `stock_movement_order_check`: `(kind = 'sale') = (order_id IS NOT NULL)` (so theo `kind::text` vì giá trị enum mới chưa dùng được trong cùng transaction migration).
-  - Cột `order.carrier`, `order.tracking_number`, `order.handed_over_at`; check `order_handover_check`: có đủ cả ba khi và chỉ khi `fulfillment_status` là `handed_over`, `delivered` hoặc `failed`. Ticket 09 chỉ đổi `fulfillment_status` sang `delivered`/`failed`, giữ nguyên ba cột. Dựng đơn đã bàn giao bằng prisma phải đặt cả ba.
-- Module kho: `StockChange` thêm `orderId` (dòng sổ `sale`) và `releaseReserved` (số giữ nhả cùng lúc). `changeStock` tính chốt "tồn không thấp hơn số đang giữ" trên số giữ còn lại sau khi nhả, và cập nhật `on_hand` cùng `reserved` trong một lệnh. Vẫn một đường khóa `lockVariants` (ADR 0007); `reserveStock`/`releaseStock` không đổi.
-- Module `api/src/orders/fulfill-order.ts`: `prepareOrder(tx, orderId, staffId)` và `handOverOrder(tx, orderId, staffId, HandoverRequest)`, gọi trong transaction của `audited()`. Cả hai khóa đơn `FOR UPDATE` (cùng khóa với hủy đơn, ghi nhận thanh toán); đơn không phải `processing` + `paid` (chưa trả, đã hủy) thì 409 "Đơn chưa thanh toán đủ…"; sai trạng thái giao hàng thì 409. Bàn giao: `changeStock` mỗi dòng đơn `quantity: -q, releaseReserved: q, kind: 'sale', orderId`, rồi đặt `handed_over` + ba cột, ghi sự kiện.
-  - **Ticket 09:** chỗ xếp email "đã bàn giao vận chuyển" là cuối `handOverOrder` (có comment đánh dấu), trong cùng transaction; cần thêm tham số hàng đợi email cho hàm.
-- `OrderEventKind` thêm `preparing` (data `{}`) và `handed_over` (data `{ carrier, trackingNumber }`), actor staff. Audit `order.prepare` (`before/after { fulfillmentStatus }`) và `order.hand_over` (`after` thêm `carrier`, `trackingNumber`), entity `order`, nên tự hiện trong lịch sử thao tác.
-- Route (`admin-orders.ts`, cả hai cần `order.fulfill`, trả `AdminOrder` 200 qua `loadAdminOrder`; mã lạ 404):
+  - `stock_movement_kind` gains `sale`; column `stock_movement.order_id` (FK `order`, indexed), check `stock_movement_order_check`: `(kind = 'sale') = (order_id IS NOT NULL)` (compared through `kind::text` since a new enum value cannot be used in the same migration transaction).
+  - Columns `order.carrier`, `order.tracking_number`, `order.handed_over_at`; check `order_handover_check`: all three present if and only if `fulfillment_status` is `handed_over`, `delivered` or `failed`. Ticket 09 only changes `fulfillment_status` to `delivered`/`failed`, leaving the three columns. Building a handed-over order with prisma must set all three.
+- Stock module: `StockChange` gains `orderId` (for `sale` lines) and `releaseReserved` (reserved quantity released at the same time). `changeStock` checks "stock not below the reserved quantity" against the reserved quantity left after releasing, and updates `on_hand` and `reserved` in one statement. Still one locking path `lockVariants` (ADR 0007); `reserveStock`/`releaseStock` unchanged.
+- Module `api/src/orders/fulfill-order.ts`: `prepareOrder(tx, orderId, staffId)` and `handOverOrder(tx, orderId, staffId, HandoverRequest)`, called inside the `audited()` transaction. Both lock the order `FOR UPDATE` (the same lock as cancellation and payment recording); an order that is not `processing` + `paid` (unpaid, cancelled) is 409 "Đơn chưa thanh toán đủ…" (the order is not fully paid…); a wrong fulfillment status is 409. Handover: `changeStock` for each order line with `quantity: -q, releaseReserved: q, kind: 'sale', orderId`, then sets `handed_over` + the three columns and records the event.
+  - **Ticket 09:** the place to queue the "handed over to the carrier" email is the end of `handOverOrder` (marked with a comment), in the same transaction; the function needs an extra email queue parameter.
+- `OrderEventKind` gains `preparing` (data `{}`) and `handed_over` (data `{ carrier, trackingNumber }`), actor staff. Audits `order.prepare` (`before/after { fulfillmentStatus }`) and `order.hand_over` (`after` adding `carrier`, `trackingNumber`), entity `order`, so they show in the action history automatically.
+- Routes (`admin-orders.ts`, both need `order.fulfill`, return `AdminOrder` 200 through `loadAdminOrder`; unknown code 404):
   - `POST /api/admin/orders/:code/prepare`;
-  - `POST /api/admin/orders/:code/hand-over` body `HandoverRequest { carrier, trackingNumber }` (trim, 1–100 ký tự), thiếu thì 400 theo trường.
-  - Helper `findOrder(code)` trong router; route hủy đơn dùng lại.
-- Shared: `HandoverRequest`; `PublicOrder.shipment: { carrier, trackingNumber, handedOverAt } | null` (nên `AdminOrder` cũng có; trang khách chưa hiện, ticket 09 hiện mã vận đơn); `StockMovementKind` thêm `sale`; `StockMovement.orderCode` (null trừ dòng `sale`).
-- Web: component `AdminFulfillmentPanel` (`web/app/components/AdminFulfillmentPanel.vue`, prop `order`, `canFulfill`; emit `update` với response, `reload` khi lỗi không theo trường) ở đầu cột phải trang chi tiết đơn (`admin-order-fulfillment`), hiện khi đơn `processing` + `paid` hoặc đã có `shipment`. Nút "Bắt đầu chuẩn bị" (`admin-order-prepare`), form bàn giao (`admin-order-handover`), thông tin bàn giao (`admin-order-shipment`). Ticket 09 thêm nút "Đã giao"/"Giao thất bại" vào panel này. Nhãn sự kiện `preparing`, `handed_over` trong `ORDER_EVENT_LABELS`; lịch sử hiện đơn vị + mã vận đơn của sự kiện bàn giao; nhãn audit `order.prepare`, `order.hand_over`. Sổ xuất nhập: nhãn "Xuất bán" và link "đơn #mã".
-- Smoke không đổi (chỉ trang admin SPA). Chưa xem panel bằng trình duyệt (ticket 14).
-- Test: `api/test/order-fulfillment.test.ts` (7 test), gồm cả kiểm kê hạ tồn về 0 được sau khi bàn giao (đơn không còn giữ hàng).
-- Không có quyết định cần chủ doanh nghiệp xác nhận.
+  - `POST /api/admin/orders/:code/hand-over` body `HandoverRequest { carrier, trackingNumber }` (trimmed, 1–100 characters), missing is 400 by field.
+  - Helper `findOrder(code)` in the router; the cancel route reuses it.
+- Shared: `HandoverRequest`; `PublicOrder.shipment: { carrier, trackingNumber, handedOverAt } | null` (so `AdminOrder` has it too; the customer page does not show it yet, ticket 09 shows the tracking number); `StockMovementKind` gains `sale`; `StockMovement.orderCode` (null except on `sale` lines).
+- Web: component `AdminFulfillmentPanel` (`web/app/components/AdminFulfillmentPanel.vue`, props `order`, `canFulfill`; emits `update` with the response, `reload` on errors not tied to a field) at the top of the right column of the order detail page (`admin-order-fulfillment`), shown when the order is `processing` + `paid` or already has a `shipment`. A "Bắt đầu chuẩn bị" (start preparing) button (`admin-order-prepare`), the handover form (`admin-order-handover`), handover details (`admin-order-shipment`). Ticket 09 adds "Đã giao"/"Giao thất bại" (delivered / delivery failed) buttons to this panel. Event labels `preparing`, `handed_over` in `ORDER_EVENT_LABELS`; the history shows the carrier + tracking number of the handover event; audit labels `order.prepare`, `order.hand_over`. Stock ledger: label "Xuất bán" and a link "đơn #code".
+- Smoke unchanged (admin SPA pages only). The panel has not been viewed in a browser (ticket 14).
+- Tests: `api/test/order-fulfillment.test.ts` (7 tests), including a stock count lowering stock to 0 after handover (the order no longer reserves goods).
+- No decisions needing owner confirmation.

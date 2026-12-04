@@ -1,262 +1,262 @@
-# Spec: M3 — Mua hàng có sẵn
+# Spec: M3 — Buying in-stock goods
 
-> Đổi cổng sang ZaloPay ngày 2026-11-09 (ADR 0009, thay ADR 0008), rồi sang VNPAY ngày 2026-11-11 (ADR 0010, thay ADR 0009) vì ZaloPay sandbox cần tài khoản test do ZaloPay cấp tay. M3 chỉ thanh toán qua VNPAY sandbox, chưa có tiền thật.
+> The gateway changed to ZaloPay on 2026-11-09 (ADR 0009, superseding ADR 0008), then to VNPAY on 2026-11-11 (ADR 0010, superseding ADR 0009) because the ZaloPay sandbox needs test accounts issued by hand by ZaloPay. M3 only pays through the VNPAY sandbox, with no real money yet.
 
 **Status:** resolved
 
-Nguồn: `docs/project-overview.md` (mục 4, 5.1, 5.4, 5.5, 6.1, 10.1), Out of Scope của spec M2 (`docs/specs/m2-ton-kho/spec.md`) và phiên làm rõ requirement ngày 2026-10-30 (35 câu, người dùng chấp nhận mọi đề xuất). Đây là mốc thứ ba trong lộ trình M0 → M8 của giai đoạn 1 (mở bán). Quyết định kiến trúc: `docs/adr/0007-giu-hang-khong-tru-ton-hang-roi-ton-khi-ban-giao.md`, `docs/adr/0010-vnpay-thay-zalopay.md` (thay `docs/adr/0009-zalopay-thay-payos.md`, vốn thay `docs/adr/0008-payos-chuyen-khoan-vietqr.md`).
+Sources: `docs/project-overview.md` (sections 4, 5.1, 5.4, 5.5, 6.1, 10.1), the Out of Scope of spec M2 (`docs/specs/m2-ton-kho/spec.md`) and the requirements session of 2026-10-30 (35 questions, the user accepted every proposal). This is the third milestone in the M0 → M8 roadmap of phase 1 (launch). Architecture decisions: `docs/adr/0007-giu-hang-khong-tru-ton-hang-roi-ton-khi-ban-giao.md`, `docs/adr/0010-vnpay-thay-zalopay.md` (superseding `docs/adr/0009-zalopay-thay-payos.md`, which superseded `docs/adr/0008-payos-chuyen-khoan-vietqr.md`).
 
 ## Problem Statement
 
-Sau M2, khách xem được sản phẩm, giá và biết biến thể nào còn hàng, nhưng không mua được gì trên website. Doanh nghiệp vẫn phải nhận đơn qua tin nhắn, đối chiếu chuyển khoản bằng mắt với sao kê, tự trừ hàng trong đầu và ghi mã vận đơn ở chỗ khác. Hai khách có thể cùng chốt biến thể cuối cùng, tiền về mà không biết thuộc đơn nào, và không có nơi nào cho biết đơn đã trả tiền nhưng chưa giao.
+After M2, customers can see products, prices and which variants are in stock, but cannot buy anything on the website. The business still takes orders through messages, checks bank transfers against statements by eye, deducts goods in their heads and records tracking numbers somewhere else. Two customers can both claim the last variant, money arrives without anyone knowing which order it belongs to, and nothing shows which orders are paid but not yet shipped.
 
 ## Solution
 
-Khách thêm biến thể vào giỏ hàng, đặt mua với thông tin nhận hàng, thấy phí giao và tổng tiền, rồi thanh toán ở trang của VNPAY (thẻ ATM, thẻ quốc tế hay QR). Lúc đặt mua, hệ thống kiểm lại giá và tồn, tạo đơn hàng và giữ hàng trong 15 phút; tiền về đúng thì đơn thành đã trả đủ, quá hạn thì đơn tự hủy và nhả hàng. Khách vãng lai mua được không cần đăng nhập và tra cứu đơn qua link trong email; khách có tài khoản thấy lịch sử mua.
+Customers add variants to the cart, check out with shipping details, see the shipping fee and total, then pay on VNPAY's page (ATM card, international card or QR). At checkout the system rechecks prices and stock, creates the order and holds the goods for 15 minutes; when the right money arrives the order becomes paid in full, and on expiry the order cancels itself and releases the goods. Guests can buy without signing in and look up orders through the email link; customers with an account see their purchase history.
 
-Ở trang quản trị, nhân viên kho thấy đơn cần soạn, in phiếu soạn hàng, ghi bàn giao vận chuyển kèm mã vận đơn (lúc này hàng mới rời tồn, ghi sổ xuất bán), rồi đánh dấu đã giao hoặc giao thất bại. Tiền về không khớp với đơn được đưa vào danh sách cần đối soát để kế toán hoặc chủ doanh nghiệp quyết định, không bao giờ tự xử lý.
+In the admin, warehouse staff see orders to pack, print packing slips, record the handover to the carrier with a tracking number (only then do goods leave stock, with a sale issue in the ledger), then mark delivered or failed delivery. Money that does not match an order goes onto a Needs reconciliation list for the accountant or business owner to decide; it is never handled automatically.
 
-Mốc này **chỉ có hàng có sẵn và chỉ thanh toán qua VNPAY** (sandbox ở M3): chưa có đặt trước (M4), voucher (M5), hủy đơn đã thanh toán hay hoàn tiền (M6).
+This milestone **has only in-stock goods and only pays through VNPAY** (sandbox in M3): no pre-orders (M4), vouchers (M5), cancellation of paid orders or refunds (M6).
 
 ## User Stories
 
-### Khách hàng: giỏ hàng
+### Customers: cart
 
-1. Là khách hàng, tôi muốn thêm một biến thể còn hàng vào giỏ hàng từ trang sản phẩm, để mua nhiều món trong một lần.
-2. Là khách hàng, tôi muốn đổi số lượng hoặc bỏ một dòng trong giỏ, để chỉnh trước khi đặt mua.
-3. Là khách hàng, tôi muốn giỏ hàng còn nguyên khi tải lại trang hoặc quay lại sau, để không phải chọn lại.
-4. Là khách hàng, tôi muốn thấy số món trong giỏ ở header trên mọi trang, để biết mình đã chọn gì.
-5. Là khách hàng, tôi muốn không chọn được quá 5 cái của cùng một biến thể, để biết giới hạn ngay thay vì bị từ chối lúc đặt mua.
-6. Là khách hàng, tôi muốn không thêm được biến thể hết hàng hoặc ngừng bán vào giỏ, để không mất công.
+1. As a customer, I want to add an in-stock variant to the cart from the product page, to buy several items at once.
+2. As a customer, I want to change the quantity or remove a line in the cart, to adjust before checking out.
+3. As a customer, I want the cart to stay intact when I reload the page or come back later, so I do not have to choose again.
+4. As a customer, I want to see the number of items in the cart in the header on every page, to know what I have chosen.
+5. As a customer, I want to be unable to choose more than 5 of the same variant, to know the limit immediately instead of being rejected at checkout.
+6. As a customer, I want to be unable to add out-of-stock or discontinued variants to the cart, so I do not waste effort.
 
-### Khách hàng: đặt mua
+### Customers: checkout
 
-7. Là khách hàng, tôi muốn đặt mua mà không cần tạo tài khoản, chỉ nhập email và số điện thoại, để mua nhanh lần đầu.
-8. Là khách đã đăng nhập, tôi muốn form đặt mua tự điền địa chỉ tôi dùng lần trước, để khỏi gõ lại.
-9. Là khách hàng, tôi muốn chọn tỉnh/thành và phường/xã theo danh mục hành chính mới rồi gõ số nhà, đường, để địa chỉ đúng và tính được phí giao.
-10. Là khách hàng, tôi muốn thấy phí giao theo tỉnh/thành ngay khi chọn, và biết đơn của tôi có được miễn phí giao hay không, để biết tổng tiền trước khi xác nhận.
-11. Là khách hàng, tôi muốn thấy rõ từng dòng đơn, giá bán, phí giao và tổng phải trả trước khi xác nhận, để không bất ngờ.
-12. Là khách hàng, khi giá đã đổi, biến thể đã ngừng bán hoặc không còn đủ hàng kể từ lúc tôi thêm vào giỏ, tôi muốn thấy thay đổi của từng dòng và phải xác nhận lại, để hệ thống không tự đặt theo giá mới.
-13. Là khách hàng có món chỉ giao đường bộ trong giỏ, tôi muốn thấy lưu ý thời gian giao lâu hơn, để không bất ngờ.
-14. Là khách vãng lai, tôi muốn tick đồng ý chính sách bảo mật trước khi gửi thông tin nhận hàng, để biết dữ liệu của tôi được dùng thế nào.
-15. Là khách hàng, tôi muốn thấy link chính sách đổi trả và bảo hành áp dụng cho các món trong đơn, để biết điều kiện trước khi mua.
-16. Là khách hàng mua bằng tiền công ty, tôi muốn nhập tên công ty, mã số thuế và địa chỉ xuất hóa đơn khi đặt mua, để kế toán xuất hóa đơn mà không phải hỏi lại.
-17. Là khách hàng, tôi muốn ghi chú cho đơn, để dặn thời gian nhận hoặc cách liên hệ.
-18. Là khách hàng, khi cửa hàng chưa cấu hình phí giao, tôi muốn thấy thông báo cửa hàng chưa sẵn sàng nhận đơn, thay vì đặt được một đơn sai tiền.
+7. As a customer, I want to check out without creating an account, entering just an email and phone number, to buy quickly the first time.
+8. As a signed-in customer, I want the checkout form to prefill the address I used last time, so I do not retype it.
+9. As a customer, I want to choose the province/city and ward/commune from the new administrative list, then type the house number and street, so the address is correct and the shipping fee can be computed.
+10. As a customer, I want to see the shipping fee for the province/city as soon as I choose it, and whether my order gets free shipping, to know the total before confirming.
+11. As a customer, I want to see each order line, selling price, shipping fee and total clearly before confirming, so there are no surprises.
+12. As a customer, when the price has changed, the variant has been discontinued or there is no longer enough stock since I added it to the cart, I want to see each line's change and confirm again, so the system never orders at the new price by itself.
+13. As a customer with a ground-shipping-only item in the cart, I want to see a note that delivery takes longer, so I am not surprised.
+14. As a guest, I want to tick consent to the privacy policy before sending shipping details, to know how my data is used.
+15. As a customer, I want to see links to the return and warranty policies that apply to the items in the order, to know the terms before buying.
+16. As a customer buying with company money, I want to enter the company name, tax code and invoice address at checkout, so the accountant can issue an invoice without asking again.
+17. As a customer, I want to add a note to the order, for delivery times or how to reach me.
+18. As a customer, when the shop has not configured shipping fees, I want to see a notice that the shop is not ready to take orders, instead of placing an order with the wrong amount.
 
-### Khách hàng: thanh toán
+### Customers: payment
 
-19. Là khách hàng, sau khi đặt mua tôi muốn được đưa tới trang thanh toán của VNPAY đúng số tiền, để trả bằng thẻ ATM, thẻ quốc tế hay quét QR bằng app ngân hàng.
-20. Là khách hàng, tôi muốn biết hàng của tôi được giữ trong 15 phút và còn bao lâu, để thanh toán kịp.
-21. Là khách hàng, khi quay về website sau khi chuyển khoản, tôi muốn thấy ngay đơn đã được ghi nhận thanh toán hay chưa, kể cả khi thông báo của cổng thanh toán tới chậm.
-22. Là khách hàng, tôi muốn nhận email xác nhận đã nhận thanh toán, kèm tóm tắt đơn và link tra cứu.
-23. Là khách hàng, nếu tôi chưa trả tiền mà muốn thôi, tôi muốn tự hủy đơn, để hàng được nhả cho người khác.
-24. Là khách hàng, khi tôi để quá 15 phút, tôi muốn thấy đơn đã hết hạn và có thể đặt mua lại từ giỏ hàng.
-25. Là khách hàng, khi tôi chuyển sai số tiền hoặc chuyển sau khi đơn đã hết hạn, tôi muốn shop nhìn thấy khoản tiền đó và liên hệ tôi, thay vì tiền bị mất dấu.
+19. As a customer, after checking out I want to be taken to VNPAY's payment page for the exact amount, to pay by ATM card, international card or scanning a QR with a banking app.
+20. As a customer, I want to know my goods are held for 15 minutes and how long is left, to pay in time.
+21. As a customer, when I return to the website after paying, I want to see immediately whether the payment was recorded, even when the gateway's notification arrives late.
+22. As a customer, I want an email confirming payment was received, with an order summary and lookup link.
+23. As a customer, if I have not paid and want to stop, I want to cancel the order myself, so the goods are released for others.
+24. As a customer, when I let 15 minutes pass, I want to see the order has expired and be able to check out again from the cart.
+25. As a customer, when I pay the wrong amount or pay after the order has expired, I want the shop to see that money and contact me, instead of it being lost.
 
-### Khách hàng: theo dõi đơn
+### Customers: following orders
 
-26. Là khách hàng, tôi muốn xem đơn qua link trong email mà không cần đăng nhập, để theo dõi từ điện thoại.
-27. Là khách đã đăng nhập, tôi muốn thấy lịch sử mua với trạng thái từng đơn.
-28. Là khách từng mua kiểu vãng lai, sau khi đăng ký và xác minh cùng email, tôi muốn thấy các đơn cũ trong lịch sử mua.
-29. Là khách hàng, tôi muốn thấy riêng trạng thái thanh toán và trạng thái giao hàng, để biết "đã trả tiền" khác "đã giao".
-30. Là khách hàng, tôi muốn nhận email khi đơn đã bàn giao vận chuyển, kèm tên đơn vị vận chuyển và mã vận đơn, để tự theo dõi kiện hàng.
-31. Là khách hàng, tôi muốn nhận email khi giao thất bại, biết shop sẽ liên hệ.
-32. Là người nhận được link tra cứu của người khác, tôi chỉ được xem, không được sửa hay hủy gì ngoài việc hủy đơn chưa thanh toán.
+26. As a customer, I want to view the order through the email link without signing in, to follow it from my phone.
+27. As a signed-in customer, I want to see my purchase history with each order's status.
+28. As a customer who bought as a guest, after registering and verifying the same email, I want to see my old orders in my purchase history.
+29. As a customer, I want to see payment status and fulfillment status separately, to know "paid" differs from "delivered".
+30. As a customer, I want an email when the order is handed over to the carrier, with the carrier name and tracking number, to follow the parcel myself.
+31. As a customer, I want an email when delivery fails, knowing the shop will contact me.
+32. As someone who received another person's lookup link, I can only view, not edit or cancel anything except cancelling an unpaid order.
 
-### Nhân viên kho: xử lý đơn
+### Warehouse staff: processing orders
 
-33. Là nhân viên kho, tôi muốn danh sách đơn đã trả đủ đang chờ soạn, mới nhất cuối cùng, để soạn theo thứ tự.
-34. Là nhân viên kho, tôi muốn đánh dấu đơn đang chuẩn bị, để người khác không soạn trùng.
-35. Là nhân viên kho, tôi muốn in phiếu soạn hàng có SKU, tên sản phẩm, thuộc tính, số lượng và địa chỉ nhận, để lấy đúng hàng.
-36. Là nhân viên kho, tôi muốn ghi bàn giao vận chuyển với tên đơn vị vận chuyển và mã vận đơn, để khách tra được kiện hàng.
-37. Là nhân viên kho, tôi muốn tồn tự giảm và sổ xuất nhập ghi dòng xuất bán khi tôi bàn giao, để tồn khớp với hàng trên kệ.
-38. Là nhân viên kho, tôi muốn đánh dấu đã giao hoặc giao thất bại sau khi xem trạng thái trên trang của đơn vị vận chuyển.
-39. Là nhân viên kho, khi kiểm kê ra số thấp hơn số đang giữ cho đơn, tôi muốn bị chặn kèm danh sách đơn đang giữ, để xử lý các đơn đó trước.
-40. Là nhân viên kho, tôi muốn thấy cột "đang giữ" cạnh tồn ở trang Tồn kho, để biết bao nhiêu hàng trên kệ đã thuộc về đơn.
-41. Là nhân viên, tôi muốn hủy một đơn chưa thanh toán (ví dụ khách gọi điện báo thôi), để nhả hàng ngay.
+33. As warehouse staff, I want the list of paid orders waiting to be packed, newest last, to pack in order.
+34. As warehouse staff, I want to mark an order as preparing, so nobody else packs it twice.
+35. As warehouse staff, I want to print a packing slip with SKU, product name, attributes, quantity and shipping address, to pick the right goods.
+36. As warehouse staff, I want to record the handover to the carrier with the carrier name and tracking number, so the customer can track the parcel.
+37. As warehouse staff, I want stock to drop and the stock ledger to record a sale issue line when I hand over, so stock matches the shelves.
+38. As warehouse staff, I want to mark delivered or failed delivery after checking the status on the carrier's site.
+39. As warehouse staff, when a stock count is lower than what is held for orders, I want to be blocked with the list of orders holding goods, to handle those orders first.
+40. As warehouse staff, I want a "reserved" column next to stock on the Stock page, to know how much on the shelves already belongs to orders.
+41. As staff, I want to cancel an unpaid order (for example the customer phoned to say they changed their mind), to release the goods immediately.
 
-### Bán hàng, kế toán, chủ doanh nghiệp
+### Sales, accountant, business owner
 
-42. Là nhân viên bán hàng, tôi muốn tìm đơn theo mã đơn, số điện thoại hoặc email, để trả lời khách gọi tới.
-43. Là nhân viên, tôi muốn lọc đơn theo trạng thái đơn hàng, thanh toán và giao hàng.
-44. Là nhân viên, tôi muốn xem chi tiết đơn với lịch sử thao tác: ai làm gì, lúc nào.
-45. Là kế toán, tôi muốn danh sách đơn cần đối soát với số tiền nhận, số tiền đơn và lý do (lệch tiền, tiền về sau khi hết hạn hoặc đã hủy).
-46. Là kế toán, khi tiền về khớp đúng tổng đơn và vẫn còn đủ hàng, tôi muốn khôi phục đơn để nó đi tiếp như đơn đã thanh toán.
-47. Là kế toán, khi đã hoàn tiền tay hoặc xử lý ngoài hệ thống, tôi muốn đóng mục cần đối soát với ghi chú bắt buộc (số tiền, mã giao dịch ngân hàng).
-48. Là kế toán, tôi muốn thấy thông tin xuất hóa đơn công ty của đơn, để xuất hóa đơn điện tử ở phần mềm riêng.
-49. Là chủ doanh nghiệp, tôi muốn cấu hình phí giao theo tỉnh/thành, một mức mặc định và ngưỡng miễn phí giao.
-50. Là chủ doanh nghiệp, tôi muốn mọi thao tác trên đơn, đối soát và phí giao đều có trong audit log.
-51. Là chủ doanh nghiệp, tôi muốn chỉ người được cấp quyền mới xem đơn, xử lý giao hàng hay đối soát tiền.
+42. As sales staff, I want to search orders by order number, phone or email, to answer calling customers.
+43. As staff, I want to filter orders by order status, payment status and fulfillment status.
+44. As staff, I want to view order detail with an action history: who did what, when.
+45. As the accountant, I want the list of orders needing reconciliation with the amount received, the order amount and the reason (amount mismatch, money after expiry or cancellation).
+46. As the accountant, when money arrives exactly matching the order total and stock is still available, I want to restore the order so it continues as a paid order.
+47. As the accountant, after refunding by hand or handling outside the system, I want to close the reconciliation item with a required note (amount, bank transaction reference).
+48. As the accountant, I want to see the order's company invoice details, to issue the e-invoice in separate software.
+49. As the business owner, I want to configure shipping fees per province/city, a default fee and a free-shipping threshold.
+50. As the business owner, I want every action on orders, reconciliation and shipping fees in the audit log.
+51. As the business owner, I want only people with the right permission to view orders, handle fulfillment or reconcile money.
 
-### Vận hành và phát triển
+### Operations and development
 
-52. Là lập trình viên chạy local chưa có khóa VNPAY, tôi muốn đi trọn luồng mua hàng bằng cổng giả lập có nút "giả lập đã thanh toán" và "giả lập hết hạn".
-53. Là người vận hành, tôi muốn API từ chối khởi động ở production nếu thiếu khóa VNPAY hay đang dùng khóa sandbox, để không bao giờ lỡ nhận đơn thật bằng cổng giả lập hay sandbox.
+52. As a developer running locally without VNPAY keys, I want to go through the whole purchase flow with a simulated gateway that has "simulate paid" and "simulate expired" buttons.
+53. As an operator, I want the API to refuse to start in production if VNPAY keys are missing or sandbox keys are in use, so real orders are never taken through the simulator or sandbox by mistake.
 
 ## Implementation Decisions
 
-### Mô hình đơn hàng
+### The order model
 
-- Bảng đơn hàng có **mã đơn** là số nguyên tăng dần (sequence riêng, bắt đầu từ 100000), là mã khách thấy (`#100123`); id nội bộ vẫn là uuid. Mã đơn bên cổng (`vnp_TxnRef` của VNPAY: mã đơn ghép giờ tạo link) lưu ở `order.gateway_reference` (ADR 0010).
-- Ba trạng thái độc lập (GLOSSARY "Trạng thái đơn hàng / thanh toán / giao hàng"):
-  - đơn hàng: `pending_payment` → `processing` → `completed`, hoặc `cancelled`;
-  - thanh toán: `unpaid` → `paid`;
-  - giao hàng: `not_prepared` → `preparing` → `handed_over` → `delivered` hoặc `failed`.
-  M4 sẽ thêm `deposit_paid` vào thanh toán; M6 thêm các trạng thái hoàn tiền. Đơn ở `failed` giữ `processing` chờ M6.
-- Chuyển trạng thái chỉ theo các cạnh trên; sai cạnh trả 409. Giao hàng chỉ bắt đầu khi thanh toán đã `paid`.
-- Snapshot lúc đặt mua, không đổi về sau: mỗi dòng đơn lưu variant id, SKU, tên sản phẩm, thuộc tính biến thể, ảnh đại diện, giá bán và số lượng; đơn lưu tên người nhận, số điện thoại, email, tỉnh/thành, phường/xã, số nhà/đường, ghi chú, phí giao, tổng tiền hàng, tổng phải trả, thông tin xuất hóa đơn công ty (tùy chọn: tên, mã số thuế, địa chỉ), và id các **phiên bản chính sách** đổi trả/bảo hành gắn với sản phẩm trong đơn tại thời điểm đó.
-- Đơn gắn `customer_id` khi khách đã đăng nhập. Đơn vãng lai không có `customer_id`; khi một khách xác minh email, các đơn vãng lai cùng email (so sánh chữ thường) tự gắn vào tài khoản đó. Chỉ email đã xác minh mới gắn được.
-- Mỗi đơn có một **token tra cứu** ngẫu nhiên, chỉ lưu hash (như token khách hiện có), không hết hạn, cho xem đơn và hủy đơn chưa thanh toán; không cho sửa gì khác.
-- Địa chỉ dùng lần trước của khách đã đăng nhập lưu trên khách hàng (một bản, ghi đè mỗi lần đặt mua thành công); không có sổ địa chỉ.
+- The order table has an **order number**, an incrementing integer (its own sequence, starting at 100000), which is what customers see (`#100123`); the internal id stays a uuid. The gateway order id (VNPAY's `vnp_TxnRef`: the order number joined with the link creation time) is stored in `order.gateway_reference` (ADR 0010).
+- Three independent statuses (GLOSSARY "Order status / Payment status / Fulfillment status"):
+  - order: `pending_payment` → `processing` → `completed`, or `cancelled`;
+  - payment: `unpaid` → `paid`;
+  - fulfillment: `not_prepared` → `preparing` → `handed_over` → `delivered` or `failed`.
+  M4 will add `deposit_paid` to payment; M6 adds refund states. An order at `failed` stays `processing` until M6.
+- Status changes only follow the edges above; a wrong edge returns 409. Fulfillment only starts once payment is `paid`.
+- Snapshot at checkout, never changing afterwards: each order line stores the variant id, SKU, product name, variant attributes, main image, selling price and quantity; the order stores the recipient name, phone, email, province/city, ward/commune, house number/street, note, shipping fee, subtotal, total, company invoice details (optional: name, tax code, address), and the ids of the return/warranty **policy versions** attached to the products in the order at that time.
+- Orders carry `customer_id` when the customer is signed in. Guest orders have no `customer_id`; when a customer verifies their email, guest orders with the same email (compared lowercase) are attached to that account. Only verified emails can attach orders.
+- Each order has a random **lookup token**, only its hash stored (like existing customer tokens), never expiring, allowing viewing the order and cancelling it while unpaid; nothing else can be changed.
+- A signed-in customer's last-used address is stored on the customer (one copy, overwritten on each successful checkout); there is no address book.
 
-### Giữ hàng và tồn (ADR 0007)
+### Holding goods and stock (ADR 0007)
 
-- Thêm `reserved INTEGER NOT NULL DEFAULT 0` vào biến thể, check `reserved >= 0` và `reserved <= on_hand`.
-- Giữ hàng đi qua module kho, cùng đường khóa với `changeStock`: khóa biến thể `FOR UPDATE` theo thứ tự id, kiểm `on_hand - reserved >= số lượng` từng dòng, cộng `reserved`. Thiếu hàng ở bất kỳ dòng nào thì không giữ dòng nào.
-- Nhả giữ hàng (hủy, hết hạn) trừ `reserved`, không ghi sổ xuất nhập.
-- Bàn giao vận chuyển: trong một transaction, khóa các biến thể, trừ cả `on_hand` và `reserved`, ghi một dòng sổ loại mới `sale` (GLOSSARY "Xuất bán") cho mỗi dòng đơn, tham chiếu tới đơn (cột `order_id` trên sổ, check: loại `sale` bắt buộc có đơn).
-- Điều chỉnh tồn (kiểm kê, hỏng, mất, khác) làm `on_hand` mới nhỏ hơn `reserved` thì 409, kèm danh sách mã đơn đang giữ biến thể đó; phiếu nhập không bị ảnh hưởng.
-- "Còn hàng" ở mọi chỗ (API sản phẩm, thẻ sản phẩm, tìm kiếm, sắp xếp còn hàng trước, JSON-LD `availability`, trang Tồn kho) đổi sang `on_hand - reserved > 0`. Trang Tồn kho thêm cột đang giữ.
-- **Thời hạn giữ hàng**: 15 phút từ lúc tạo đơn, cấu hình trong code. Đơn đã `paid` không còn hạn.
-- Hết hạn: khi tạo đơn, xếp một job pg-boss `expire-order` chạy đúng lúc hết hạn; thêm job định kỳ mỗi phút quét đơn `pending_payment` quá hạn để không sót khi job bị mất. Hàm hết hạn chạy nhiều lần vẫn cho một kết quả: chỉ hủy đơn còn `pending_payment` và đã quá hạn; trước khi hủy hỏi cổng một lần (đã trả thì ghi nhận, không hủy; cổng lỗi thì log rồi vẫn hủy), nhả giữ hàng, gọi cổng hủy link (lỗi chỉ log; VNPAY không có API hủy nên bước này không làm gì).
+- Add `reserved INTEGER NOT NULL DEFAULT 0` to variants, with checks `reserved >= 0` and `reserved <= on_hand`.
+- Holding goods goes through the stock module, on the same locking path as `changeStock`: lock variants `FOR UPDATE` in id order, check `on_hand - reserved >= quantity` per line, add to `reserved`. If any line is short, no line is held.
+- Releasing holds (cancellation, expiry) subtracts from `reserved`, without recording in the stock ledger.
+- Handover to the carrier: in one transaction, lock the variants, subtract both `on_hand` and `reserved`, record one ledger line of the new kind `sale` (GLOSSARY "Sale issue") per order line, referring to the order (an `order_id` column on the ledger, check: kind `sale` requires an order).
+- A stock adjustment (count, damaged, lost, other) that makes the new `on_hand` smaller than `reserved` returns 409, with the list of order numbers holding that variant; stock receipts are unaffected.
+- "In stock" everywhere (product API, product cards, search, in-stock-first sort, JSON-LD `availability`, the Stock page) changes to `on_hand - reserved > 0`. The Stock page gains a reserved column.
+- **Hold duration**: 15 minutes from order creation, configured in code. Paid orders no longer have an expiry.
+- Expiry: on order creation, queue a pg-boss job `expire-order` running exactly at expiry; add a periodic job every minute scanning overdue `pending_payment` orders so none are missed when a job is lost. The expiry function is idempotent: it only cancels orders still `pending_payment` and overdue; before cancelling it queries the gateway once (if paid, record it and do not cancel; if the gateway fails, log and still cancel), releases the hold, calls the gateway to cancel the link (errors only logged; VNPAY has no cancel API so this step does nothing).
 
-### Đặt mua
+### Checkout
 
-- Giỏ hàng chỉ ở localStorage của trình duyệt (danh sách variant id và số lượng, kèm giá lúc thêm để phát hiện đổi giá). Server không lưu giỏ.
-- `POST /api/checkout/quote`: nhận giỏ và tỉnh/thành, trả từng dòng với giá hiện tại, còn hàng hay không, phí giao, tổng; không ghi gì. Trang đặt mua gọi khi mở và khi đổi tỉnh/thành.
-- `POST /api/checkout`: nhận giỏ (kèm giá khách đã thấy cho từng dòng), thông tin nhận hàng, thông tin xuất hóa đơn tùy chọn, ghi chú, và đồng ý chính sách bảo mật (bắt buộc với khách vãng lai). Trong một transaction:
-  1. kiểm từng dòng: biến thể thuộc sản phẩm đã xuất bản và có trong phiên bản đang xuất bản, không ngừng bán, giá hiện tại bằng giá khách đã thấy, số lượng 1–5;
-  2. có dòng sai thì 409 kèm `details` mô tả thay đổi từng dòng (giá mới, hết hàng, ngừng bán), không ghi gì;
-  3. tính phí giao, tạo đơn, giữ hàng (thiếu hàng cũng là 409 theo dòng), ghi đồng ý chính sách bảo mật của khách vãng lai kèm phiên bản;
-  4. tạo link thanh toán qua cổng thanh toán với số tiền là tổng phải trả và thời hạn bằng thời hạn giữ hàng.
-  Trả mã đơn, token tra cứu (chỉ trong response này), `checkoutUrl`, thời điểm hết hạn.
-- Tạo link thanh toán gọi ra ngoài: nếu cổng lỗi thì rollback toàn bộ (không có đơn, không giữ hàng) và trả 502 "chưa tạo được thanh toán, thử lại".
-- Giới hạn tần suất dùng cơ chế `enforceRateLimits` có sẵn: 5 lần đặt mua mỗi giờ cho mỗi IP; tối đa 3 đơn đang `pending_payment` cho mỗi email và cho mỗi số điện thoại (đếm trong DB, không phải bộ đếm cửa sổ). Con số tạm, chờ chủ doanh nghiệp xác nhận.
-- Chưa cấu hình mức phí giao mặc định thì `quote` và `checkout` trả 503 "Cửa hàng chưa sẵn sàng nhận đơn" (giống đăng ký khi chưa có chính sách bảo mật).
-- Đơn có ít nhất một sản phẩm `ground_shipping_only` thì response có cờ để trang hiện lưu ý giao đường bộ; không tính phí riêng.
+- The cart lives only in the browser's localStorage (a list of variant ids and quantities, with the price when added to detect price changes). The server does not store carts.
+- `POST /api/checkout/quote`: takes the cart and province/city, returns each line with the current price, whether in stock, the shipping fee, the total; writes nothing. The checkout page calls it on open and when the province/city changes.
+- `POST /api/checkout`: takes the cart (with the price the customer saw for each line), shipping details, optional invoice details, a note, and privacy policy consent (required for guests). In one transaction:
+  1. check each line: the variant belongs to a published product and is in the published version, not discontinued, the current price equals the price the customer saw, quantity 1–5;
+  2. if any line is wrong, 409 with `details` describing each line's change (new price, out of stock, discontinued), writing nothing;
+  3. compute the shipping fee, create the order, hold goods (shortage is also a per-line 409), record the guest's privacy policy consent with its version;
+  4. create a payment link through the payment gateway for the total, with an expiry equal to the hold duration.
+  Returns the order number, the lookup token (only in this response), `checkoutUrl`, the expiry time.
+- Creating the payment link calls out: if the gateway fails, everything rolls back (no order, no hold) and returns 502 "chưa tạo được thanh toán, thử lại" (could not create the payment, try again).
+- Rate limits use the existing `enforceRateLimits` mechanism: 5 checkouts per hour per IP; at most 3 `pending_payment` orders per email and per phone number (counted in the DB, not a window counter). Provisional figures, awaiting the business owner's confirmation.
+- Without a default shipping fee configured, `quote` and `checkout` return 503 "Cửa hàng chưa sẵn sàng nhận đơn" (the shop is not ready to take orders), like registration without a privacy policy.
+- An order with at least one `ground_shipping_only` product has a flag in the response so the page shows the ground shipping note; no separate fee.
 
-### Phí giao
+### Shipping fees
 
-- Bảng cấu hình: một mức mặc định, các mức riêng theo tỉnh/thành, ngưỡng miễn phí giao (tổng tiền hàng từ ngưỡng trở lên thì phí giao bằng 0; để trống là không có miễn phí). Tất cả VND, số nguyên ≥ 0.
-- Danh mục hành chính mới (34 tỉnh/thành, phường/xã, không còn cấp quận/huyện từ 01/07/2025) lưu tĩnh trong `@ecommerce/shared` dưới dạng mã và tên; API và web dùng chung để kiểm và hiện. Không gọi API bên ngoài.
-- Sửa cấu hình phí giao cần `price.edit` (phí giao là một loại giá khách trả); ghi audit `shipping.fee.update` với before/after. Quyết định này ghi vào ticket.
+- A configuration table: a default fee, per-province/city fees, a free-shipping threshold (a subtotal at or above the threshold makes the shipping fee 0; empty means no free shipping). All VND, integers ≥ 0.
+- The new administrative list (34 provinces/cities, wards/communes, with no district level since 01/07/2025) is stored statically in `@ecommerce/shared` as codes and names; the API and web share it to validate and display. No external API calls.
+- Editing the shipping fee configuration needs `price.edit` (the shipping fee is a price customers pay); audited as `shipping.fee.update` with before/after. This decision is recorded in the ticket.
 
-### Thanh toán (ADR 0009)
+### Payments (ADR 0009)
 
-- Interface cổng thanh toán, inject vào `createApp` như `Storage` và `EmailQueue`:
-  - tạo link (mã đơn, số tiền, mô tả, `returnUrl`, thời hạn) → `checkoutUrl` và mã đơn bên cổng (`gatewayReference`, lưu vào đơn);
-  - truy vấn theo mã đơn bên cổng → trạng thái (`pending`/`paid`/`failed`), các giao dịch;
-  - hủy link theo mã đơn bên cổng (VNPAY không có API hủy: không làm gì).
-  Kiểm chữ ký IPN không nằm trong interface: là hàm thuần dùng `vnp_HashSecret` (HMAC-SHA512 trên các tham số `vnp_*` đã sắp và encode), để test ký được IPN thật.
-- Ba bản: VNPAY (URL thanh toán ký sẵn, truy vấn `querydr` qua `fetch`), bản giả trong bộ nhớ cho test, và **cổng giả lập** cho local có trang thanh toán riêng với nút "Giả lập đã thanh toán" và "Giả lập hết hạn". Chọn bản theo biến môi trường: đủ khóa VNPAY (`VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`) thì dùng VNPAY, `VNPAY_ENV` mặc định `sandbox`; thiếu khóa thì dùng cổng giả lập. `NODE_ENV=production` mà thiếu khóa hay dùng sandbox thì API dừng khởi động với thông báo rõ, trừ khi đặt `PAYMENT_SIMULATOR=allow` (smoke, docker compose trên máy).
-- Hàm **ghi nhận thanh toán** duy nhất, chạy nhiều lần vẫn một kết quả, nhận (mã đơn, số tiền, mã tham chiếu giao dịch, nguồn):
-  - khóa đơn `FOR UPDATE`;
-  - giao dịch (mã tham chiếu) đã ghi thì bỏ qua;
-  - ghi bảng giao dịch thanh toán (chỉ ghi thêm, trigger chặn sửa/xóa): đơn, số tiền, mã tham chiếu, thời điểm, nguồn (`webhook`/`query`/`simulator`), payload gốc;
-  - đơn `pending_payment` và tổng đã nhận bằng đúng tổng phải trả → `paid` + `processing`, bỏ hạn giữ hàng, xếp email "đã nhận thanh toán";
-  - mọi trường hợp khác (lệch tiền, đơn đã hủy hoặc hết hạn, tiền về thêm cho đơn đã `paid`) → gắn cờ **cần đối soát** kèm lý do; không tự đổi trạng thái đơn.
-- Hai đường gọi vào hàm đó:
-  - `GET /api/payments/vnpay/ipn`: IPN của VNPAY, không cần đăng nhập, kiểm chữ ký; trả JSON `{RspCode, Message}`: sai chữ ký `97` (không ghi gì), không thấy đơn `01`, đã ghi trước đó `02`, lỗi phía hệ thống `99` để VNPAY gửi lại, còn lại `00` (kể cả giao dịch không thành công và tiền lệch đã vào đối soát);
-  - `POST /api/payments/vnpay/return`: trang kết quả chuyển các tham số `vnp_*` có chữ ký VNPAY gửi kèm khi đưa khách về; xử lý y như IPN, nguồn `return` (người dùng chốt 2026-11-12 vì `querydr` của sandbox lỗi, ADR 0010);
-  - trang kết quả (`returnUrl`) gọi `GET /api/orders/:code?token=…` có tham số `refresh=1`: server truy vấn cổng theo mã đơn bên cổng rồi ghi nhận các giao dịch mới, sau đó trả đơn.
-  Job hết hạn cũng truy vấn cổng trước khi hủy, để không hủy đơn đã trả mà IPN chưa tới.
-- URL IPN khai với VNPAY một lần, không gửi theo từng đơn; thử IPN trên máy cần tunnel HTTPS. Không có IPN thì vẫn ghi nhận qua `refresh=1` và job hết hạn (ticket 16).
+- A payment gateway interface, injected into `createApp` like `Storage` and `EmailQueue`:
+  - create a link (order number, amount, description, `returnUrl`, expiry) → `checkoutUrl` and the gateway order id (`gatewayReference`, stored on the order);
+  - query by gateway order id → status (`pending`/`paid`/`failed`), transactions;
+  - cancel the link by gateway order id (VNPAY has no cancel API: does nothing).
+  IPN signature verification is not in the interface: it is a pure function using `vnp_HashSecret` (HMAC-SHA512 over the sorted, encoded `vnp_*` parameters), so tests can sign real IPNs.
+- Three implementations: VNPAY (pre-signed payment URL, `querydr` queries through `fetch`), an in-memory fake for tests, and a **simulated gateway** for local use with its own payment page and buttons "Giả lập đã thanh toán" (simulate paid) and "Giả lập hết hạn" (simulate expired). Chosen by environment variables: with full VNPAY keys (`VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`) it uses VNPAY, `VNPAY_ENV` defaulting to `sandbox`; without keys it uses the simulated gateway. With `NODE_ENV=production` and missing keys or sandbox in use, the API stops starting with a clear message, unless `PAYMENT_SIMULATOR=allow` is set (smoke, docker compose on a machine).
+- A single idempotent **payment recording** function, taking (order number, amount, transaction reference, source):
+  - locks the order `FOR UPDATE`;
+  - a transaction (reference) already recorded is skipped;
+  - writes the payment transaction table (append-only, a trigger blocks updates/deletes): order, amount, reference, time, source (`webhook`/`query`/`simulator`), raw payload;
+  - an order at `pending_payment` whose total received equals exactly the total → `paid` + `processing`, clears the hold expiry, queues the "payment received" email;
+  - every other case (amount mismatch, order cancelled or expired, extra money for an order already `paid`) → flag **Needs reconciliation** with a reason; the order status never changes by itself.
+- Two paths into that function:
+  - `GET /api/payments/vnpay/ipn`: VNPAY's IPN, no sign-in needed, signature verified; returns JSON `{RspCode, Message}`: bad signature `97` (nothing written), order not found `01`, already recorded `02`, system error `99` so VNPAY retries, otherwise `00` (including unsuccessful transactions and mismatched amounts that went to reconciliation);
+  - `POST /api/payments/vnpay/return`: the result page forwards the signed `vnp_*` parameters VNPAY sends when bringing the customer back; handled exactly like the IPN, source `return` (the user decided on 2026-11-12 because the sandbox's `querydr` fails, ADR 0010);
+  - the result page (`returnUrl`) calls `GET /api/orders/:code?token=…` with the parameter `refresh=1`: the server queries the gateway by gateway order id and records new transactions, then returns the order.
+  The expiry job also queries the gateway before cancelling, so it never cancels a paid order whose IPN has not arrived.
+- The IPN URL is registered with VNPAY once, not sent per order; testing IPN on a local machine needs an HTTPS tunnel. Without IPN, payments are still recorded through `refresh=1` and the expiry job (ticket 16).
 
-### Đối soát
+### Reconciliation
 
-- Đơn cần đối soát có lý do (`amount_mismatch`, `paid_after_cancel`, `extra_payment`), số tiền nhận, thời điểm, và trạng thái đối soát (`open`/`resolved`).
-- Cần quyền mới `payment.reconcile` (owner, accountant):
-  - **Khôi phục đơn**: chỉ khi đơn đang `cancelled` vì hết hạn hoặc hủy, tổng đã nhận bằng đúng tổng phải trả, và giữ lại được đủ hàng; đơn thành `paid` + `processing` như thanh toán bình thường, gửi email đã nhận thanh toán. Không đủ hàng thì 409.
-  - **Đã xử lý ngoài hệ thống**: ghi chú bắt buộc; đóng mục đối soát, không đổi trạng thái đơn.
-  Cả hai ghi audit. Theo dõi hoàn tiền đầy đủ thuộc M6.
+- An order needing reconciliation has a reason (`amount_mismatch`, `paid_after_cancel`, `extra_payment`), the amount received, the time, and a reconciliation status (`open`/`resolved`).
+- Needs the new permission `payment.reconcile` (owner, accountant):
+  - **Restore order**: only when the order is `cancelled` through expiry or cancellation, the total received equals exactly the total, and enough goods can be held again; the order becomes `paid` + `processing` like a normal payment, sending the payment received email. Not enough goods gives 409.
+  - **Handled outside the system**: a required note; closes the reconciliation item, without changing the order status.
+  Both are audited. Full refund tracking belongs to M6.
 
-### Quyền
+### Permissions
 
-- `order.view`: owner, sales, warehouse, accountant — xem danh sách, chi tiết, phiếu soạn hàng, danh sách cần đối soát.
-- `order.fulfill`: owner, warehouse — chuẩn bị, bàn giao, đã giao, giao thất bại, hủy đơn chưa thanh toán.
+- `order.view`: owner, sales, warehouse, accountant — view the list, detail, packing slip, reconciliation list.
+- `order.fulfill`: owner, warehouse — preparing, handover, delivered, failed delivery, cancelling unpaid orders.
 - `payment.reconcile`: owner, accountant.
-- Phí giao: `price.edit` (đã có).
-- Menu và lối tắt admin khai quyền qua `ADMIN_MENU_ITEMS` (CODING_STANDARDS "Web").
+- Shipping fees: `price.edit` (existing).
+- The admin menu and shortcuts declare permissions through `ADMIN_MENU_ITEMS` (CODING_STANDARDS "Web").
 
 ### API
 
-- Công khai: `POST /api/checkout/quote`, `POST /api/checkout`, `GET /api/orders/:code?token=…` (kèm `refresh=1`), `POST /api/orders/:code/cancel?token=…`, `GET /api/payments/vnpay/ipn`, `POST /api/payments/vnpay/return`, `GET /api/shipping/regions` (danh mục hành chính) — hoặc trả danh mục cùng `quote`, tùy ticket.
-- Khách đã đăng nhập: `GET /api/account/orders`, `GET /api/account/orders/:code`, `POST /api/account/orders/:code/cancel`.
-- Quản trị: danh sách đơn (lọc theo ba trạng thái, tìm theo mã đơn/số điện thoại/email, phân trang `PageQuery`), chi tiết đơn kèm lịch sử thao tác, chuyển trạng thái giao hàng (bàn giao kèm `carrier` và `trackingNumber` bắt buộc), hủy đơn chưa thanh toán, danh sách cần đối soát và hai thao tác đối soát, đọc và sửa cấu hình phí giao.
-- Mọi thao tác ghi ở admin đi qua `audited()`; hủy, hết hạn và ghi nhận thanh toán của khách hoặc hệ thống cũng ghi vào lịch sử thao tác của đơn (actor là khách/hệ thống), bằng một bảng sự kiện đơn chỉ ghi thêm.
-- Schema request/response trong `@ecommerce/shared`, lỗi bằng `AppError` và `fields`/`details` như hiện có.
+- Public: `POST /api/checkout/quote`, `POST /api/checkout`, `GET /api/orders/:code?token=…` (with `refresh=1`), `POST /api/orders/:code/cancel?token=…`, `GET /api/payments/vnpay/ipn`, `POST /api/payments/vnpay/return`, `GET /api/shipping/regions` (the administrative list) — or return the list along with `quote`, per the ticket.
+- Signed-in customers: `GET /api/account/orders`, `GET /api/account/orders/:code`, `POST /api/account/orders/:code/cancel`.
+- Admin: the order list (filter by the three statuses, search by order number/phone/email, `PageQuery` paging), order detail with action history, fulfillment status changes (handover with required `carrier` and `trackingNumber`), cancelling unpaid orders, the reconciliation list and its two actions, reading and editing the shipping fee configuration.
+- Every admin write goes through `audited()`; cancellation, expiry and payment recording by customers or the system are also written to the order's action history (actor customer/system), through an append-only order events table.
+- Request/response schemas in `@ecommerce/shared`, errors with `AppError` and `fields`/`details` as today.
 
 ### Email
 
-Qua hàng đợi `send-email` hiện có, xếp trong cùng transaction với thay đổi trạng thái:
+Through the existing `send-email` queue, enqueued in the same transaction as the status change:
 
-1. đã nhận thanh toán: tóm tắt đơn, tổng tiền, link tra cứu;
-2. đã bàn giao vận chuyển: đơn vị vận chuyển, mã vận đơn, link tra cứu;
-3. giao thất bại: shop sẽ liên hệ.
+1. payment received: order summary, total, lookup link;
+2. handed over to the carrier: carrier, tracking number, lookup link;
+3. failed delivery: the shop will be in touch.
 
-Không gửi email khi đơn mới tạo, khi hết hạn hay khi khách tự hủy.
+No email when an order is created, when it expires or when the customer cancels.
 
 ### Web
 
-- Khách: nút "Thêm vào giỏ" ở trang sản phẩm (theo biến thể đang chọn, khóa khi hết hàng hoặc ngừng bán), biểu tượng giỏ có số món ở header, trang giỏ hàng, trang đặt mua, trang kết quả thanh toán (`returnUrl`, tự `refresh=1`), trang đơn hàng qua token, mục "Đơn hàng của tôi" trong trang tài khoản. Trang giỏ, đặt mua, kết quả và đơn hàng là `noindex` và không SSR dữ liệu cá nhân.
-- Cổng giả lập: một trang trên web (chỉ có khi API dùng cổng giả lập) hiện số tiền, mã đơn và hai nút giả lập.
-- Admin: Đơn hàng (danh sách, chi tiết, phiếu soạn hàng in được bằng CSS print), Cần đối soát, Phí giao; cột "Đang giữ" ở trang Tồn kho; dashboard thêm số đơn chờ soạn và số mục cần đối soát theo quyền.
-- `scripts/smoke.ts` thêm các trang khách mới (giỏ hàng, đặt mua có `noindex`).
+- Customers: an "Thêm vào giỏ" (add to cart) button on the product page (for the selected variant, locked when out of stock or discontinued), a cart icon with the item count in the header, the cart page, the checkout page, the payment result page (`returnUrl`, calling `refresh=1` itself), the order page by token, a "Đơn hàng của tôi" (my orders) section in the account page. The cart, checkout, result and order pages are `noindex` and never SSR personal data.
+- Simulated gateway: a web page (only present when the API uses the simulated gateway) showing the amount, order number and the two simulate buttons.
+- Admin: Orders (list, detail, packing slip printable with CSS print), Needs reconciliation, Shipping fees; a "Đang giữ" (reserved) column on the Stock page; the dashboard adds the number of orders waiting to be packed and reconciliation items, by permission.
+- `scripts/smoke.ts` adds the new customer pages (cart, checkout with `noindex`).
 
 ## Testing Decisions
 
-- Test kiểm hành vi bên ngoài, không kiểm cách cài: gọi HTTP, đọc kết quả qua HTTP. `prisma` chỉ để dựng trạng thái (CODING_STANDARDS "Test").
-- **Seam 1 — HTTP** (supertest trên Postgres thật, Testcontainers), như M0–M2. Prior art: `stock.test.ts`, `stock-receipts.test.ts`, `customer-auth.test.ts`, `rate-limit.test.ts`, `availability.test.ts`.
-- **Seam 2 — cổng thanh toán giả trong bộ nhớ**, inject qua `createTestApp` như `InMemoryStorage`/`InMemoryMailer`: ghi lại link đã tạo, link đã hủy, trả trạng thái truy vấn do test đặt, và có thể giả lập lỗi khi tạo link. IPN được test **tự ký bằng `vnp_HashSecret` của test** rồi gọi qua HTTP, nên phần kiểm chữ ký là code thật. Adapter VNPAY test trên HTTP giả (inject `fetch`), chữ ký tính độc lập theo công thức của tài liệu.
-- **Seam 3 — job hết hạn**: test gọi thẳng hàm hết hạn với `now` ở tương lai, rồi kiểm qua HTTP (giống `cleanup.test.ts`; ngoại lệ đã ghi trong CODING_STANDARDS).
-- **Seam 4 — E2E Playwright** trên stack của `pnpm smoke --keep` với cổng giả lập: khách thêm vào giỏ → đặt mua → giả lập đã thanh toán → nhân viên kho chuẩn bị, bàn giao, đã giao; kiểm tồn, đang giữ, sổ xuất nhập và trạng thái ở từng bước. Thay cho mục "smoke admin" ghi ở ticket 15.
-- Hành vi bắt buộc có test:
-  - **Đặt mua:** tạo đơn, giữ hàng và trả link; giá đổi, ngừng bán, hết hàng, sản phẩm không còn xuất bản đều 409 theo dòng và không ghi gì; quá 5 cái mỗi biến thể bị từ chối; khách vãng lai thiếu đồng ý chính sách bảo mật bị từ chối; chưa có phí giao mặc định thì 503; cổng lỗi khi tạo link thì không có đơn và không giữ hàng; giới hạn tần suất theo IP và số đơn đang chờ theo email/số điện thoại.
-  - **Phí giao:** mức riêng của tỉnh thắng mức mặc định; đạt ngưỡng thì miễn phí; đơn lưu phí lúc đặt, sửa cấu hình sau không đổi đơn.
-  - **Snapshot:** đổi giá, tên hay chính sách sau khi đặt không đổi đơn; đơn lưu đúng phiên bản chính sách.
-  - **Giữ hàng đồng thời:** nhiều khách đặt biến thể cuối cùng song song thì đúng một đơn được tạo, các đơn khác 409; `reserved` không vượt `on_hand`.
-  - **Thanh toán:** IPN đúng chữ ký và đúng tiền → đã trả đủ, email gửi đúng một lần; IPN sai chữ ký trả `97` và không ghi gì; cùng IPN gửi hai lần chỉ ghi một giao dịch (lần hai `02`); giao dịch không thành công không ghi gì; `refresh=1` ghi nhận được khi chưa có IPN; IPN và truy vấn cùng về chỉ ghi một lần; lệch tiền → cần đối soát, đơn vẫn chưa thanh toán; tiền về sau khi hết hạn → cần đối soát, đơn vẫn hủy.
-  - **Hết hạn và hủy:** hết hạn hỏi cổng trước (đã trả thì không hủy, cổng lỗi vẫn hủy), nhả giữ hàng, hủy link, chạy lại không đổi gì, không động tới đơn đã trả; khách hủy bằng token và bằng tài khoản; token sai không xem được đơn; không hủy được đơn đã trả.
-  - **Xử lý đơn:** chuẩn bị → bàn giao trừ `on_hand` và `reserved`, ghi dòng sổ `sale` có tham chiếu đơn; bàn giao thiếu mã vận đơn bị từ chối; sai cạnh trạng thái 409; đã giao → đơn hoàn tất; giao thất bại giữ đơn đang xử lý; email bàn giao và giao thất bại.
-  - **Kho:** "còn hàng" ở API sản phẩm và tìm kiếm tính theo `on_hand - reserved`; điều chỉnh xuống dưới số đang giữ 409 kèm mã đơn.
-  - **Đối soát:** khôi phục đơn khi đủ điều kiện; khôi phục khi thiếu hàng 409; đóng mục cần ghi chú.
-  - **Tài khoản:** đơn của khách đăng nhập hiện trong lịch sử; đơn vãng lai gắn vào tài khoản chỉ sau khi xác minh email; địa chỉ lần trước được trả về.
-  - **Quyền và audit:** thiếu `order.view`, `order.fulfill`, `payment.reconcile`, `price.edit` thì 403 ở đúng chỗ; mỗi thao tác ghi audit; bảng giao dịch thanh toán và bảng sự kiện đơn không sửa xóa được (trigger, thử bằng SQL).
-  - **Khởi động:** production thiếu khóa VNPAY, hay dùng khóa sandbox, thì API không khởi động.
+- Tests check external behaviour, not implementation: call HTTP, read results through HTTP. `prisma` is only used to build state (CODING_STANDARDS "Test").
+- **Seam 1 — HTTP** (supertest on a real Postgres, Testcontainers), as in M0–M2. Prior art: `stock.test.ts`, `stock-receipts.test.ts`, `customer-auth.test.ts`, `rate-limit.test.ts`, `availability.test.ts`.
+- **Seam 2 — an in-memory fake payment gateway**, injected through `createTestApp` like `InMemoryStorage`/`InMemoryMailer`: records links created and cancelled, returns query states set by the test, and can simulate errors when creating links. IPNs are **signed by the test with the test's `vnp_HashSecret`** and then called over HTTP, so signature verification is real code. The VNPAY adapter is tested over fake HTTP (injected `fetch`), with signatures computed independently from the documented formula.
+- **Seam 3 — the expiry job**: tests call the expiry function directly with a future `now`, then check through HTTP (like `cleanup.test.ts`; the exception is recorded in CODING_STANDARDS).
+- **Seam 4 — Playwright E2E** on the `pnpm smoke --keep` stack with the simulated gateway: the customer adds to cart → checks out → simulates paid → warehouse staff prepare, hand over, delivered; checking stock, reserved, the stock ledger and statuses at each step. Replaces the "admin smoke" item in ticket 15.
+- Behaviours that must be tested:
+  - **Checkout:** creates the order, holds goods and returns the link; a changed price, discontinued, out of stock, product no longer published all give per-line 409 and write nothing; more than 5 per variant is rejected; a guest without privacy policy consent is rejected; no default shipping fee gives 503; a gateway failure when creating the link leaves no order and no hold; rate limits per IP and pending orders per email/phone.
+  - **Shipping fees:** a province's own fee beats the default; reaching the threshold gives free shipping; the order stores the fee at checkout, later configuration changes do not change the order.
+  - **Snapshot:** changing price, name or policy after checkout does not change the order; the order stores the right policy versions.
+  - **Concurrent holds:** several customers ordering the last variant concurrently create exactly one order, the others get 409; `reserved` never exceeds `on_hand`.
+  - **Payments:** an IPN with a valid signature and the right amount → paid in full, the email sent exactly once; an IPN with a bad signature returns `97` and writes nothing; the same IPN sent twice records one transaction (the second gets `02`); an unsuccessful transaction writes nothing; `refresh=1` records payment before any IPN; IPN and query arriving together record once; a mismatched amount → Needs reconciliation, the order still unpaid; money after expiry → Needs reconciliation, the order stays cancelled.
+  - **Expiry and cancellation:** expiry queries the gateway first (paid means no cancellation, a gateway failure still cancels), releases the hold, cancels the link, reruns change nothing, paid orders untouched; customers cancel by token and through the account; a wrong token cannot view the order; paid orders cannot be cancelled.
+  - **Processing orders:** preparing → handover subtracts `on_hand` and `reserved`, recording a `sale` ledger line referring to the order; handover without a tracking number is rejected; a wrong status edge gives 409; delivered → order completed; failed delivery keeps the order processing; handover and failed delivery emails.
+  - **Stock:** "in stock" in the product API and search uses `on_hand - reserved`; adjusting below the reserved quantity gives 409 with order numbers.
+  - **Reconciliation:** restoring an order when the conditions hold; restoring when goods are short gives 409; closing an item requires a note.
+  - **Accounts:** signed-in customers' orders show in their history; guest orders attach to the account only after email verification; the last address is returned.
+  - **Permissions and audit:** missing `order.view`, `order.fulfill`, `payment.reconcile`, `price.edit` gives 403 in the right places; each action is audited; the payment transaction table and order events table cannot be updated or deleted (triggers, tested with SQL).
+  - **Startup:** in production, missing VNPAY keys or sandbox keys stop the API from starting.
 
 ## Out of Scope
 
-- Đặt trước, đặt cọc, giỏ có cả hàng sẵn và hàng đặt trước (M4).
-- Voucher (M5).
-- Hủy đơn đã thanh toán, hoàn tiền có theo dõi, đổi trả, bảo hành, nhập lại kho từ giao thất bại hoặc đổi trả, ticket hỗ trợ (M6).
-- Báo cáo bán hàng, doanh thu, tiền đã nhận (M7).
-- COD, chuyển khoản đối soát tay ngoài cổng thanh toán.
-- Thanh toán bằng tiền thật qua VNPAY (M3 chỉ chạy sandbox); hoàn tiền qua lệnh `refund` của VNPAY (M6).
-- Kết nối API đơn vị vận chuyển, tính phí theo cân nặng, phụ phí hàng chỉ giao đường bộ.
-- Nhân viên tạo đơn hộ khách; sửa đơn sau khi đặt (đổi size, đổi địa chỉ); tách một đơn thành nhiều kiện hoặc giao từng phần (một đơn = một kiện = một mã vận đơn).
-- Giỏ hàng lưu trên server hoặc đồng bộ giữa các máy; sổ địa chỉ nhiều mục.
-- Tích hợp hóa đơn điện tử (chỉ thu thông tin xuất hóa đơn).
-- Thông báo qua SMS, Zalo.
+- Pre-orders, deposits, a cart with both in-stock and pre-order goods (M4).
+- Vouchers (M5).
+- Cancelling paid orders, tracked refunds, returns, warranty, returning goods to stock after failed delivery or returns, support tickets (M6).
+- Sales, revenue and collections reports (M7).
+- COD, bank transfers reconciled by hand outside the payment gateway.
+- Real-money payments through VNPAY (M3 only runs the sandbox); refunds through VNPAY's `refund` command (M6).
+- Carrier API integration, weight-based fees, surcharges for ground-shipping-only goods.
+- Staff creating orders for customers; editing orders after checkout (changing size, address); splitting an order into several parcels or partial delivery (one order = one parcel = one tracking number).
+- Server-side carts or syncing across devices; a multi-entry address book.
+- E-invoice integration (only invoice details are collected).
+- Notifications by SMS, Zalo.
 
 ## Further Notes
 
-- ADR 0007 (giữ hàng không trừ tồn, hàng rời tồn khi bàn giao) thay điều kiện "còn hàng" của ADR 0006; ADR 0008 ghi lựa chọn PayOS ban đầu; ADR 0009 thay bằng ZaloPay (PayOS không liên kết được ngân hàng doanh nghiệp đang dùng) và ghi hệ quả: `app_trans_id` có tiền tố ngày nên lưu `order.gateway_reference`, không có API hủy đơn, callback luôn HTTP 200, job hết hạn hỏi cổng trước khi hủy, có sandbox. ADR 0010 thay ZaloPay bằng VNPAY (sandbox ZaloPay cần tài khoản test cấp tay) và ghi hệ quả: link là URL ký sẵn, `vnp_TxnRef` ghép giờ tạo, IPN là GET với mã `RspCode`, URL IPN khai một lần.
-- GLOSSARY có mục **Mua hàng** mới (giỏ hàng, đặt mua, đơn hàng, dòng đơn, khách vãng lai, phí giao, ba trạng thái, cần đối soát, hủy đơn, phiếu soạn hàng, bàn giao vận chuyển, mã vận đơn) và **giữ hàng**, **xuất bán** ở mục Kho.
-- Sự kiện thực tế về VNPAY (2026-11-11, `sandbox.vnpayment.vn/apis/docs/`): xem ticket 18 và `docs/vnpay.md`. Những điểm chưa xác minh (thuật toán ký `querydr`, cách VNPAY nối tham số vào return URL có sẵn query, múi giờ `vnp_PayDate`, `vnp_ExpireDate` có chặn thanh toán không) kiểm trên sandbox ở ticket 16.
-- (Lịch sử) Sự kiện thực tế về ZaloPay (2026-11-09, `https://developers.zalopay.vn/v2/general/overview.html` và repo mẫu `zalopay-samples/quickstart-payment-gateway`): xem ticket 17. Những điểm chưa xác minh (định dạng request, trường của response truy vấn, `amount` của callback có tính giảm giá/phí không, callback cho đơn đã hết hạn) kiểm trên sandbox ở ticket 16.
-- Tiền thật qua VNPAY (việc sau M3, trước khi mở bán): doanh nghiệp ký hợp đồng merchant với VNPAY, xác nhận URL production, biểu phí và việc nhận tiền về TPBank; đặt khóa thật với `VNPAY_ENV=production`, xóa `PAYMENT_SIMULATOR`, khai URL IPN thật, thử một giao dịch số tiền nhỏ qua cả IPN và `refresh=1`.
-- (Lịch sử) Sự kiện thực tế về PayOS (2026-10-30, từ tài liệu chính thức): chỉ chuyển khoản Napas qua VietQR; `orderCode` là số nguyên, trùng thì lỗi; `expiredAt` là Unix timestamp; webhook ký HMAC-SHA256 trên `data`, phải trả 2xx, bước xác nhận URL webhook gọi thử vào URL nên cần URL công khai (tunnel khi chạy local); không công bố việc gửi lại hay gửi trùng webhook; trạng thái gồm `PENDING`, `PAID`, `UNDERPAID`, `CANCELLED`, `EXPIRED`, `PROCESSING`, `FAILED`; không có sandbox, không có API hoàn tiền. Tài liệu không xác nhận chuyện chuyển tiền sau khi link hết hạn, nên thiết kế coi là có thể xảy ra.
-- Việc cần người làm (`ready-for-human`, ticket 16): đăng ký sandbox VNPAY ở `pay.vnpaytest.vn/dev-registration`, điền `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET` vào `.env`; sau đó agent tự trả bằng thẻ test NCB qua Playwright và kiểm các điểm chưa xác minh.
-- Migration theo quy ước hiện có: SQL viết tay, giữ `schema.prisma` đồng bộ, trigger chặn sửa xóa cho bảng chỉ ghi thêm.
-- Đã chốt (2026-11-23, người dùng thay chủ doanh nghiệp): giữ nguyên các số và nội dung dưới đây.
-  - thời hạn giữ hàng 15 phút;
-  - tối đa 5 cái mỗi biến thể trong một đơn;
-  - giới hạn 5 lần đặt mua/giờ/IP và 3 đơn chờ thanh toán mỗi email hoặc số điện thoại;
-  - biểu phí giao theo tỉnh/thành, mức mặc định và ngưỡng miễn phí giao;
-  - nội dung ba email gửi khách (agent viết bản nháp ở ticket 05 và 09).
-  - tiền về sau hạn giữ hàng nhưng trước khi job hết hạn chạy (tối đa khoảng 1 phút) thì đơn vẫn thành đã trả (ticket 05 đã chọn, hàng vẫn đang giữ);
-  - khách trả thiếu rồi chuyển lại đủ tiền: tổng nhận lớn hơn tổng đơn nên đơn bị gắn cờ và hết hạn, không khôi phục được vì spec đòi "tổng đã nhận bằng đúng tổng phải trả"; kế toán xử lý ngoài hệ thống.
-- Chia ticket (2026-11-02): 16 ticket trong `issues/`, chạy bằng `/implement-spec`. Thứ tự bắt đầu: 01 → 02 → 03; ticket 13 (CI) không phụ thuộc gì nên chạy song song được. Người dùng dừng lại tự thử luồng giỏ → đặt mua → giả lập thanh toán sau ticket 05.
-- Đổi cổng (2026-11-09): ticket 17 thay phần cổng thật của ticket 12 bằng ZaloPay. Đổi lần hai (2026-11-11): ticket 18 thay ZaloPay bằng VNPAY; ticket 16 thành thử VNPAY sandbox.
-- **M3 xong khi:** ticket 01–15, 17 và 18 đã resolved, test và E2E xanh, và ticket 16 (thanh toán VNPAY sandbox) đã làm xong.
+- ADR 0007 (holding goods without subtracting stock, goods leave stock at handover) replaces ADR 0006's "in stock" condition; ADR 0008 records the original PayOS choice; ADR 0009 replaces it with ZaloPay (PayOS could not link the business's bank) and records the consequences: `app_trans_id` has a date prefix so it is stored in `order.gateway_reference`, there is no order cancel API, callbacks are always HTTP 200, the expiry job queries the gateway before cancelling, a sandbox exists. ADR 0010 replaces ZaloPay with VNPAY (the ZaloPay sandbox needs hand-issued test accounts) and records the consequences: the link is a pre-signed URL, `vnp_TxnRef` includes the creation time, the IPN is a GET with an `RspCode`, the IPN URL is registered once.
+- The GLOSSARY has a new **Orders** section (cart, checkout, order, order line, guest, shipping fee, the three statuses, needs reconciliation, order cancellation, packing slip, handover, tracking number) and **reservation**, **sale issue** in the Stock section.
+- Facts about VNPAY (2026-11-11, `sandbox.vnpayment.vn/apis/docs/`): see ticket 18 and `docs/vnpay.md`. Unverified points (the `querydr` signing algorithm, how VNPAY appends parameters to a return URL that already has a query, the timezone of `vnp_PayDate`, whether `vnp_ExpireDate` blocks payment) are checked on the sandbox in ticket 16.
+- (History) Facts about ZaloPay (2026-11-09, `https://developers.zalopay.vn/v2/general/overview.html` and the sample repo `zalopay-samples/quickstart-payment-gateway`): see ticket 17. Unverified points (the request format, the query response fields, whether the callback `amount` includes discounts/fees, callbacks for expired orders) were to be checked on the sandbox in ticket 16.
+- Real money through VNPAY (work after M3, before launch): the business signs a merchant contract with VNPAY, confirms the production URL, fee schedule and receiving money into TPBank; sets real keys with `VNPAY_ENV=production`, removes `PAYMENT_SIMULATOR`, registers the real IPN URL, tries one small transaction through both IPN and `refresh=1`.
+- (History) Facts about PayOS (2026-10-30, from the official documentation): Napas bank transfers through VietQR only; `orderCode` is an integer, duplicates are errors; `expiredAt` is a Unix timestamp; webhooks are signed with HMAC-SHA256 over `data`, must return 2xx, and the webhook URL confirmation step calls the URL so it must be public (a tunnel when running locally); webhook retries or duplicates are not documented; statuses are `PENDING`, `PAID`, `UNDERPAID`, `CANCELLED`, `EXPIRED`, `PROCESSING`, `FAILED`; no sandbox, no refund API. The documentation does not confirm whether transfers can happen after a link expires, so the design assumes they can.
+- Human work (`ready-for-human`, ticket 16): register a VNPAY sandbox at `pay.vnpaytest.vn/dev-registration`, put `VNPAY_TMN_CODE` and `VNPAY_HASH_SECRET` into `.env`; then the agent pays with an NCB test card through Playwright and checks the unverified points.
+- Migrations follow the existing convention: hand-written SQL, `schema.prisma` kept in sync, triggers blocking updates and deletes on append-only tables.
+- Confirmed (2026-11-23, the user deciding for the business owner): keep the figures and content below as they are.
+  - the 15-minute hold;
+  - at most 5 per variant per order;
+  - limits of 5 checkouts per hour per IP and 3 orders awaiting payment per email or phone;
+  - the shipping fee schedule per province/city, the default fee and the free-shipping threshold;
+  - the content of the three customer emails (the agent drafted them in tickets 05 and 09).
+  - money arriving after the hold expiry but before the expiry job runs (at most about 1 minute) still makes the order paid (ticket 05's choice, the goods are still held);
+  - a customer who pays too little then pays the full amount again: the total received exceeds the order total, so the order is flagged and expires, and cannot be restored since the spec requires "the total received equals exactly the total"; the accountant handles it outside the system.
+- Ticket split (2026-11-02): 16 tickets in `issues/`, run with `/implement-spec`. Starting order: 01 → 02 → 03; ticket 13 (CI) has no dependencies so it can run in parallel. The user paused to try the cart → checkout → simulated payment flow themselves after ticket 05.
+- Gateway changes (2026-11-09): ticket 17 replaced ticket 12's real gateway part with ZaloPay. Second change (2026-11-11): ticket 18 replaced ZaloPay with VNPAY; ticket 16 became trying the VNPAY sandbox.
+- **M3 is done when:** tickets 01–15, 17 and 18 are resolved, tests and E2E are green, and ticket 16 (VNPAY sandbox payment) has been done.

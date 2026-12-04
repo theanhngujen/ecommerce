@@ -1,63 +1,63 @@
-# 10: Đối soát
+# 10: Reconciliation
 
 **What to build:**
-- Kế toán xem danh sách đơn cần đối soát (số tiền nhận, số tiền của đơn, lý do) và xử lý từng mục theo một trong hai cách: khôi phục đơn khi đủ điều kiện, hoặc ghi là đã xử lý ngoài hệ thống.
+- The accountant sees the list of orders needing reconciliation (amount received, order amount, reason) and handles each item one of two ways: restore the order when eligible, or record it as handled outside the system.
 
-**Blocked by:** 06 (Hết hạn và hủy đơn chưa thanh toán), 07 (Đơn hàng ở trang quản trị)
+**Blocked by:** 06 (Expiry and cancellation of unpaid orders), 07 (Orders in the admin)
 
 **Status:** resolved
 
-- [x] Thêm quyền mới `payment.reconcile` (owner, accountant). Danh sách cần đối soát đọc được với `order.view`
-- [x] Khôi phục đơn chỉ được khi đủ ba điều kiện:
-  - đơn đang `cancelled`;
-  - tổng đã nhận bằng đúng tổng phải trả;
-  - giữ lại được đủ hàng (qua hàm giữ hàng của kho). Không đủ hàng thì 409 theo dòng.
+- [x] Add a new permission `payment.reconcile` (owner, accountant). The needs reconciliation list is readable with `order.view`
+- [x] Restoring an order is only allowed when all three conditions hold:
+  - the order is `cancelled`;
+  - the total received exactly equals the total due;
+  - enough goods can be reserved again (through the stock reservation function). Not enough stock is 409 by line.
 
-  Khôi phục xong: đơn thành `paid` + `processing`, gửi email đã nhận thanh toán, đóng mục đối soát.
-- [x] "Đã xử lý ngoài hệ thống": ghi chú bắt buộc (số tiền, mã giao dịch ngân hàng); đóng mục, không đổi trạng thái đơn
-- [x] Cả hai thao tác đi qua `audited()` và ghi sự kiện đơn
+  After restoring: the order becomes `paid` + `processing`, the payment received email is sent, the reconciliation item is closed.
+- [x] "Handled outside the system": a required note (amount, bank transaction reference); closes the item, does not change the order status
+- [x] Both actions go through `audited()` and record an order event
 - [x] Web:
-  - menu "Cần đối soát", quyền `order.view`;
-  - nút thao tác chỉ hiện với `payment.reconcile`;
-  - trang chi tiết đơn có khối đối soát.
-- [x] Có test qua HTTP:
-  - khôi phục được khi đủ điều kiện;
-  - khôi phục khi thiếu hàng thì 409;
-  - khôi phục khi lệch tiền bị từ chối;
-  - đóng mục thiếu ghi chú thì 400;
-  - thiếu `payment.reconcile` thì 403;
-  - có ghi audit
+  - a "Cần đối soát" (needs reconciliation) menu entry, permission `order.view`;
+  - action buttons shown only with `payment.reconcile`;
+  - the order detail page has a reconciliation block.
+- [x] HTTP tests:
+  - restoring works when eligible;
+  - restoring without enough stock is 409;
+  - restoring with an amount mismatch is rejected;
+  - closing an item without a note is 400;
+  - without `payment.reconcile`, 403;
+  - an audit is written
 
-**Quyết định khi triển khai (2026-11-02):**
-- Quyền `payment.reconcile` mới trong `Permission` (shared) và `ROLE_PERMISSIONS` (owner qua `Permission.options`, accountant).
-- Migration `20261102001000_reconciliation`: enum `reconciliation_resolution` (`restored | handled_externally`); cột `reconciliation_item.resolution`, `note`, `resolved_by_id` (FK `staff`), `resolved_at`. Check `reconciliation_item_resolution_check`: `status = resolved` khi và chỉ khi có `resolution`, `resolved_by_id`, `resolved_at`; `handled_externally` phải có `note` không rỗng.
+**Implementation decisions (2026-11-02):**
+- New permission `payment.reconcile` in `Permission` (shared) and `ROLE_PERMISSIONS` (owner through `Permission.options`, accountant).
+- Migration `20261102001000_reconciliation`: enum `reconciliation_resolution` (`restored | handled_externally`); columns `reconciliation_item.resolution`, `note`, `resolved_by_id` (FK `staff`), `resolved_at`. Check `reconciliation_item_resolution_check`: `status = resolved` if and only if `resolution`, `resolved_by_id`, `resolved_at` are present; `handled_externally` must have a non-empty `note`.
 - Module `api/src/payments/reconciliation.ts`:
   - `restoreOrder(tx, { emails, siteUrl }, audit, itemId, staffId)`;
   - `resolveExternally(tx, audit, itemId, staffId, note)`.
 
-  Cả hai khóa đơn `FOR UPDATE` (cùng khóa với `recordPayment` và hủy đơn) rồi đọc lại mục dưới khóa. Mục đã đóng thì 409; id lạ hay không phải uuid thì 404.
-- Khôi phục:
-  - đơn phải `cancelled` (mọi `cancelReason`), không thì 409;
-  - tổng mọi giao dịch của đơn phải bằng đúng `total`, không thì 409 kèm `details { received, total }`;
-  - giữ hàng bằng `reserveStock` của ticket 03; thiếu hàng thì 409 `details: { lines: [{ variantId, sku }] }` và rollback.
+  Both lock the order `FOR UPDATE` (the same lock as `recordPayment` and cancellation) then reread the item under the lock. A closed item is 409; an unknown or non-uuid id is 404.
+- Restore:
+  - the order must be `cancelled` (any `cancelReason`), otherwise 409;
+  - the sum of all the order's transactions must exactly equal `total`, otherwise 409 with `details { received, total }`;
+  - goods are reserved with ticket 03's `reserveStock`; a shortage is 409 `details: { lines: [{ variantId, sku }] }` and rolls back.
 
-  Xong: `processing` + `paid`, xóa `cancelReason`/`cancelledAt`/`reservedUntil`, giao hàng giữ `not_prepared` (nên đơn vào hàng chờ soạn và giữ hàng như đơn đã trả). Sự kiện `restored` (actor staff, `data { received, reconciliationItemIds }`), audit `reconciliation.restore` (entity `order`, `before { status, paymentStatus, cancelReason }`, `after { status, paymentStatus, reconciliationItemIds }`).
-- **Mục khác của cùng đơn khi khôi phục:** tổng đã nhận khớp tổng đơn nghĩa là mọi khoản của đơn đều được tính vào việc khôi phục, nên mọi mục còn `open` của đơn cùng được đóng `restored` (một lần audit, liệt kê id). Đơn có mục đã đóng `handled_externally` thì không khôi phục được (409), vì khoản đó có thể đã được hoàn tay nên tổng trong hệ thống không còn đúng.
-- Email: tách phần xếp email của `recordPayment` thành `queuePaymentReceivedEmail(tx, { emails, siteUrl }, order)` (`api/src/payments/record-payment.ts`, `order.lines` theo `position`); thanh toán thường và khôi phục cùng gọi, cùng nội dung.
-- Đã xử lý ngoài hệ thống: body `ResolveReconciliationRequest { note }` (trim, 1–2000 ký tự, thiếu hay rỗng thì 400 field `note`). Đóng mục, không đổi đơn. Sự kiện `reconciliation_resolved` (`data { reconciliationItemId, amount, note }`), audit `reconciliation.resolve` (entity `order`, `before/after { reconciliationItemId, status, note }`).
-- `OrderEventKind` thêm `restored`, `reconciliation_resolved`. Audit để entity `order` nên tự hiện ở lịch sử đơn của ticket 07.
-- Route `adminReconciliationRoutes(prisma, storage, { emails, siteUrl })` ở `api/src/routes/admin-reconciliation.ts`, mount `/api/admin/reconciliation`. `adminRoutes` nhận thêm tham số thứ tư `ReconciliationDeps { emails, siteUrl }`.
-  - `GET /` (`order.view`), query `ReconciliationQuery` (`status`: `open` mặc định, `resolved`, `all`; `PageQuery`), cũ trước. Trả `ReconciliationPage` = `pageOf(ReconciliationListItem)`: các trường của mục, `amount`, `receivedAt`, `reference`, `source`, `order { code, status, paymentStatus, total, received, recipientName }`.
-  - `POST /:id/restore`, `POST /:id/resolve` (`payment.reconcile`), qua `audited()`, trả `AdminOrder` 200 (dựng bằng `loadAdminOrder`).
-- Shared: `ReconciliationStatus`, `ReconciliationResolution`, `ReconciliationDetail` (`id, reason, status, resolution, note, resolvedBy, resolvedAt`) ở `orders.ts`; `AdminPaymentTransaction.reconciliation` giờ là `ReconciliationDetail`. `ReconciliationQuery`, `ReconciliationListItem`, `ReconciliationPage`, `ResolveReconciliationRequest` ở `shared/src/reconciliation.ts`.
+  Done: `processing` + `paid`, clearing `cancelReason`/`cancelledAt`/`reservedUntil`, fulfillment stays `not_prepared` (so the order joins the picking queue and reserves goods like a paid order). Event `restored` (actor staff, `data { received, reconciliationItemIds }`), audit `reconciliation.restore` (entity `order`, `before { status, paymentStatus, cancelReason }`, `after { status, paymentStatus, reconciliationItemIds }`).
+- **Other items of the same order on restore:** total received matching the order total means every payment of the order counts toward the restore, so all of the order's `open` items are closed `restored` together (one audit, listing the ids). An order with an item already closed `handled_externally` cannot be restored (409), since that payment may have been refunded by hand so the total in the system is no longer right.
+- Email: the email queueing in `recordPayment` was split into `queuePaymentReceivedEmail(tx, { emails, siteUrl }, order)` (`api/src/payments/record-payment.ts`, `order.lines` by `position`); normal payment and restore both call it, with the same copy.
+- Handled outside the system: body `ResolveReconciliationRequest { note }` (trimmed, 1–2000 characters, missing or empty is 400 on field `note`). Closes the item, does not change the order. Event `reconciliation_resolved` (`data { reconciliationItemId, amount, note }`), audit `reconciliation.resolve` (entity `order`, `before/after { reconciliationItemId, status, note }`).
+- `OrderEventKind` gains `restored`, `reconciliation_resolved`. Audits use entity `order` so they show in ticket 07's order history automatically.
+- Route `adminReconciliationRoutes(prisma, storage, { emails, siteUrl })` in `api/src/routes/admin-reconciliation.ts`, mounted at `/api/admin/reconciliation`. `adminRoutes` takes a fourth parameter `ReconciliationDeps { emails, siteUrl }`.
+  - `GET /` (`order.view`), query `ReconciliationQuery` (`status`: `open` by default, `resolved`, `all`; `PageQuery`), oldest first. Returns `ReconciliationPage` = `pageOf(ReconciliationListItem)`: the item's fields, `amount`, `receivedAt`, `reference`, `source`, `order { code, status, paymentStatus, total, received, recipientName }`.
+  - `POST /:id/restore`, `POST /:id/resolve` (`payment.reconcile`), through `audited()`, return `AdminOrder` 200 (built with `loadAdminOrder`).
+- Shared: `ReconciliationStatus`, `ReconciliationResolution`, `ReconciliationDetail` (`id, reason, status, resolution, note, resolvedBy, resolvedAt`) in `orders.ts`; `AdminPaymentTransaction.reconciliation` is now a `ReconciliationDetail`. `ReconciliationQuery`, `ReconciliationListItem`, `ReconciliationPage`, `ResolveReconciliationRequest` in `shared/src/reconciliation.ts`.
 - Web:
-  - Menu "Cần đối soát" (`/admin/reconciliation`, icon `HandCoins`, `order.view`) sau "Đơn hàng" trong nhóm "Bán hàng".
-  - Trang `/admin/reconciliation`: lọc trạng thái, bảng (`reconciliation-row`) có đơn, lúc tiền về, lý do, số tiền nhận, đơn đã nhận / phải trả, trạng thái đơn, cách xử lý; link tới `/admin/orders/:code#doi-soat`. Thao tác làm ở trang chi tiết đơn.
-  - Component `AdminReconciliationPanel` (prop `order`, emit `update` với `AdminOrder`) gắn sau "Giao dịch thanh toán" ở cột trái, chỉ hiện khi đơn có khoản bị gắn cờ (`admin-reconciliation`, `id="doi-soat"`). Nút "Khôi phục đơn" (`reconciliation-restore`, chỉ khi đơn đã hủy, hỏi `confirm`) và ô ghi chú + "Đã xử lý ngoài hệ thống" (`reconciliation-resolve`) chỉ hiện với `payment.reconcile`.
-  - Nhãn: `RECONCILIATION_RESOLUTION_LABELS`, sự kiện `restored`, `reconciliation_resolved`, audit `reconciliation.restore`, `reconciliation.resolve`.
-- Smoke không đổi (chỉ trang admin SPA). Chưa xem trang bằng trình duyệt (ticket 14). Số mục cần đối soát ở dashboard là ticket 15.
-- Test: `api/test/reconciliation.test.ts` (8 test); `admin-orders.test.ts` cập nhật dạng `reconciliation`.
-- Cần chủ doanh nghiệp xác nhận:
-  - sales và warehouse cũng xem được danh sách cần đối soát (theo spec `order.view`);
-  - khôi phục đóng luôn mọi mục còn mở của đơn; đơn đã có mục "xử lý ngoài hệ thống" thì không khôi phục được;
-  - khôi phục được cả đơn do khách tự hủy hay nhân viên hủy, không chỉ đơn hết hạn (theo spec).
+  - The "Cần đối soát" menu entry (`/admin/reconciliation`, icon `HandCoins`, `order.view`) after "Đơn hàng" in the "Bán hàng" group.
+  - The `/admin/reconciliation` page: status filter, a table (`reconciliation-row`) with the order, time received, reason, amount received, order received / due, order status, resolution; links to `/admin/orders/:code#doi-soat`. Actions are taken on the order detail page.
+  - Component `AdminReconciliationPanel` (prop `order`, emits `update` with `AdminOrder`) placed after "Giao dịch thanh toán" in the left column, shown only when the order has a flagged payment (`admin-reconciliation`, `id="doi-soat"`). The "Khôi phục đơn" (restore order) button (`reconciliation-restore`, only when the order is cancelled, asking `confirm`) and the note field + "Đã xử lý ngoài hệ thống" (handled outside the system, `reconciliation-resolve`) show only with `payment.reconcile`.
+  - Labels: `RECONCILIATION_RESOLUTION_LABELS`, events `restored`, `reconciliation_resolved`, audits `reconciliation.restore`, `reconciliation.resolve`.
+- Smoke unchanged (admin SPA pages only). The page has not been viewed in a browser (ticket 14). The dashboard count of reconciliation items is ticket 15.
+- Tests: `api/test/reconciliation.test.ts` (8 tests); `admin-orders.test.ts` updates the `reconciliation` shape.
+- Needs owner confirmation:
+  - sales and warehouse can also see the needs reconciliation list (per the spec, `order.view`);
+  - restoring closes every open item of the order; an order that already has a "handled outside the system" item cannot be restored;
+  - orders cancelled by the customer or by staff can be restored too, not only expired ones (per the spec).

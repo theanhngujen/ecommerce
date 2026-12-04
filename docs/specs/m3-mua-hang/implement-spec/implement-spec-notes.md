@@ -3,8 +3,8 @@
 Repo: D:\my_project\ecommerce. Integration branch: `spec/m3-mua-hang` (checked out in the main repo dir; never commit there yourself unless you are the merger).
 
 ## Read first (context pointers, don't skip)
-- Spec: `docs/specs/m3-mua-hang/spec.md`; your ticket: `docs/specs/m3-mua-hang/issues/NN-*.md`. Also read the tickets it is blocked by, especially their "Quyết định khi triển khai" sections: they record API names, table names and choices you build on.
-- `CODING_STANDARDS.md` (binding; the code review checks it), `GLOSSARY.md` (section "Mua hàng", "Giữ hàng", "Xuất bán"), `docs/adr/0007-*`, `docs/adr/0008-*`, and the other ADRs.
+- Spec: `docs/specs/m3-mua-hang/spec.md`; your ticket: `docs/specs/m3-mua-hang/issues/NN-*.md`. Also read the tickets it is blocked by, especially their "Implementation decisions" sections: they record API names, table names and choices you build on.
+- `CODING_STANDARDS.md` (binding; the code review checks it), `GLOSSARY.md` (sections on purchasing, reservation and sale issue), `docs/adr/0007-*`, `docs/adr/0008-*`, and the other ADRs.
 - Reference implementations, end to end (migration, shared zod schemas, admin + public routes, HTTP tests, admin SPA page, smoke checks):
   - `git show 382ecf8` (M2 ticket 01: stock ledger, `changeStock` locking, append-only trigger);
   - `git show dda6c3b` (M2 ticket 02: stock receipts);
@@ -22,11 +22,11 @@ Repo: D:\my_project\ecommerce. Integration branch: `spec/m3-mua-hang` (checked o
 - **Do NOT run `pnpm smoke`**: it uses fixed ports and a fixed compose project, so parallel runs collide. Only the merger runs it. Do update `scripts/smoke.ts` when customer-facing HTML changes (CODING_STANDARDS "Web").
 - Prisma migrations: SQL written by hand in the style of existing migrations, keep `schema.prisma` in sync. Name the folder `2026110200NN00_<slug>` where NN is your ticket number (ticket 03 → `20261102000300_...`), so name order follows the dependency order.
 - Customer pages: Tailwind (`web/app/assets/css/tailwind.css`), match existing customer pages. Admin pages: `admin.css` classes inside `.admin-shell`, match existing admin pages; menu entries and permissions via `web/app/utils/adminMenu.ts`. Every form control needs a label (eslint `vuejs-accessibility` enforces it).
-- No product owner is reachable. If a genuine product decision blocks you, pick the conservative option, implement it, and record it in the ticket as "Cần chủ doanh nghiệp xác nhận".
-- Email copy you write is a draft for the owner; keep it short, Vietnamese, no claims about authenticity/origin (ADR 0005, `scripts/smoke.ts` `UNFOUNDED_CLAIMS`).
+- No product owner is reachable. If a genuine product decision blocks you, pick the conservative option, implement it, and record it in the ticket under "Needs owner confirmation".
+- Email copy you write is a draft for the owner; keep it short, in Vietnamese (customer-facing copy), no claims about authenticity/origin (ADR 0005, `scripts/smoke.ts` `UNFOUNDED_CLAIMS`).
 
 ## Closing the ticket (this is how the tracker closes work)
-- In the ticket file: tick the checkboxes you satisfied, set `**Status:** resolved`, and append `**Quyết định khi triển khai (2026-11-02):**` bullets: API routes, names other tickets will use (tables, functions, components), permissions used or added, deviations, open items.
+- In the ticket file: tick the checkboxes you satisfied, set `**Status:** resolved`, and append `**Implementation decisions (2026-11-02):**` bullets: API routes, names other tickets will use (tables, functions, components), permissions used or added, deviations, open items.
 - Commit on your own branch with message `Ticket NN: <ticket title>` ending with the line `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never skip hooks.
 - Before reporting: `git merge spec/m3-mua-hang` into your branch, resolve conflicts, rerun typecheck and the full API tests.
 - Report back in under 150 words: branch name, head SHA, what was built, decisions needing owner confirmation, anything you couldn't finish.

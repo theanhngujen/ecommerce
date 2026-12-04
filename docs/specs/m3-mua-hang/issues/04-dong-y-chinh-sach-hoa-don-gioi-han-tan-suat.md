@@ -1,51 +1,51 @@
-# 04: Đồng ý chính sách, thông tin hóa đơn, giới hạn tần suất
+# 04: Policy consent, invoice details, rate limits
 
 **What to build:**
-- Khách vãng lai phải tick đồng ý chính sách bảo mật trước khi đặt mua. Lần đồng ý được ghi kèm phiên bản chính sách.
-- Khách mua bằng tiền công ty nhập được tên công ty, mã số thuế và địa chỉ xuất hóa đơn.
-- Trang đặt mua hiện link chính sách đổi trả và bảo hành áp dụng cho các món trong đơn.
-- Đặt mua bị giới hạn tần suất, để không ai giữ hàng ác ý được.
+- Guests must tick consent to the privacy policy before checking out. The consent is recorded with the policy version.
+- Customers buying with company money can enter a company name, tax code and invoice address.
+- The checkout page shows links to the return and warranty policies that apply to the items in the order.
+- Checkout is rate limited, so nobody can reserve goods maliciously.
 
-**Blocked by:** 03 (Đặt mua và giữ hàng)
+**Blocked by:** 03 (Checkout and reservation)
 
 **Status:** resolved
 
-- [x] `POST /api/checkout` nhận cờ đồng ý chính sách bảo mật. Khách vãng lai thiếu cờ thì 400 theo trường. Lần đồng ý được ghi kèm phiên bản chính sách, theo cơ chế đã có ở đăng ký khách (ticket 05 của M0–M1)
-- [x] Thông tin xuất hóa đơn công ty là tùy chọn (tên, mã số thuế, địa chỉ) và lưu snapshot trên đơn.
-  - Nhập thiếu trường nào thì báo theo trường đó.
-  - Mã số thuế: 10 số, hoặc 13 số có gạch nối trước 3 số cuối.
-- [x] Trang đặt mua có thêm:
-  - checkbox đồng ý kèm link chính sách bảo mật, ẩn khi khách đã đăng nhập;
-  - phần "Xuất hóa đơn công ty", thu gọn mặc định;
-  - danh sách link chính sách đổi trả và bảo hành đang áp dụng cho các món, lấy từ `quote` hoặc từ phiên bản chính sách đã xuất bản.
-- [x] Giới hạn tần suất bằng `enforceRateLimits`:
-  - 5 lần đặt mua mỗi giờ cho mỗi IP (bộ đếm cửa sổ);
-  - tối đa 3 đơn đang `pending_payment` cho mỗi email (so chữ thường) và mỗi số điện thoại (đếm trong DB).
+- [x] `POST /api/checkout` takes a privacy policy consent flag. A guest without the flag gets 400 by field. The consent is recorded with the policy version, using the mechanism already in customer registration (ticket 05 of M0–M1)
+- [x] Company invoice details are optional (name, tax code, address) and stored as a snapshot on the order.
+  - A missing field is reported on that field.
+  - Tax code: 10 digits, or 13 digits with a hyphen before the last 3.
+- [x] The checkout page adds:
+  - a consent checkbox with a link to the privacy policy, hidden when the customer is signed in;
+  - a "Xuất hóa đơn công ty" (company invoice) section, collapsed by default;
+  - a list of links to the return and warranty policies in force for the items, from `quote` or from the published policy version.
+- [x] Rate limits through `enforceRateLimits`:
+  - 5 checkouts per hour per IP (window counter);
+  - at most 3 `pending_payment` orders per email (compared in lowercase) and per phone number (counted in the DB).
 
-  Vượt giới hạn thì trả 429 kèm thông báo rõ.
-- [x] Có test qua HTTP:
-  - khách vãng lai thiếu đồng ý bị từ chối, khách đã đăng nhập không cần;
-  - thông tin hóa đơn được lưu đúng, thiếu trường bị từ chối;
-  - vượt giới hạn theo IP trả 429;
-  - email đã có 3 đơn chờ thì đơn thứ tư bị 429; sau khi một đơn hết hạn hoặc được thanh toán thì đặt được lại
+  Exceeding a limit returns 429 with a clear message.
+- [x] HTTP tests:
+  - a guest without consent is rejected, a signed-in customer needs none;
+  - invoice details are stored correctly, missing fields are rejected;
+  - exceeding the IP limit returns 429;
+  - an email with 3 pending orders gets 429 on the fourth; after one expires or is paid, ordering works again
 
-**Ghi chú:** các con số giới hạn đang là tạm, chờ chủ doanh nghiệp xác nhận (spec "Further Notes").
+**Note:** the limit figures are provisional, awaiting owner confirmation (spec "Further Notes").
 
-**Quyết định khi triển khai (2026-11-02):**
-- Đăng nhập tùy chọn: middleware `optionalAuth(secret, audience)` trong `api/src/auth/require-auth.ts`. Không có header `Authorization` thì cho qua như khách vãng lai; có header thì token phải hợp lệ, sai hay hết hạn thì 401 (không âm thầm coi là khách vãng lai). Route đọc `req.auth?.subjectId`. `POST /api/checkout` dùng nó và ghi `order.customer_id`; sự kiện `created` có `customerId` khi khách đã đăng nhập. Ticket 11 lọc đơn trong tài khoản theo `order.customer_id`. `POST /quote` không đọc phiên.
-- Web: `useCustomerSession()` có thêm `signedIn()` (thử refresh, không ném lỗi) và `optionalAuthFetch(path, options)` (đã đăng nhập thì kèm access token). Trang `/dat-mua` gửi đặt mua qua `optionalAuthFetch`. Gặp 401 thì trang chuyển sang hiện ô đồng ý.
+**Implementation decisions (2026-11-02):**
+- Optional sign-in: middleware `optionalAuth(secret, audience)` in `api/src/auth/require-auth.ts`. Without an `Authorization` header the request passes as a guest; with the header the token must be valid, wrong or expired is 401 (not silently treated as a guest). Routes read `req.auth?.subjectId`. `POST /api/checkout` uses it and records `order.customer_id`; the `created` event has `customerId` when the customer is signed in. Ticket 11 filters account orders by `order.customer_id`. `POST /quote` does not read the session.
+- Web: `useCustomerSession()` gains `signedIn()` (tries a refresh, does not throw) and `optionalAuthFetch(path, options)` (attaches the access token when signed in). The `/dat-mua` page submits the checkout through `optionalAuthFetch`. On 401 the page switches to showing the consent checkbox.
 - Migration `20261102000400_checkout_consent_invoice`:
-  - `order.privacy_policy_version_id` (FK `content_page_version`): phiên bản chính sách bảo mật hiện hành lúc đặt của khách vãng lai, đọc bằng `findCurrentPrivacyPolicy` trong transaction đặt mua. Thời điểm đồng ý là `created_at` của đơn. Check `customer_id IS NOT NULL OR privacy_policy_version_id IS NOT NULL`.
-  - Khách đã đăng nhập không ghi lời đồng ý trên đơn, vì đã đồng ý lúc đăng ký (`customer_consent`). Chọn cột trên đơn thay vì `customer_consent` vì bảng đó cần khách có tài khoản.
-  - Chưa xuất bản chính sách bảo mật thì khách vãng lai nhận 503 "Chưa thể đặt mua vì chính sách bảo mật chưa được công bố", như đăng ký.
-  - `invoice_company_name`, `invoice_tax_code`, `invoice_address`: có đủ cả ba hoặc không có gì (check constraint).
-  - Index `(email, status)` và `(phone, status)` để đếm đơn chờ.
-- Shared: `CheckoutRequest` có thêm `acceptPrivacyPolicy` (boolean tùy chọn, khách vãng lai thiếu hay `false` thì 400 trường `acceptPrivacyPolicy`) và `invoice: InvoiceInfo` (`companyName`, `taxCode`, `address`). Schema `TaxCode` nhận `^\d{10}(-\d{3})?$`. `PublicOrder` có thêm `privacyConsent: { policyVersion, consentedAt } | null` và `invoice | null`. `CheckoutQuote` có thêm `policies: [{ slug, title }]`: chính sách đổi trả, bảo hành đang xuất bản của các sản phẩm còn bán trong giỏ, sắp theo slug (dùng chung hàm `livePolicyVersions` với lúc tạo đơn).
-- Giới hạn tần suất:
-  - Theo IP: `RATE_LIMITS.checkoutPerIp` (5 lần/giờ) qua `enforceRateLimits`, tính sau khi body hợp lệ, nên lỗi 400 không tính còn 409 (giỏ đã đổi) có tính. `enforceRateLimits` nhận thêm tham số `message`; đặt mua dùng "Bạn đã đặt mua quá nhiều lần, vui lòng thử lại sau".
-  - Theo email và số điện thoại: `enforcePendingOrderLimit(tx, res, { email, phone })` trong `api/src/checkout/pending-orders.ts`, hằng `MAX_PENDING_ORDERS_PER_CONTACT = 3`. Chạy trong transaction đặt mua, sau `pg_advisory_xact_lock` theo email rồi theo số điện thoại, nên các lần đặt song song không vượt giới hạn. Chỉ đếm đơn `pending_payment` còn `reserved_until > now()`, nên đơn quá hạn mà job (ticket 06) chưa kịp hủy không bị tính. Vượt thì 429 `RATE_LIMITED` kèm `fields` `address.email` hoặc `address.phone`, và `Retry-After` là lúc đơn sớm nhất hết hạn.
-- Web `/dat-mua`: ô đồng ý kèm link chính sách bảo mật, chỉ hiện khi chưa đăng nhập. Phần "Xuất hóa đơn công ty" là `<details>` thu gọn, tự mở khi server báo lỗi ở trường của nó; bỏ trống cả ba thì không gửi. Danh sách link chính sách lấy từ `quote.policies`. Nút đặt mua khóa cho tới khi biết khách đã đăng nhập hay chưa. Smoke không đổi: các phần mới chỉ render ở client.
-- `OrderView` chưa hiện thông tin hóa đơn công ty. Để ticket 07 hoặc 11 thêm, vì ticket 05 đang sửa phần đơn hàng.
-- Test: `api/test/checkout-guards.test.ts`. `shop()` giờ xuất bản chính sách bảo mật và `checkout()` mặc định gửi `acceptPrivacyPolicy: true`. Test đặt nhiều đơn trong một app cần đổi `X-Forwarded-For` (quá 5 lần/IP) và email/số điện thoại (quá 3 đơn chờ). Test "đặt được lại" dựng trạng thái đã thanh toán, đã hết hạn bằng prisma, vì đường HTTP của ticket 05/06 chưa có trên nhánh này. Test khách đã đăng nhập đọc `customer_id` bằng prisma, vì chưa có API đơn trong tài khoản.
-- Chưa xem trang `/dat-mua` bằng trình duyệt (ticket 14).
-- Cần chủ doanh nghiệp xác nhận: các con số 5 lần/giờ/IP và 3 đơn chờ cho mỗi email, mỗi số điện thoại; việc lần đặt mua bị 409 (giỏ đã đổi) cũng tính vào giới hạn theo IP.
+  - `order.privacy_policy_version_id` (FK `content_page_version`): the privacy policy version in force at a guest's order time, read with `findCurrentPrivacyPolicy` inside the checkout transaction. The consent time is the order's `created_at`. Check `customer_id IS NOT NULL OR privacy_policy_version_id IS NOT NULL`.
+  - Signed-in customers get no consent recorded on the order, since they consented at registration (`customer_consent`). A column on the order was chosen instead of `customer_consent` because that table needs a customer account.
+  - Without a published privacy policy, guests get 503 "Chưa thể đặt mua vì chính sách bảo mật chưa được công bố" (cannot check out because the privacy policy has not been published), like registration.
+  - `invoice_company_name`, `invoice_tax_code`, `invoice_address`: all three or none (check constraint).
+  - Indexes `(email, status)` and `(phone, status)` for counting pending orders.
+- Shared: `CheckoutRequest` gains `acceptPrivacyPolicy` (optional boolean; a guest missing it or sending `false` gets 400 on field `acceptPrivacyPolicy`) and `invoice: InvoiceInfo` (`companyName`, `taxCode`, `address`). Schema `TaxCode` accepts `^\d{10}(-\d{3})?$`. `PublicOrder` gains `privacyConsent: { policyVersion, consentedAt } | null` and `invoice | null`. `CheckoutQuote` gains `policies: [{ slug, title }]`: the published return and warranty policies of the products still on sale in the cart, sorted by slug (sharing `livePolicyVersions` with order creation).
+- Rate limits:
+  - By IP: `RATE_LIMITS.checkoutPerIp` (5 per hour) through `enforceRateLimits`, counted after the body is valid, so 400 errors do not count while 409 (cart changed) does. `enforceRateLimits` takes an extra `message` parameter; checkout uses "Bạn đã đặt mua quá nhiều lần, vui lòng thử lại sau" (you have checked out too many times, please try again later).
+  - By email and phone number: `enforcePendingOrderLimit(tx, res, { email, phone })` in `api/src/checkout/pending-orders.ts`, constant `MAX_PENDING_ORDERS_PER_CONTACT = 3`. Runs inside the checkout transaction, after `pg_advisory_xact_lock` on the email then the phone number, so parallel checkouts cannot exceed the limit. Only counts `pending_payment` orders with `reserved_until > now()`, so overdue orders the job (ticket 06) has not cancelled yet do not count. Exceeding it is 429 `RATE_LIMITED` with `fields` `address.email` or `address.phone`, and `Retry-After` is when the earliest order expires.
+- Web `/dat-mua`: a consent checkbox with a link to the privacy policy, shown only when not signed in. The "Xuất hóa đơn công ty" section is a collapsed `<details>`, opening by itself when the server reports an error on its fields; leaving all three empty sends nothing. The policy links come from `quote.policies`. The checkout button is disabled until it is known whether the customer is signed in. Smoke unchanged: the new parts render only on the client.
+- `OrderView` does not show company invoice details yet. Left for ticket 07 or 11, since ticket 05 is changing the order section.
+- Tests: `api/test/checkout-guards.test.ts`. `shop()` now publishes a privacy policy and `checkout()` sends `acceptPrivacyPolicy: true` by default. Tests placing many orders in one app need to change `X-Forwarded-For` (over 5 per IP) and the email/phone number (over 3 pending orders). The "can order again" test builds the paid and expired states with prisma, since the HTTP paths of tickets 05/06 are not on this branch yet. The signed-in customer test reads `customer_id` with prisma, since there is no account order API yet.
+- The `/dat-mua` page has not been viewed in a browser (ticket 14).
+- Needs owner confirmation: the figures 5 per hour per IP and 3 pending orders per email and per phone number; and that a checkout rejected with 409 (cart changed) also counts toward the IP limit.

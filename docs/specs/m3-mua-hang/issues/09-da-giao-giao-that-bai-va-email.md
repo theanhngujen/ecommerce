@@ -1,43 +1,43 @@
-# 09: Đã giao, giao thất bại và email giao hàng
+# 09: Delivered, delivery failed and delivery emails
 
 **What to build:**
-- Nhân viên kho đánh dấu đã giao (đơn hoàn tất) hoặc giao thất bại (đơn vẫn đang xử lý, chờ M6).
-- Khách nhận email khi đơn đã bàn giao vận chuyển (kèm đơn vị vận chuyển và mã vận đơn) và khi giao thất bại.
+- Warehouse staff mark an order delivered (the order completes) or delivery failed (the order stays processing, awaiting M6).
+- Customers get an email when the order is handed over to the carrier (with the carrier and tracking number) and when delivery fails.
 
-**Blocked by:** 08 (Chuẩn bị và bàn giao vận chuyển)
+**Blocked by:** 08 (Preparing and handover to the carrier)
 
 **Status:** resolved
 
-- [x] Hai chuyển trạng thái, cùng cần `order.fulfill` và đi qua `audited()`; sai cạnh thì 409:
-  - `handed_over` → `delivered`: đơn hàng thành `completed`;
-  - `handed_over` → `failed`: đơn hàng giữ `processing`.
-- [x] Hai email, nội dung là bản nháp chờ chủ doanh nghiệp duyệt:
-  - "đã bàn giao vận chuyển": đơn vị vận chuyển, mã vận đơn, link tra cứu. Xếp trong transaction bàn giao của ticket 08;
-  - "giao thất bại": báo shop sẽ liên hệ.
-- [x] Trang đơn của khách hiện mã vận đơn, và trạng thái giao hàng tách khỏi trạng thái thanh toán
-- [x] Trang chi tiết đơn ở admin có hai nút "Đã giao" và "Giao thất bại"
-- [x] Có test qua HTTP:
-  - đã giao: đơn hoàn tất;
-  - giao thất bại: đơn vẫn đang xử lý;
-  - sai cạnh trạng thái thì 409;
-  - email bàn giao và email giao thất bại mỗi loại gửi đúng một lần, có đủ nội dung chính
+- [x] Two transitions, both needing `order.fulfill` and going through `audited()`; a wrong edge is 409:
+  - `handed_over` → `delivered`: the order becomes `completed`;
+  - `handed_over` → `failed`: the order stays `processing`.
+- [x] Two emails, the copy a draft awaiting owner approval:
+  - "handed over to the carrier": carrier, tracking number, lookup link. Queued in ticket 08's handover transaction;
+  - "delivery failed": says the shop will get in touch.
+- [x] The customer order page shows the tracking number, with the fulfillment status separate from the payment status
+- [x] The admin order detail page has two buttons "Đã giao" (delivered) and "Giao thất bại" (delivery failed)
+- [x] HTTP tests:
+  - delivered: the order completes;
+  - delivery failed: the order stays processing;
+  - a wrong status edge is 409;
+  - the handover email and the delivery failed email are each sent exactly once, with the main content
 
-**Quyết định khi triển khai (2026-11-02):**
-- Không cần migration: `order_event.kind` là text; `order_status`, `fulfillment_status` đã có `completed`, `delivered`, `failed`; check `order_handover_check` của ticket 08 vẫn đúng vì ba cột bàn giao giữ nguyên.
-- Route (`admin-orders.ts`, cần `order.fulfill`, đi qua `audited()`, trả `AdminOrder` 200 qua `loadAdminOrder`; mã lạ 404):
-  - `POST /api/admin/orders/:code/deliver`: `handed_over` → `delivered`, đơn thành `completed`. Audit `order.deliver` (`before { status: 'processing', fulfillmentStatus: 'handed_over' }`, `after { status: 'completed', fulfillmentStatus: 'delivered' }`), sự kiện `delivered`.
-  - `POST /api/admin/orders/:code/delivery-failed`: `handed_over` → `failed`, đơn giữ `processing`. Audit `order.delivery_failed` (`before/after { fulfillmentStatus }`), sự kiện `delivery_failed`.
-  - Sai cạnh (chưa bàn giao, đã giao, đã thất bại) thì 409 qua `lockForTransition` chung của ticket 08 (khóa `FOR UPDATE`, đơn phải `processing` + `paid`). `failed` → `delivered` cũng 409: xử lý đơn giao thất bại (giao lại, nhập lại kho, hoàn tiền) để M6.
-- `api/src/orders/fulfill-order.ts`: `deliverOrder(tx, orderId, staffId)`, `failDelivery(tx, emails, orderId, staffId)`; `handOverOrder(tx, mail, orderId, staffId, shipment)` thêm tham số `FulfillmentMail = { emails, siteUrl }`. `adminRoutes`, `adminOrderRoutes` nhận thêm `mail: FulfillmentMail` (`app.ts` truyền `deps.emails`, `deps.siteUrl`).
-- `OrderEventKind` thêm `delivered`, `delivery_failed` (data `{}`, actor staff).
-- Email xếp bằng `emails.sendEmail(tx, …)` trong transaction của thao tác, nên rollback thì không gửi:
-  - "Đơn hàng #<mã> đã được giao cho đơn vị vận chuyển": chào tên người nhận, đơn vị vận chuyển, mã vận đơn, link tra cứu có token mới (`issueOrderLookupUrl`).
-  - "Giao hàng chưa thành công đơn hàng #<mã>": chào tên, đơn vị vận chuyển và mã vận đơn, câu "Shop sẽ liên hệ với bạn qua số điện thoại hoặc email để sắp xếp lại việc giao hàng."
-  - Không gửi email khi đã giao (ticket không yêu cầu).
-  - **Cần chủ doanh nghiệp xác nhận** nội dung hai email (bản nháp).
+**Implementation decisions (2026-11-02):**
+- No migration needed: `order_event.kind` is text; `order_status`, `fulfillment_status` already have `completed`, `delivered`, `failed`; ticket 08's `order_handover_check` still holds since the three handover columns stay.
+- Routes (`admin-orders.ts`, need `order.fulfill`, go through `audited()`, return `AdminOrder` 200 through `loadAdminOrder`; unknown code 404):
+  - `POST /api/admin/orders/:code/deliver`: `handed_over` → `delivered`, the order becomes `completed`. Audit `order.deliver` (`before { status: 'processing', fulfillmentStatus: 'handed_over' }`, `after { status: 'completed', fulfillmentStatus: 'delivered' }`), event `delivered`.
+  - `POST /api/admin/orders/:code/delivery-failed`: `handed_over` → `failed`, the order stays `processing`. Audit `order.delivery_failed` (`before/after { fulfillmentStatus }`), event `delivery_failed`.
+  - A wrong edge (not handed over, already delivered, already failed) is 409 through ticket 08's shared `lockForTransition` (locks `FOR UPDATE`, the order must be `processing` + `paid`). `failed` → `delivered` is also 409: handling failed deliveries (redelivery, return to stock, refund) is left to M6.
+- `api/src/orders/fulfill-order.ts`: `deliverOrder(tx, orderId, staffId)`, `failDelivery(tx, emails, orderId, staffId)`; `handOverOrder(tx, mail, orderId, staffId, shipment)` gains the parameter `FulfillmentMail = { emails, siteUrl }`. `adminRoutes`, `adminOrderRoutes` also take `mail: FulfillmentMail` (`app.ts` passes `deps.emails`, `deps.siteUrl`).
+- `OrderEventKind` gains `delivered`, `delivery_failed` (data `{}`, actor staff).
+- Emails are queued with `emails.sendEmail(tx, …)` inside the action's transaction, so a rollback sends nothing:
+  - "Đơn hàng #<code> đã được giao cho đơn vị vận chuyển" (order #<code> has been handed to the carrier): greets the recipient by name, carrier, tracking number, a lookup link with a new token (`issueOrderLookupUrl`).
+  - "Giao hàng chưa thành công đơn hàng #<code>" (delivery of order #<code> was not successful): greets by name, carrier and tracking number, the sentence "Shop sẽ liên hệ với bạn qua số điện thoại hoặc email để sắp xếp lại việc giao hàng." (the shop will contact you by phone or email to rearrange delivery).
+  - No email on delivery (the ticket does not ask for one).
+  - **Needs owner confirmation** of both emails' copy (drafts).
 - Web:
-  - `AdminFulfillmentPanel`: khi `handed_over` và `canFulfill`, nút "Đã giao" (`admin-order-deliver`) và "Giao thất bại" (`admin-order-delivery-failed`), cả hai hỏi `confirm`; đơn `failed` hiện ghi chú chờ M6.
-  - `OrderView` (trang đơn khách, cả qua token lẫn trong tài khoản): khối `order-shipment` (đơn vị vận chuyển, mã vận đơn `order-tracking-number`, lúc bàn giao) khi có `shipment`; thông báo `delivery-failed` khi giao thất bại. Ba trạng thái đơn, thanh toán, giao hàng đã tách sẵn từ trước.
-  - Nhãn sự kiện `delivered`, `delivery_failed`; nhãn audit `order.deliver`, `order.delivery_failed`.
-- Smoke không đổi: trang đơn khách không SSR dữ liệu đơn (HTML chỉ có khung "Đang tải"). Chưa xem bằng trình duyệt (ticket 14).
-- Test: `api/test/order-delivery.test.ts` (7 test): đã giao thì hoàn tất (sự kiện và audit); giao thất bại thì vẫn xử lý, email một lần; email bàn giao có đơn vị, mã vận đơn, link mở được đơn, đúng một lần; bàn giao lại 409 không gửi thêm thư; sai cạnh 409; `failed` không sang `delivered`; quyền `order.fulfill`.
+  - `AdminFulfillmentPanel`: when `handed_over` and `canFulfill`, buttons "Đã giao" (`admin-order-deliver`) and "Giao thất bại" (`admin-order-delivery-failed`), both asking `confirm`; a `failed` order shows a note that it awaits M6.
+  - `OrderView` (customer order page, both by token and in the account): an `order-shipment` block (carrier, tracking number `order-tracking-number`, handover time) when there is a `shipment`; a `delivery-failed` notice when delivery failed. The three statuses (order, payment, fulfillment) were already separate.
+  - Event labels `delivered`, `delivery_failed`; audit labels `order.deliver`, `order.delivery_failed`.
+- Smoke unchanged: the customer order page does not SSR order data (the HTML only has the "Đang tải" frame). Not viewed in a browser (ticket 14).
+- Tests: `api/test/order-delivery.test.ts` (7 tests): delivered completes the order (event and audit); delivery failed stays processing, email once; the handover email has the carrier, tracking number, a link that opens the order, exactly once; a second handover is 409 with no extra email; a wrong edge is 409; `failed` cannot go to `delivered`; permission `order.fulfill`.
